@@ -34,9 +34,10 @@ public record GlyphRunState(
 ) implements SimpleGuiElementRenderState {
 
 	@Override
-	public void setupVertices(VertexConsumer vc) {
+	public void setupVertices(VertexConsumer vc, float depth) {
+		GpuDepth.value = depth;
 		for (int i = 0; i < verts.length; i += 4) {
-			vc.vertex(pose, verts[i], verts[i + 1])
+			vc.vertex((org.joml.Matrix3x2f) pose, verts[i], verts[i + 1], GpuDepth.value)
 				.texture(verts[i + 2], verts[i + 3])
 				.color(argb);
 		}

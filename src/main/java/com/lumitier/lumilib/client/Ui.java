@@ -2,7 +2,6 @@ package com.lumitier.lumilib.client;
 
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
-import net.minecraft.text.StyleSpriteSource;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 
@@ -37,8 +36,8 @@ import static com.lumitier.lumilib.LumiLib.MOD_ID;
  * Auf zwei Schnitte und den noetigen Zeichensatz verkleinert kosten beide
  * zusammen keine 100 KB.
  *
- * HINWEIS ZUR SIGNATUR: Style.withFont nimmt in 1.21.11 kein Identifier mehr,
- * sondern einen StyleSpriteSource. Aeltere Beispiele kompilieren hier nicht.
+ * HINWEIS ZUR SIGNATUR: In 1.21.8 nimmt Style.withFont noch ein Identifier,
+ * ab 1.21.9 einen StyleSpriteSource.
  */
 public final class Ui {
 
@@ -56,14 +55,14 @@ public final class Ui {
 	 * Minecraft kann das ohne Umwege: pro Groesse ein eigener
 	 * TTF-Provider, alle auf dieselbe Schriftdatei.
 	 */
-	public static final StyleSpriteSource.Font SMALL =
-		new StyleSpriteSource.Font(Identifier.of(MOD_ID, "ui_small"));
-	public static final StyleSpriteSource.Font REGULAR =
-		new StyleSpriteSource.Font(Identifier.of(MOD_ID, "ui"));
-	public static final StyleSpriteSource.Font BOLD =
-		new StyleSpriteSource.Font(Identifier.of(MOD_ID, "ui_bold"));
-	public static final StyleSpriteSource.Font TITLE =
-		new StyleSpriteSource.Font(Identifier.of(MOD_ID, "ui_title"));
+	public static final Identifier SMALL =
+		Identifier.of(MOD_ID, "ui_small");
+	public static final Identifier REGULAR =
+		Identifier.of(MOD_ID, "ui");
+	public static final Identifier BOLD =
+		Identifier.of(MOD_ID, "ui_bold");
+	public static final Identifier TITLE =
+		Identifier.of(MOD_ID, "ui_title");
 
 	/** Zeichenkette in der Oberflaechenschrift. */
 	public static Text text(String s) {
@@ -236,7 +235,7 @@ public final class Ui {
 
 	/** Kraeftiger Schnitt? Erkennbar am gesetzten Zeichensatz. */
 	private static boolean isBold(Text text) {
-		StyleSpriteSource f = text.getStyle().getFont();
+		Identifier f = text.getStyle().getFont();
 		return BOLD.equals(f) || TITLE.equals(f);
 	}
 

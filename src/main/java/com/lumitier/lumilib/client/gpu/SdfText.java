@@ -4,7 +4,6 @@ import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.platform.DepthTestFunction;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.textures.FilterMode;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.lumitier.lumilib.LumiLib;
 import net.minecraft.client.MinecraftClient;
@@ -193,8 +192,7 @@ public final class SdfText {
 
 		ctx.state.addSimpleElement(new GlyphRunState(
 			p,
-			TextureSetup.of(tex.getGlTextureView(),
-				RenderSystem.getSamplerCache().get(FilterMode.LINEAR)),
+			Sdf.linear(tex),
 			new org.joml.Matrix3x2f(pose),
 			// Schnittfenster mitgeben - siehe Sdf.clip.
 			used, argb, Sdf.clipFor(pose), box.transformEachVertex(pose)));

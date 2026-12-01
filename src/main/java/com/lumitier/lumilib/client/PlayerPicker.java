@@ -1,11 +1,11 @@
 package com.lumitier.lumilib.client;
 
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.Click;
+import com.lumitier.lumilib.compat.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.input.CharInput;
-import net.minecraft.client.input.KeyInput;
+import com.lumitier.lumilib.compat.CharInput;
+import com.lumitier.lumilib.compat.KeyInput;
 import net.minecraft.client.network.PlayerListEntry;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.ProfileComponent;
@@ -107,7 +107,7 @@ public final class PlayerPicker extends ScaledScreen implements LumiScreen {
 		}
 		String self = client.getSession().getUsername();
 		for (PlayerListEntry p : client.getNetworkHandler().getPlayerList()) {
-			String name = p.getProfile().name();
+			String name = p.getProfile().getName();
 			if (name != null && !name.equalsIgnoreCase(self)) {
 				out.add(name);
 			}
@@ -238,7 +238,7 @@ public final class PlayerPicker extends ScaledScreen implements LumiScreen {
 	static ItemStack headOf(String name) {
 		return HEADS.computeIfAbsent(name.toLowerCase(Locale.ROOT), k -> {
 			ItemStack head = new ItemStack(Items.PLAYER_HEAD);
-			head.set(DataComponentTypes.PROFILE, ProfileComponent.ofDynamic(name));
+			head.set(DataComponentTypes.PROFILE, new ProfileComponent(java.util.Optional.of(name), java.util.Optional.empty(), new com.mojang.authlib.properties.PropertyMap()));
 			return head;
 		});
 	}

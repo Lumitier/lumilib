@@ -167,8 +167,11 @@ public final class MenuButtons {
 			return getWidth() < 40;
 		}
 
+		// 1.21.8: Den Hintergrund zeichnet Vanilla in renderWidget, danach
+		// ruft es drawMessage fuer die Beschriftung. Genau dort setzen wir
+		// Symbol und Schrift ein. (Ab 1.21.9 heisst die Stelle drawIcon.)
 		@Override
-		protected void drawIcon(DrawContext ctx, int mouseX, int mouseY, float delta) {
+		public void drawMessage(DrawContext ctx, TextRenderer textRenderer, int color) {
 			// DECKKRAFT DES BILDSCHIRMS MITNEHMEN.
 			//
 			// Der Titelbildschirm blendet beim Start alles langsam ein: Er
@@ -188,7 +191,6 @@ public final class MenuButtons {
 				return;
 			}
 			a = Math.min(255, a);
-			drawButton(ctx);
 
 			if (iconOnly()) {
 				ctx.drawTexture(RenderPipelines.GUI_TEXTURED, ICON, getX() + (getWidth() - ICON_SIZE) / 2,

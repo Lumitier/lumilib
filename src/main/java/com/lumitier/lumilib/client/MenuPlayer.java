@@ -7,7 +7,7 @@ import net.minecraft.client.util.DefaultSkinHelper;
 import net.minecraft.component.type.ProfileComponent;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.player.PlayerModelPart;
-import net.minecraft.entity.player.SkinTextures;
+import net.minecraft.client.util.SkinTextures;
 import net.minecraft.text.Text;
 
 import java.util.HashMap;
@@ -82,7 +82,7 @@ final class MenuPlayer {
 		s.rightSleeveVisible = !self || o.isPlayerModelPartEnabled(PlayerModelPart.RIGHT_SLEEVE);
 		s.leftPantsLegVisible = !self || o.isPlayerModelPartEnabled(PlayerModelPart.LEFT_PANTS_LEG);
 		s.rightPantsLegVisible = !self || o.isPlayerModelPartEnabled(PlayerModelPart.RIGHT_PANTS_LEG);
-		s.capeVisible = s.skinTextures.cape() != null
+		s.capeVisible = s.skinTextures.capeTexture() != null
 			&& (!self || o.isPlayerModelPartEnabled(PlayerModelPart.CAPE));
 		s.mainArm = self ? o.getMainArm().getValue() : net.minecraft.util.Arm.RIGHT;
 		s.preferredArm = s.mainArm;
@@ -91,7 +91,7 @@ final class MenuPlayer {
 
 	private static SkinTextures ownSkin(MinecraftClient client) {
 		if (ownSkin == null) {
-			ownSkin = client.getSkinProvider().supplySkinTextures(client.getGameProfile(), false);
+			ownSkin = client.getSkinProvider().getSkinTexturesSupplier(client.getGameProfile());
 		}
 		return ownSkin.get();
 	}
@@ -99,9 +99,17 @@ final class MenuPlayer {
 	private static SkinTextures skinOf(MinecraftClient client, String name) {
 		Supplier<SkinTextures> supplier = SKINS.computeIfAbsent(name.toLowerCase(Locale.ROOT), k -> {
 			// Dieselbe Abfrage wie bei einem Spielerkopf mit diesem Namen:
-			// Name -> Profil -> Skin, alles von Minecraft zwischengespeichert.
-			var entry = client.getPlayerSkinCache().getSupplier(ProfileComponent.ofDynamic(name));
-			return () -> entry.get().getTextures();
+			// Name -> Profil -> Skin. 1.21.8 hat dafuer noch keinen
+			// eigenen Zwischenspeicher, also loest ProfileComponent den
+			// Namen auf, und der SkinProvider liefert danach den Skin.
+			var future = new ProfileComponent(java.util.Optional.of(name), java.util.Optional.empty(),
+				new com.mojang.authlib.properties.PropertyMap()).getFuture();
+			return () -> {
+				ProfileComponent resolved = future.getNow(null);
+				return resolved == null
+					? DefaultSkinHelper.getSteve()
+					: client.getSkinProvider().getSkinTextures(resolved.gameProfile());
+			};
 		});
 		try {
 			return supplier.get();

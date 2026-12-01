@@ -187,7 +187,12 @@ public final class HubSound {
 		if (inHub == ducked) {
 			return;
 		}
-		client.getSoundManager().setVolume(SoundCategory.MUSIC, inHub ? 0.0F : 1.0F);
+		// 1.21.8 kann eine Klangkategorie nicht stumm schalten, ohne die
+		// Einstellung des Spielers anzufassen. Also endet die laufende Musik
+		// beim Oeffnen; Minecraft startet spaeter von selbst neue.
+		if (inHub) {
+			client.getMusicTracker().stop();
+		}
 		ducked = inHub;
 	}
 
@@ -239,7 +244,7 @@ public final class HubSound {
 			return;
 		}
 		MinecraftClient.getInstance().getSoundManager()
-			.play(PositionedSoundInstance.ui(sound, 1.0F, gain));
+			.play(PositionedSoundInstance.master(sound, 1.0F, gain));
 	}
 
 	/** Lautstaerke aus der Einstellung, 0 bis 1. */

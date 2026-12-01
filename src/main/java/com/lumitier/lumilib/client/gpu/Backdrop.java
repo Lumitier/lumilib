@@ -70,6 +70,8 @@ public final class Backdrop {
 					() -> "lumilib/backdrop",
 					GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING,
 					TextureFormat.RGBA8, fw, fh, 1, 1);
+				// 1.21.8: Filterung haengt an der Textur, nicht am Sampler.
+				texture.setTextureFilter(com.mojang.blaze3d.textures.FilterMode.LINEAR, false);
 				view = RenderSystem.getDevice().createTextureView(texture);
 				width = fw;
 				height = fh;

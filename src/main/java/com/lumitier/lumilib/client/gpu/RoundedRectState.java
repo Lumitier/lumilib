@@ -53,7 +53,8 @@ public record RoundedRectState(
 	}
 
 	@Override
-	public void setupVertices(VertexConsumer vc) {
+	public void setupVertices(VertexConsumer vc, float depth) {
+		GpuDepth.value = depth;
 		int rr = Math.min(Math.max(radius, 0), MAX_RADIUS);
 		int hh = Math.min(Math.max(h, 0), MAX_HEIGHT);
 		int packed = (rr << 10) | hh;
@@ -69,7 +70,7 @@ public record RoundedRectState(
 
 	private void emit(VertexConsumer vc, int sx, int sy,
 	                  float lx, float ly, int packed) {
-		vc.vertex(pose, sx, sy)
+		vc.vertex((org.joml.Matrix3x2f) pose, sx, sy, GpuDepth.value)
 			.texture(lx, ly)
 			.color(argb)
 			.light(w, packed);

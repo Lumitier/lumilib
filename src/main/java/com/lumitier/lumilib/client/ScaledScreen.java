@@ -1,6 +1,8 @@
 package com.lumitier.lumilib.client;
 
-import net.minecraft.client.gui.Click;
+import com.lumitier.lumilib.compat.CharInput;
+import com.lumitier.lumilib.compat.Click;
+import com.lumitier.lumilib.compat.KeyInput;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.util.Window;
@@ -232,22 +234,46 @@ public abstract class ScaledScreen extends Screen {
 		return new Click(click.x() / scale, click.y() / scale, click.buttonInfo());
 	}
 
+	// 1.21.8: Minecraft ruft noch die alten Signaturen auf. Hier werden sie
+	// in die Click-Form der neueren Versionen uebersetzt, damit der Rest
+	// des Codes zwischen den Versionen gleich bleibt.
+
 	@Override
-	public final boolean mouseClicked(Click click, boolean doubled) {
+	public final boolean mouseClicked(double mouseX, double mouseY, int button) {
 		if (closing()) {
 			return true;
 		}
-		return scaledMouseClicked(scaled(click), doubled);
+		return scaledMouseClicked(scaled(new Click(mouseX, mouseY, button)), false);
 	}
 
 	@Override
-	public final boolean mouseReleased(Click click) {
-		return scaledMouseReleased(scaled(click));
+	public final boolean mouseReleased(double mouseX, double mouseY, int button) {
+		return scaledMouseReleased(scaled(new Click(mouseX, mouseY, button)));
 	}
 
 	@Override
-	public final boolean mouseDragged(Click click, double dx, double dy) {
-		return scaledMouseDragged(scaled(click), dx / scale, dy / scale);
+	public final boolean mouseDragged(double mouseX, double mouseY, int button, double dx, double dy) {
+		return scaledMouseDragged(scaled(new Click(mouseX, mouseY, button)), dx / scale, dy / scale);
+	}
+
+	@Override
+	public final boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+		return keyPressed(new KeyInput(keyCode, scanCode, modifiers));
+	}
+
+	/** Tastendruck in der Form der neueren Versionen. Unterklassen ueberschreiben diese. */
+	public boolean keyPressed(KeyInput input) {
+		return super.keyPressed(input.key(), input.scancode(), input.modifiers());
+	}
+
+	@Override
+	public final boolean charTyped(char chr, int modifiers) {
+		return charTyped(new CharInput(chr, modifiers));
+	}
+
+	/** Zeicheneingabe in der Form der neueren Versionen. Unterklassen ueberschreiben diese. */
+	public boolean charTyped(CharInput input) {
+		return super.charTyped((char) input.codepoint(), input.modifiers());
 	}
 
 	@Override
@@ -261,15 +287,15 @@ public abstract class ScaledScreen extends Screen {
 	}
 
 	protected boolean scaledMouseClicked(Click click, boolean doubled) {
-		return super.mouseClicked(click, doubled);
+		return super.mouseClicked(click.x(), click.y(), click.button());
 	}
 
 	protected boolean scaledMouseReleased(Click click) {
-		return super.mouseReleased(click);
+		return super.mouseReleased(click.x(), click.y(), click.button());
 	}
 
 	protected boolean scaledMouseDragged(Click click, double dx, double dy) {
-		return super.mouseDragged(click, dx, dy);
+		return super.mouseDragged(click.x(), click.y(), click.button(), dx, dy);
 	}
 
 	protected boolean scaledMouseScrolled(double mouseX, double mouseY, double horizontal, double vertical) {

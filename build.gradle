@@ -44,8 +44,8 @@ dependencies {
 	annotationProcessor "io.github.llamalad7:mixinextras-common:0.5.5"
 
 	// YACL wird gebraucht, weil LumiLib die Options-Bausteine bereitstellt.
-	modImplementation "maven.modrinth:yacl:pHWDw3Vc"
-	modImplementation "maven.modrinth:modmenu:cLkYaVuL"
+	modImplementation "maven.modrinth:yacl:${project.yacl_version}"
+	modImplementation "maven.modrinth:modmenu:${project.modmenu_version}"
 
 	// YACLs Laufzeit-Abhaengigkeit, mitgebuendelt. Ueber den Modrinth-Maven
 	// kommen diese transitiven Abhaengigkeiten NICHT mit; ohne sie stirbt der
@@ -87,6 +87,7 @@ processResources {
 
 tasks.withType(JavaCompile).configureEach {
 	it.options.release = 21
+	it.options.compilerArgs += ["-Xmaxerrs", "5000"]
 }
 
 java {

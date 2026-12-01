@@ -1,11 +1,11 @@
 package com.lumitier.lumilib.client;
 
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.Click;
+import com.lumitier.lumilib.compat.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.input.CharInput;
-import net.minecraft.client.input.KeyInput;
+import com.lumitier.lumilib.compat.CharInput;
+import com.lumitier.lumilib.compat.KeyInput;
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.enchantment.Enchantments;
 import net.minecraft.registry.Registry;

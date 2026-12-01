@@ -28,8 +28,8 @@ import org.lwjgl.glfw.GLFW;
 public class LumiLibClient implements ClientModInitializer {
 
 	/** Kategorie, damit die Taste in den Steuerungen gruppiert steht. */
-	public static final KeyBinding.Category CATEGORY =
-		KeyBinding.Category.create(Identifier.of(LumiLib.MOD_ID, "main"));
+	// 1.21.8: Kategorien sind noch reine Uebersetzungsschluessel.
+	public static final String CATEGORY = "key.category." + LumiLib.MOD_ID + ".main";
 
 	public static KeyBinding openHub;
 

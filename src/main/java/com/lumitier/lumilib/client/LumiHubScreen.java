@@ -8,14 +8,14 @@ import net.fabricmc.loader.api.FabricLoader;
 import com.lumitier.lumilib.client.gpu.Backdrop;
 import com.lumitier.lumilib.client.gpu.Sdf;
 import net.minecraft.client.gl.RenderPipelines;
-import net.minecraft.client.gui.Click;
+import com.lumitier.lumilib.compat.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.ScreenRect;
 import net.minecraft.client.gui.PlayerSkinDrawer;
 import net.minecraft.client.gui.screen.ConfirmLinkScreen;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.util.DefaultSkinHelper;
-import net.minecraft.entity.player.SkinTextures;
+import net.minecraft.client.util.SkinTextures;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 
@@ -1840,7 +1840,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 	 * von der Uebersicht aus schliesst es wirklich.
 	 */
 	@Override
-	public boolean charTyped(net.minecraft.client.input.CharInput input) {
+	public boolean charTyped(com.lumitier.lumilib.compat.CharInput input) {
 		if (this.search.charTyped(input)) {
 			this.scroll = 0;
 			return true;
@@ -1853,7 +1853,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 	}
 
 	@Override
-	public boolean keyPressed(net.minecraft.client.input.KeyInput input) {
+	public boolean keyPressed(com.lumitier.lumilib.compat.KeyInput input) {
 		// Offener Farbwaehler schluckt Escape - sonst schliesst sich
 		// gleich die ganze Mod-Seite mit.
 		if (ColourPopup.isOpen()
@@ -2183,11 +2183,11 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 			return DefaultSkinHelper.getSteve();
 		}
 		if (this.client.player != null) {
-			return this.client.player.getSkin();
+			return this.client.player.getSkinTextures();
 		}
 		if (this.skinSupplier == null) {
 			this.skinSupplier = this.client.getSkinProvider()
-				.supplySkinTextures(this.client.getGameProfile(), false);
+				.getSkinTexturesSupplier(this.client.getGameProfile());
 		}
 		return this.skinSupplier.get();
 	}

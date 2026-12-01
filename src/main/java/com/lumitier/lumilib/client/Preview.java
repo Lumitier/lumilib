@@ -64,8 +64,7 @@ final class Preview {
 			net.minecraft.item.Items.LEATHER_LEGGINGS, net.minecraft.item.Items.LEATHER_BOOTS),
 		CHAINMAIL(net.minecraft.item.Items.CHAINMAIL_HELMET, net.minecraft.item.Items.CHAINMAIL_CHESTPLATE,
 			net.minecraft.item.Items.CHAINMAIL_LEGGINGS, net.minecraft.item.Items.CHAINMAIL_BOOTS),
-		COPPER(net.minecraft.item.Items.COPPER_HELMET, net.minecraft.item.Items.COPPER_CHESTPLATE,
-			net.minecraft.item.Items.COPPER_LEGGINGS, net.minecraft.item.Items.COPPER_BOOTS),
+		// Kupferruestung gibt es erst ab 1.21.9.
 		IRON(net.minecraft.item.Items.IRON_HELMET, net.minecraft.item.Items.IRON_CHESTPLATE,
 			net.minecraft.item.Items.IRON_LEGGINGS, net.minecraft.item.Items.IRON_BOOTS),
 		GOLD(net.minecraft.item.Items.GOLDEN_HELMET, net.minecraft.item.Items.GOLDEN_CHESTPLATE,
@@ -225,7 +224,10 @@ final class Preview {
 		EntityRenderState state;
 		if (entity != null) {
 			try {
-				state = client.getEntityRenderDispatcher().getAndUpdateRenderState(entity, 1.0F);
+				@SuppressWarnings({"unchecked", "rawtypes"})
+				EntityRenderState s = ((net.minecraft.client.render.entity.EntityRenderer) client
+					.getEntityRenderDispatcher().getRenderer(entity)).getAndUpdateRenderState(entity, 1.0F);
+				state = s;
 			} catch (Throwable t) {
 				hint(ctx, tr, x, y, w, h, "lumilib.preview.not_near");
 				return;
@@ -242,9 +244,8 @@ final class Preview {
 
 		// Wie in Minecrafts Inventar: volles Licht, kein Schatten, kein
 		// Umriss - und kein Namensschild ueber dem Kopf.
-		state.light = 15728880;
-		state.shadowPieces.clear();
-		state.outlineColor = EntityRenderState.NO_OUTLINE;
+		// 1.21.8: Licht und Schatten setzt Minecraft beim Zeichnen im
+		// Menue selbst, im Zustand stehen sie noch nicht.
 		state.displayName = null;
 		state.nameLabelPos = null;
 		// Die Figur steht direkt vor einem - Mods, die nach Entfernung

@@ -731,7 +731,7 @@ public final class SettingsPage {
 					return null;
 				}
 				for (net.minecraft.entity.player.PlayerEntity p : client.world.getPlayers()) {
-					if (p.getGameProfile().name().equalsIgnoreCase(name)) {
+					if (p.getGameProfile().getName().equalsIgnoreCase(name)) {
 						return p;
 					}
 				}

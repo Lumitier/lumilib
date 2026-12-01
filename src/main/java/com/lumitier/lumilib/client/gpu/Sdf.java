@@ -203,9 +203,18 @@ public final class Sdf {
 	 * mehr uebereinstimmen - Minecrafts eigenes enableScissor rechnet die
 	 * Lage auch um. Ohne Skalierung ist das Ergebnis dasselbe wie vorher.
 	 */
+	/**
+	 * Textur mit weicher Filterung. In 1.21.8 haengt die Filterung noch an
+	 * der Textur selbst, ab 1.21.11 an einem eigenen Sampler.
+	 */
+	static TextureSetup linear(AbstractTexture tex) {
+		tex.setFilter(true, false);
+		return TextureSetup.of(tex.getGlTextureView());
+	}
+
 	static ScreenRect clipFor(org.joml.Matrix3x2fc pose) {
 		ScreenRect c = clip;
-		return c == null ? null : c.transform(pose);
+		return c == null ? null : c.transform(new org.joml.Matrix3x2f(pose));
 	}
 
 	/** True, wenn der Shaderweg benutzbar ist. */
@@ -251,8 +260,7 @@ public final class Sdf {
 			// importiert, und die anderen Zeichenwege machen es ebenso.
 			var pose = ctx.getMatrices();
 			ctx.state.addSimpleElement(new GlassState(p,
-				TextureSetup.of(Backdrop.view(),
-					RenderSystem.getSamplerCache().get(FilterMode.LINEAR)),
+				TextureSetup.of(Backdrop.view()),
 				// KOPIE, nicht der Stapel selbst: Gezeichnet wird erst am
 				// Ende des Bildes, dann ist der Stapel laengst wieder
 				// zurueckgesetzt. Ohne Skalierung fiel das nie auf - mit
@@ -403,8 +411,7 @@ public final class Sdf {
 		var pose = ctx.getMatrices();
 		ctx.state.addSimpleElement(new RoundedTexState(
 			p,
-			TextureSetup.of(tex.getGlTextureView(),
-				RenderSystem.getSamplerCache().get(FilterMode.LINEAR)),
+			Sdf.linear(tex),
 			new org.joml.Matrix3x2f(pose), x, y, w, h, radius, argb,
 			clipFor(pose), new ScreenRect(x, y, w, h).transformEachVertex(pose)));
 		return true;
