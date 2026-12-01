@@ -1,14 +1,15 @@
 package com.lumitier.lumilib.client;
 
 import com.lumitier.lumilib.LumiLib;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
-import net.minecraft.network.PacketByteBuf;
-import net.minecraft.network.codec.PacketCodec;
-import net.minecraft.network.packet.CustomPayload;
-import net.minecraft.util.Identifier;
-
+import net.minecraft.client.Minecraft;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.Identifier;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -42,7 +43,7 @@ public final class ServerRules {
 	private ServerRules() {}
 
 	/** Kanal, auf dem das Plugin sendet. Muss mit dem Plugin uebereinstimmen. */
-	public static final Identifier CHANNEL = Identifier.of(LumiLib.MOD_ID, "control");
+	public static final Identifier CHANNEL = Identifier.fromNamespaceAndPath(LumiLib.MOD_ID, "control");
 
 	/**
 	 * Fassung des Formats. Ein Paket mit einer anderen Zahl wird ignoriert,
@@ -66,25 +67,25 @@ public final class ServerRules {
 	 * @param allowed Mod-ID zu erlaubt/verboten, wie der Server sie sieht
 	 */
 	public record Payload(boolean valid, boolean admin, Map<String, Boolean> allowed)
-		implements CustomPayload {
+		implements CustomPacketPayload {
 
-		public static final CustomPayload.Id<Payload> ID = new CustomPayload.Id<>(CHANNEL);
+		public static final CustomPacketPayload.Type<Payload> ID = new CustomPacketPayload.Type<>(CHANNEL);
 
-		public static final PacketCodec<PacketByteBuf, Payload> CODEC =
-			CustomPayload.codecOf(Payload::write, Payload::read);
+		public static final StreamCodec<FriendlyByteBuf, Payload> CODEC =
+			CustomPacketPayload.codec(Payload::write, Payload::read);
 
 		@Override
-		public CustomPayload.Id<? extends CustomPayload> getId() {
+		public CustomPacketPayload.Type<? extends CustomPacketPayload> type() {
 			return ID;
 		}
 
 		/** Gegenstueck zum Plugin. Nur der Vollstaendigkeit halber - der Client sendet das nie. */
-		private void write(PacketByteBuf buf) {
+		private void write(FriendlyByteBuf buf) {
 			buf.writeVarInt(PROTOCOL);
 			buf.writeBoolean(this.admin);
 			buf.writeVarInt(this.allowed.size());
 			for (Map.Entry<String, Boolean> e : this.allowed.entrySet()) {
-				buf.writeString(e.getKey(), MAX_ID);
+				buf.writeUtf(e.getKey(), MAX_ID);
 				buf.writeBoolean(e.getValue());
 			}
 		}
@@ -97,7 +98,7 @@ public final class ServerRules {
 		 * den Spieler also vom Server werfen. Stattdessen: Rest
 		 * ueberspringen, Paket als ungueltig markieren, weiterspielen.
 		 */
-		private static Payload read(PacketByteBuf buf) {
+		private static Payload read(FriendlyByteBuf buf) {
 			try {
 				int protocol = buf.readVarInt();
 				if (protocol != PROTOCOL) {
@@ -112,7 +113,7 @@ public final class ServerRules {
 				}
 				Map<String, Boolean> allowed = new LinkedHashMap<>();
 				for (int i = 0; i < n; i++) {
-					String id = buf.readString(MAX_ID);
+					String id = buf.readUtf(MAX_ID);
 					allowed.put(id, buf.readBoolean());
 				}
 				return new Payload(true, admin, Collections.unmodifiableMap(allowed));
@@ -186,10 +187,24 @@ public final class ServerRules {
 	// Einrichtung
 	// ------------------------------------------------------------------
 
-	public static void init() {
-		PayloadTypeRegistry.playS2C().register(Payload.ID, Payload.CODEC);
+	public static void init(IEventBus modBus) {
+		// optional(): Ein Server ohne LumiLibControlPlugin kennt den Kanal
+		// nicht. Ohne optional() wuerde NeoForge die Verbindung ablehnen.
+		modBus.addListener((RegisterPayloadHandlersEvent event) -> event.registrar("1").optional()
+			.playToClient(Payload.ID, Payload.CODEC, (payload, context) -> received(payload)));
 
-		ClientPlayNetworking.registerGlobalReceiver(Payload.ID, (payload, context) -> {
+		// LoggingIn statt eines spaeteren Ereignisses: Es kommt, bevor das
+		// erste Spielpaket verarbeitet wird (wie INIT auf Fabric).
+		NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingIn e) -> reset());
+		NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut e) -> {
+			Set<String> wasOff = disabled;
+			Minecraft.getInstance().execute(() -> announceLeft(wasOff));
+			reset();
+		});
+	}
+
+	private static void received(Payload payload) {
+		{
 			if (!payload.valid()) {
 				return;
 			}
@@ -206,24 +221,7 @@ public final class ServerRules {
 			LumiLib.LOGGER.info("[LumiLib] Server rules received. Disabled by this server: "
 				+ (off.isEmpty() ? "none" : String.join(", ", off)));
 			announce(first, before, off);
-		});
-
-		// INIT statt JOIN: INIT kommt, bevor das erste Spielpaket verarbeitet
-		// wird. Bei JOIN koennte die Antwort des Servers schon da sein und
-		// wuerde dann sofort wieder geloescht.
-		ClientPlayConnectionEvents.INIT.register((handler, client) -> reset());
-		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
-			// Beim Verlassen sind alle abgeschalteten Mods wieder an. Das
-			// soll man sehen - sonst stuenden oben noch die roten Karten
-			// "disabled", obwohl die Mods laengst wieder laufen. Die Karte
-			// derselben Mod wird dabei ersetzt, aus Rot wird Gruen.
-			Set<String> wasOff = disabled;
-			// Auf den Render-Thread: Die Karten sind nicht fuer mehrere
-			// Threads gebaut, und wo genau Fabric dieses Ereignis ruft,
-			// haengt davon ab, wie die Verbindung endet.
-			client.execute(() -> announceLeft(wasOff));
-			reset();
-		});
+		}
 	}
 
 	private static void reset() {
@@ -286,7 +284,7 @@ public final class ServerRules {
 			} else {
 				continue;
 			}
-			toast(id, mod.name().getString(), net.minecraft.text.Text.translatable(key), isOff);
+			toast(id, mod.name().getString(), net.minecraft.network.chat.Component.translatable(key), isOff);
 		}
 	}
 
@@ -298,12 +296,12 @@ public final class ServerRules {
 		for (com.lumitier.lumilib.api.LumiMod mod : com.lumitier.lumilib.api.LumiLibApi.mods()) {
 			if (wasOff.contains(mod.id())) {
 				toast(mod.id(), mod.name().getString(),
-					net.minecraft.text.Text.translatable("lumilib.server.toast.left"), false);
+					net.minecraft.network.chat.Component.translatable("lumilib.server.toast.left"), false);
 			}
 		}
 	}
 
-	private static void toast(String id, String name, net.minecraft.text.Text line, boolean warn) {
+	private static void toast(String id, String name, net.minecraft.network.chat.Component line, boolean warn) {
 		try {
 			ServerToast.show(id, name, line, warn);
 		} catch (Throwable t) {

@@ -1,21 +1,20 @@
 package com.lumitier.lumilib.client;
 
 import com.lumitier.lumilib.LumiLib;
-import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
-import net.fabricmc.fabric.api.client.screen.v1.Screens;
-import net.fabricmc.fabric.api.event.Event;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gl.RenderPipelines;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.GameMenuScreen;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.screen.TitleScreen;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.client.gui.widget.ClickableWidget;
-import net.minecraft.text.TranslatableTextContent;
-import net.minecraft.util.Identifier;
-
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.neoforge.client.event.ScreenEvent;
+import net.neoforged.neoforge.common.NeoForge;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.PauseScreen;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.resources.Identifier;
 import java.util.List;
 
 /**
@@ -51,21 +50,30 @@ public final class MenuButtons {
 
 	private MenuButtons() {}
 
-	private static final Identifier LATE = Identifier.of(LumiLib.MOD_ID, "after_other_mods");
-	private static final Identifier ICON = Identifier.of(LumiLib.MOD_ID, "textures/gui/menu_button.png");
+	private static final Identifier ICON = Identifier.fromNamespaceAndPath(LumiLib.MOD_ID, "textures/gui/menu_button.png");
 	private static final int ROW = 24;
 
+	// NeoForge: LOWEST entspricht der spaeten Phase auf Fabric - erst
+	// sollen andere Mods ihre Knoepfe setzen, dann sucht LumiLib sich
+	// einen freien Platz.
 	public static void init() {
-		ScreenEvents.AFTER_INIT.addPhaseOrdering(Event.DEFAULT_PHASE, LATE);
-		ScreenEvents.AFTER_INIT.register(LATE, (client, screen, w, h) -> {
+		NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, (ScreenEvent.Init.Post event) -> {
 			if (!LumiLib.cfg.menuButton) {
 				return;
 			}
+			Screen screen = event.getScreen();
 			try {
+				List<AbstractWidget> buttons = new java.util.ArrayList<>();
+				for (var l : event.getListenersList()) {
+					if (l instanceof AbstractWidget w) {
+						buttons.add(w);
+					}
+				}
+				java.util.function.Consumer<AbstractWidget> add = event::addListener;
 				if (screen instanceof TitleScreen) {
-					addToTitle(screen);
-				} else if (screen instanceof GameMenuScreen) {
-					addToPause(screen);
+					addToTitle(screen, buttons, add);
+				} else if (screen instanceof PauseScreen) {
+					addToPause(screen, buttons, add);
 				}
 			} catch (Throwable t) {
 				LumiLib.LOGGER.warn("[LumiLib] Could not add the menu button.", t);
@@ -73,10 +81,10 @@ public final class MenuButtons {
 		});
 	}
 
-	private static void addToTitle(Screen screen) {
-		List<ClickableWidget> buttons = Screens.getButtons(screen);
-		ClickableWidget options = find(buttons, "menu.options");
-		ClickableWidget quit = find(buttons, "menu.quit");
+	private static void addToTitle(Screen screen, List<AbstractWidget> buttons,
+	                               java.util.function.Consumer<AbstractWidget> add) {
+		AbstractWidget options = find(buttons, "menu.options");
+		AbstractWidget quit = find(buttons, "menu.quit");
 		if (options == null || quit == null) {
 			return;
 		}
@@ -85,13 +93,13 @@ public final class MenuButtons {
 		int y = Math.max(options.getY(), quit.getY()) + ROW;
 		// Hat ein anderer Mod dort schon etwas hingesetzt: nicht darueber.
 		if (free(buttons, x, y, right - x) && y + 20 <= screen.height) {
-			buttons.add(new LumiButton(x, y, right - x, screen));
+			add.accept(new LumiButton(x, y, right - x, screen));
 		}
 	}
 
-	private static void addToPause(Screen screen) {
-		List<ClickableWidget> buttons = Screens.getButtons(screen);
-		ClickableWidget back = find(buttons, "menu.returnToGame");
+	private static void addToPause(Screen screen, List<AbstractWidget> buttons,
+	                               java.util.function.Consumer<AbstractWidget> add) {
+		AbstractWidget back = find(buttons, "menu.returnToGame");
 		if (back == null) {
 			return;
 		}
@@ -101,9 +109,9 @@ public final class MenuButtons {
 		// Links bevorzugt - rechts steht bei manchen Mods schon etwas
 		// (Mod Menu setzt dort z. B. sein Symbol, wenn so eingestellt).
 		if (left >= 0 && free(buttons, left, y, SQUARE)) {
-			buttons.add(new LumiButton(left, y, SQUARE, screen));
+			add.accept(new LumiButton(left, y, SQUARE, screen));
 		} else if (right + SQUARE <= screen.width && free(buttons, right, y, SQUARE)) {
-			buttons.add(new LumiButton(right, y, SQUARE, screen));
+			add.accept(new LumiButton(right, y, SQUARE, screen));
 		}
 		// Beides belegt: lieber kein Knopf als einer, der etwas verdeckt.
 		// Der Hub ist weiter ueber die Taste (L) erreichbar.
@@ -113,8 +121,8 @@ public final class MenuButtons {
 	private static final int GAP_SIDE = 4;
 
 	/** Liegt an dieser Stelle (w breit, 20 hoch) noch kein anderer Knopf? */
-	private static boolean free(List<ClickableWidget> buttons, int x, int y, int w) {
-		for (ClickableWidget b : buttons) {
+	private static boolean free(List<AbstractWidget> buttons, int x, int y, int w) {
+		for (AbstractWidget b : buttons) {
 			if (!b.visible) {
 				continue;
 			}
@@ -127,9 +135,9 @@ public final class MenuButtons {
 		return true;
 	}
 
-	private static ClickableWidget find(List<ClickableWidget> buttons, String key) {
-		for (ClickableWidget b : buttons) {
-			if (b.getMessage().getContent() instanceof TranslatableTextContent t && key.equals(t.getKey())) {
+	private static AbstractWidget find(List<AbstractWidget> buttons, String key) {
+		for (AbstractWidget b : buttons) {
+			if (b.getMessage().getContents() instanceof TranslatableContents t && key.equals(t.getKey())) {
 				return b;
 			}
 		}
@@ -147,18 +155,18 @@ public final class MenuButtons {
 	 * net.minecraft.text.Text VOLL AUSGESCHRIEBEN: In einer Unterklasse von
 	 * ButtonWidget meint "Text" sonst ButtonWidget.Text, eine innere Klasse.
 	 */
-	private static final class LumiButton extends ButtonWidget {
+	private static final class LumiButton extends Button {
 
 		private static final int ICON_SIZE = 12;
 		private static final int GAP = 5;
 
 		LumiButton(int x, int y, int width, Screen parent) {
-			super(x, y, width, 20, net.minecraft.text.Text.literal("LumiLib"),
-				b -> MinecraftClient.getInstance().setScreen(new LumiHubScreen(parent)),
-				DEFAULT_NARRATION_SUPPLIER);
+			super(x, y, width, 20, net.minecraft.network.chat.Component.literal("LumiLib"),
+				b -> Minecraft.getInstance().gui.setScreen(new LumiHubScreen(parent)),
+				DEFAULT_NARRATION);
 			if (iconOnly()) {
 				// Ohne Beschriftung sagt der Hinweis beim Draufzeigen, was es ist.
-				setTooltip(net.minecraft.client.gui.tooltip.Tooltip.of(net.minecraft.text.Text.literal("LumiLib")));
+				setTooltip(net.minecraft.client.gui.components.Tooltip.create(net.minecraft.network.chat.Component.literal("LumiLib")));
 			}
 		}
 
@@ -168,7 +176,7 @@ public final class MenuButtons {
 		}
 
 		@Override
-		protected void drawIcon(DrawContext ctx, int mouseX, int mouseY, float delta) {
+		protected void extractContents(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
 			// DECKKRAFT DES BILDSCHIRMS MITNEHMEN.
 			//
 			// Der Titelbildschirm blendet beim Start alles langsam ein: Er
@@ -188,23 +196,23 @@ public final class MenuButtons {
 				return;
 			}
 			a = Math.min(255, a);
-			drawButton(ctx);
+			extractDefaultSprite(ctx);
 
 			if (iconOnly()) {
-				ctx.drawTexture(RenderPipelines.GUI_TEXTURED, ICON, getX() + (getWidth() - ICON_SIZE) / 2,
+				ctx.blit(RenderPipelines.GUI_TEXTURED, ICON, getX() + (getWidth() - ICON_SIZE) / 2,
 					getY() + (getHeight() - ICON_SIZE) / 2, 0.0F, 0.0F,
 					ICON_SIZE, ICON_SIZE, 16, 16, 16, 16,
 					(a << 24) | 0xFFFFFF);
 				return;
 			}
-			TextRenderer tr = MinecraftClient.getInstance().textRenderer;
-			int tw = tr.getWidth(getMessage());
+			Font tr = Minecraft.getInstance().font;
+			int tw = tr.width(getMessage());
 			int x0 = getX() + (getWidth() - (tw + GAP + ICON_SIZE)) / 2;
 			int rgb = this.active ? 0xFFFFFF : 0xA0A0A0;
-			ctx.drawTextWithShadow(tr, getMessage(), x0,
+			ctx.text(tr, getMessage(), x0,
 				getY() + (getHeight() - 8) / 2, (a << 24) | rgb);
 			// Quelle 16x16, gezeichnet auf 12x12.
-			ctx.drawTexture(RenderPipelines.GUI_TEXTURED, ICON, x0 + tw + GAP,
+			ctx.blit(RenderPipelines.GUI_TEXTURED, ICON, x0 + tw + GAP,
 				getY() + (getHeight() - ICON_SIZE) / 2, 0.0F, 0.0F,
 				ICON_SIZE, ICON_SIZE, 16, 16, 16, 16,
 				(a << 24) | 0xFFFFFF);

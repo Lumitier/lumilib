@@ -2,7 +2,6 @@ package com.lumitier.lumilib.api;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
-import net.fabricmc.loader.api.FabricLoader;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -34,7 +33,7 @@ public final class JsonConfig {
 
 	/** config/&lt;modId&gt;.json */
 	public static Path pathFor(String modId) {
-		return FabricLoader.getInstance().getConfigDir().resolve(modId + ".json");
+		return com.lumitier.lumilib.Platform.configDir().resolve(modId + ".json");
 	}
 
 	/**

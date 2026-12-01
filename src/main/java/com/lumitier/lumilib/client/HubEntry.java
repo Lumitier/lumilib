@@ -4,8 +4,7 @@ import com.lumitier.lumilib.LumiLib;
 import com.lumitier.lumilib.api.LumiCatalog;
 import com.lumitier.lumilib.api.LumiLibApi;
 import com.lumitier.lumilib.api.LumiMod;
-import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.text.Text;
+import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -29,9 +28,9 @@ import java.util.Set;
  */
 record HubEntry(
 	String id,
-	Text name,
+	Component name,
 	String version,
-	Text description,
+	Component description,
 	State state,
 	@Nullable String modrinth,
 	@Nullable LumiMod mod
@@ -69,16 +68,16 @@ record HubEntry(
 			if (seen.contains(e.modId())) {
 				continue;
 			}
-			boolean loaded = FabricLoader.getInstance().isModLoaded(e.modId());
+			boolean loaded = com.lumitier.lumilib.Platform.isModLoaded(e.modId());
 			// Wer das Verzeichnis nicht sehen will, bekommt nur, was laeuft.
 			if (!loaded && !com.lumitier.lumilib.LumiLib.cfg.showMissing) {
 				continue;
 			}
 			rest.add(new HubEntry(
 				e.modId(),
-				Text.literal(e.name()),
+				Component.literal(e.name()),
 				loaded ? installedVersion(e.modId()) : "",
-				Text.translatable(loaded
+				Component.translatable(loaded
 					? "lumilib.entry.present" : "lumilib.entry.missing"),
 				loaded ? State.PRESENT : State.MISSING,
 				e.modrinth(),
@@ -124,8 +123,6 @@ record HubEntry(
 	}
 
 	private static String installedVersion(String modId) {
-		return FabricLoader.getInstance().getModContainer(modId)
-			.map(c -> c.getMetadata().getVersion().getFriendlyString())
-			.orElse("");
+		return com.lumitier.lumilib.Platform.version(modId).orElse("");
 	}
 }

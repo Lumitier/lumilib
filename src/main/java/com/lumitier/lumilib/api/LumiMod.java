@@ -1,11 +1,10 @@
 package com.lumitier.lumilib.api;
 
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
-
 import java.util.function.Function;
 import java.util.function.Supplier;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 
 /**
  * Ein bei LumiLib angemeldeter Mod-Eintrag.
@@ -34,9 +33,9 @@ import java.util.function.Supplier;
  */
 public record LumiMod(
 	String id,
-	Text name,
+	Component name,
 	String version,
-	Text description,
+	Component description,
 	Identifier icon,
 	Function<Screen, Screen> screenFactory,
 	Supplier<SettingsPage> settings
@@ -48,7 +47,7 @@ public record LumiMod(
 	 * ruft genau diesen Konstruktor. Faellt er weg, bricht sie beim Nutzer
 	 * mit einem NoSuchMethodError - und zwar beim Start, nicht beim Bauen.
 	 */
-	public LumiMod(String id, Text name, String version, Text description,
+	public LumiMod(String id, Component name, String version, Component description,
 	               Identifier icon, Function<Screen, Screen> screenFactory) {
 		this(id, name, version, description, icon, screenFactory, null);
 	}

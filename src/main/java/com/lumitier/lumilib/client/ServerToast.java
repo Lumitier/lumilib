@@ -1,13 +1,13 @@
 package com.lumitier.lumilib.client;
 
 import com.lumitier.lumilib.client.gpu.Sdf;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gl.RenderPipelines;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.ScreenRect;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Util;
 
 import java.util.ArrayList;
@@ -87,9 +87,9 @@ public final class ServerToast {
 	 *
 	 * @param warn true fuer "abgeschaltet" - zweite Zeile rot, sonst gruen
 	 */
-	static void show(String modId, String title, Text line, boolean warn) {
-		long now = Util.getMeasuringTimeMs();
-		double mult = MinecraftClient.getInstance().getToastManager().getNotificationDisplayTimeMultiplier();
+	static void show(String modId, String title, Component line, boolean warn) {
+		long now = Util.getMillis();
+		double mult = Minecraft.getInstance().gui.toastManager().getNotificationDisplayTimeMultiplier();
 
 		// Laufen die Karten gerade aus, ist das ein neuer Durchgang: Die
 		// alten nicht zuruecklocken, sondern gehen lassen und frisch anfangen.
@@ -111,7 +111,7 @@ public final class ServerToast {
 		}
 
 		// Text und Breite EINMAL hier, nicht in jedem Bild.
-		TextRenderer tr = MinecraftClient.getInstance().textRenderer;
+		Font tr = Minecraft.getInstance().font;
 		String l = line.getString();
 		int textW = Math.max(Ui.widthBold(tr, title), Ui.width(tr, l));
 		card.width = Math.max(MIN_W, Math.min(MAX_W, PAD + ICON + GAP + textW + PAD_R));
@@ -127,12 +127,12 @@ public final class ServerToast {
 	 * @param occupiedSlots wie viele 32-Pixel-Plaetze Minecrafts Toasts von
 	 *                      oben belegen - darunter beginnt der Stapel
 	 */
-	public static void draw(DrawContext ctx, int occupiedSlots) {
+	public static void draw(GuiGraphicsExtractor ctx, int occupiedSlots) {
 		if (CARDS.isEmpty()) {
 			top = -1;
 			return;
 		}
-		long now = Util.getMeasuringTimeMs();
+		long now = Util.getMillis();
 
 		// Fertig ausgeblendet? Dann weg damit.
 		if (now >= hideAt + SLIDE_MS) {
@@ -145,12 +145,12 @@ public final class ServerToast {
 		top = top < 0 ? target : top + (target - top) * 0.2F;
 
 		// Wie Minecraft: ueber allem zeichnen, was schon auf dem Schirm ist.
-		ctx.createNewRootLayer();
+		ctx.nextStratum();
 
-		TextRenderer tr = MinecraftClient.getInstance().textRenderer;
-		int screenW = ctx.getScaledWindowWidth();
+		Font tr = Minecraft.getInstance().font;
+		int screenW = ctx.guiWidth();
 
-		ScreenRect oldClip = Sdf.clip();
+		ScreenRectangle oldClip = Sdf.clip();
 		Sdf.clip(null);
 		try {
 			float y = top;
@@ -161,10 +161,10 @@ public final class ServerToast {
 				float portion = Math.min(in, out);
 				int x = Math.round(screenW - c.width * portion);
 
-				ctx.getMatrices().pushMatrix();
-				ctx.getMatrices().translate(x, Math.round(y));
+				ctx.pose().pushMatrix();
+				ctx.pose().translate(x, Math.round(y));
 				drawCard(ctx, tr, c);
-				ctx.getMatrices().popMatrix();
+				ctx.pose().popMatrix();
 
 				y += CARD_H + CARD_GAP;
 			}
@@ -184,7 +184,7 @@ public final class ServerToast {
 		return 1F - (1F - t) * (1F - t) * (1F - t);
 	}
 
-	private static void drawCard(DrawContext ctx, TextRenderer tr, Card c) {
+	private static void drawCard(GuiGraphicsExtractor ctx, Font tr, Card c) {
 		int w = c.width;
 		if (!Surface.glassCard(ctx, 0, 0, w, CARD_H, Theme.PANEL)) {
 			Surface.card(ctx, 0, 0, w, CARD_H, Theme.PANEL);
@@ -220,7 +220,7 @@ public final class ServerToast {
 		// Bei Schrift aus einem Abstandsfeld kostet das keine Schaerfe:
 		// Die Kante wird ohnehin in der Zielgroesse gerechnet.
 		int tx = PAD + ICON + GAP;
-		var textPose = ctx.getMatrices();
+		var textPose = ctx.pose();
 		textPose.pushMatrix();
 		textPose.translate(0.0F, topF - top);
 		Ui.drawTop(ctx, tr, Ui.bold(c.title), tx, top, Ui.TOP_BODY, Theme.TEXT);
@@ -245,7 +245,7 @@ public final class ServerToast {
 	 * auf einem ganzen Pixel, und der Rest wird ueber die Matrix
 	 * geschoben statt weggerundet.
 	 */
-	private static void drawIcon(DrawContext ctx, String modId, int x, float yf) {
+	private static void drawIcon(GuiGraphicsExtractor ctx, String modId, int x, float yf) {
 		Identifier icon = CatalogIcons.get(modId);
 		if (icon == null) {
 			icon = ModIcons.get(modId);
@@ -255,11 +255,11 @@ public final class ServerToast {
 		}
 		int y = (int) Math.floor(yf);
 		int radius = Math.max(2, ICON / 4);
-		var pose = ctx.getMatrices();
+		var pose = ctx.pose();
 		pose.pushMatrix();
 		pose.translate(0.0F, yf - y);
 		if (!Sdf.roundedTexture(ctx, icon, x, y, ICON, ICON, radius, -1)) {
-			ctx.drawTexture(RenderPipelines.GUI_TEXTURED, icon,
+			ctx.blit(RenderPipelines.GUI_TEXTURED, icon,
 				x, y, 0.0F, 0.0F, ICON, ICON, ICON, ICON);
 		}
 		pose.popMatrix();

@@ -1,11 +1,10 @@
 package com.lumitier.lumilib.client;
 
 import com.lumitier.lumilib.LumiLib;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.util.Identifier;
-
 import java.util.HashMap;
 import java.util.Map;
+import net.minecraft.client.Minecraft;
+import net.minecraft.resources.Identifier;
 
 /**
  * Mitgelieferte Icons fuer Mods aus dem Verzeichnis.
@@ -61,13 +60,13 @@ final class CatalogIcons {
 		// in einem Identifier wirft eine Ausnahme, und die faenge hier
 		// niemand ab.
 		String safe = modId.replaceAll("[^a-z0-9_.-]", "_");
-		Identifier tex = Identifier.of(LumiLib.MOD_ID,
+		Identifier tex = Identifier.fromNamespaceAndPath(LumiLib.MOD_ID,
 			"textures/mod_catalog/" + safe + ".png");
 		// NACHSEHEN IST PFLICHT: getTexture liefert bei einem unbekannten
 		// Pfad nicht null, sondern Minecrafts Ersatztextur - ein deckendes
 		// Quadrat. Genau dieser Fehler hat schon einmal schwarze Kaesten
 		// statt Buchstaben erzeugt.
-		if (MinecraftClient.getInstance().getResourceManager()
+		if (Minecraft.getInstance().getResourceManager()
 				.getResource(tex).isEmpty()) {
 			return null;
 		}

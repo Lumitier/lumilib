@@ -1,8 +1,8 @@
 package com.lumitier.lumilib.client;
 
 import com.lumitier.lumilib.api.SettingsPage;
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 /**
  * Der Farbwaehler: Vorschau, Flaeche, Farbton, Deckkraft.
@@ -129,7 +129,7 @@ final class ColourPopup {
 	// Zeichnen
 	// ------------------------------------------------------------------
 
-	static void render(DrawContext ctx, TextRenderer tr, int mouseX, int mouseY) {
+	static void render(GuiGraphicsExtractor ctx, Font tr, int mouseX, int mouseY) {
 		if (open == null) {
 			return;
 		}
@@ -137,7 +137,7 @@ final class ColourPopup {
 		// zu welcher Farbe er gehoert. 92 % statt 96 wie bei den Fenstern -
 		// er ist klein, da braucht es etwas mehr Weg, um aufzufallen.
 		float t = Anim.easeOut(Anim.progress(openedAt, Anim.PAGE_MS));
-		var pose = ctx.getMatrices();
+		var pose = ctx.pose();
 		pose.pushMatrix();
 		if (t < 1.0F) {
 			float k = 0.92F + 0.08F * t;
@@ -154,7 +154,7 @@ final class ColourPopup {
 		}
 	}
 
-	private static void renderBody(DrawContext ctx, TextRenderer tr, int mouseX, int mouseY) {
+	private static void renderBody(GuiGraphicsExtractor ctx, Font tr, int mouseX, int mouseY) {
 		// Schatten zuerst: Der Waehler schwebt ueber der Seite, und ohne
 		// Schatten klebt er darauf wie aufgemalt.
 		Surface.shadowPanel(ctx, px, py, W, H,
@@ -177,7 +177,7 @@ final class ColourPopup {
 	}
 
 	/** Die Vorschau - die gewaehlte Farbe ueber dem Karomuster. */
-	private static void drawPreview(DrawContext ctx, int x, int y) {
+	private static void drawPreview(GuiGraphicsExtractor ctx, int x, int y) {
 		checker(ctx, x, y, PREVIEW_W, AREA_H);
 		Draw.roundedRect(ctx, x, y, PREVIEW_W, AREA_H, R, current());
 		edge(ctx, x, y, PREVIEW_W, AREA_H, R);
@@ -191,7 +191,7 @@ final class ColourPopup {
 	 * waagrechten. Beides aus einfachen Fuellungen, damit nichts von
 	 * einer Minecraft-Signatur abhaengt, die sich aendern kann.
 	 */
-	private static void drawArea(DrawContext ctx, int x, int y) {
+	private static void drawArea(GuiGraphicsExtractor ctx, int x, int y) {
 		int pure = hsvToRgb(hue, 1.0F, 1.0F);
 		for (int i = 0; i < AREA_W; i++) {
 			float t = i / (float) (AREA_W - 1);
@@ -214,7 +214,7 @@ final class ColourPopup {
 	}
 
 	/** Der Farbtonbalken. */
-	private static void drawHue(DrawContext ctx, int x, int y) {
+	private static void drawHue(GuiGraphicsExtractor ctx, int x, int y) {
 		int w = barWidth();
 		for (int i = 0; i < w; i++) {
 			float h = i / (float) (w - 1) * 360.0F;
@@ -232,7 +232,7 @@ final class ColourPopup {
 	 * Ohne das Karo waere das linke Ende nicht von einem hellen Grau zu
 	 * unterscheiden - und genau dort steht "durchsichtig".
 	 */
-	private static void drawAlpha(DrawContext ctx, int x, int y) {
+	private static void drawAlpha(GuiGraphicsExtractor ctx, int x, int y) {
 		int w = barWidth();
 		int rgb = hsvToRgb(hue, sat, val);
 		checker(ctx, x, y, w, BAR_H);
@@ -260,7 +260,7 @@ final class ColourPopup {
 	 * Verlauf, dunkel auf einem dunklen - zwei Linien sind auf jedem
 	 * Grund sichtbar.
 	 */
-	private static void edge(DrawContext ctx, int x, int y, int w, int h, int r) {
+	private static void edge(GuiGraphicsExtractor ctx, int x, int y, int w, int h, int r) {
 		Draw.roundedOutline(ctx, x, y, w, h, r, Theme.EDGE_STRONG);
 		Draw.roundedOutline(ctx, x - 1, y - 1, w + 2, h + 2, r + 1, Theme.EDGE_LIGHT);
 	}
@@ -298,7 +298,7 @@ final class ColourPopup {
 	 * ueber Weiss wie ueber Schwarz sichtbar, und man sieht am Zeiger
 	 * selbst, was man gerade hat.
 	 */
-	private static void ring(DrawContext ctx, int cx, int cy) {
+	private static void ring(GuiGraphicsExtractor ctx, int cx, int cy) {
 		Draw.dot(ctx, cx, cy, 5, 0x66000000);
 		Draw.dot(ctx, cx, cy, 4, 0xFFFFFFFF);
 		Draw.dot(ctx, cx, cy, 2, 0xFF000000 | hsvToRgb(hue, sat, val));
@@ -311,7 +311,7 @@ final class ColourPopup {
 	 * Ein Punkt verschwindet im Verlauf; der Ueberstand macht ihn
 	 * greifbar, ohne die Farbe darunter zu verdecken.
 	 */
-	private static void handle(DrawContext ctx, int cx, int y) {
+	private static void handle(GuiGraphicsExtractor ctx, int cx, int y) {
 		int w = 4;
 		int h = BAR_H + 6;
 		int hx = cx - w / 2;
@@ -320,7 +320,7 @@ final class ColourPopup {
 		Draw.roundedRect(ctx, hx, hy, w, h, 1, 0xFFFFFFFF);
 	}
 
-	private static void checker(DrawContext ctx, int x, int y, int w, int h) {
+	private static void checker(GuiGraphicsExtractor ctx, int x, int y, int w, int h) {
 		for (int row = 0; row * 4 < h; row++) {
 			for (int col = 0; col * 4 < w; col++) {
 				int cx = x + col * 4;

@@ -139,12 +139,12 @@ public final class LumiLibApi {
 	 * @param blocked welche Items blass und unantastbar sind; null heisst
 	 *                keine Sperre
 	 */
-	public static void openItemPicker(net.minecraft.client.gui.screen.Screen parent,
-	                                  java.util.function.Consumer<net.minecraft.item.Item> onPick,
-	                                  java.util.function.Predicate<net.minecraft.item.Item> blocked) {
-		net.minecraft.client.gui.screen.Screen from = parent != null
+	public static void openItemPicker(net.minecraft.client.gui.screens.Screen parent,
+	                                  java.util.function.Consumer<net.minecraft.world.item.Item> onPick,
+	                                  java.util.function.Predicate<net.minecraft.world.item.Item> blocked) {
+		net.minecraft.client.gui.screens.Screen from = parent != null
 			? parent
-			: net.minecraft.client.MinecraftClient.getInstance().currentScreen;
+			: net.minecraft.client.Minecraft.getInstance().gui.screen();
 		com.lumitier.lumilib.client.ItemPicker.open(from, onPick,
 			blocked == null ? item -> false : blocked);
 	}
@@ -159,12 +159,12 @@ public final class LumiLibApi {
 	 * @param onPick  bekommt den Namen
 	 * @param blocked welche Namen blass und nicht waehlbar sind (z. B. schon hinzugefuegte)
 	 */
-	public static void openPlayerPicker(net.minecraft.client.gui.screen.Screen parent,
+	public static void openPlayerPicker(net.minecraft.client.gui.screens.Screen parent,
 	                                    java.util.function.Consumer<String> onPick,
 	                                    java.util.function.Predicate<String> blocked) {
-		net.minecraft.client.gui.screen.Screen from = parent != null
+		net.minecraft.client.gui.screens.Screen from = parent != null
 			? parent
-			: net.minecraft.client.MinecraftClient.getInstance().currentScreen;
+			: net.minecraft.client.Minecraft.getInstance().gui.screen();
 		com.lumitier.lumilib.client.PlayerPicker.open(from, onPick,
 			blocked == null ? name -> false : blocked);
 	}
@@ -181,12 +181,12 @@ public final class LumiLibApi {
 	 * @param blocked welche Verzauberungen schon vergeben sind; null
 	 *                heisst keine Sperre
 	 */
-	public static void openEnchantPicker(net.minecraft.client.gui.screen.Screen parent,
-	                                     java.util.function.BiConsumer<net.minecraft.util.Identifier, Integer> onPick,
-	                                     java.util.function.Predicate<net.minecraft.util.Identifier> blocked) {
-		net.minecraft.client.gui.screen.Screen from = parent != null
+	public static void openEnchantPicker(net.minecraft.client.gui.screens.Screen parent,
+	                                     java.util.function.BiConsumer<net.minecraft.resources.Identifier, Integer> onPick,
+	                                     java.util.function.Predicate<net.minecraft.resources.Identifier> blocked) {
+		net.minecraft.client.gui.screens.Screen from = parent != null
 			? parent
-			: net.minecraft.client.MinecraftClient.getInstance().currentScreen;
+			: net.minecraft.client.Minecraft.getInstance().gui.screen();
 		com.lumitier.lumilib.client.EnchantPicker.open(from, onPick, blocked);
 	}
 
@@ -207,15 +207,15 @@ public final class LumiLibApi {
 	 * @param current die bisherige Stufe, steht gleich im Feld
 	 * @param onPick  bekommt Kennung und neue Stufe
 	 */
-	public static void openEnchantLevel(net.minecraft.client.gui.screen.Screen parent,
-	                                    net.minecraft.util.Identifier id, int current,
-	                                    java.util.function.BiConsumer<net.minecraft.util.Identifier, Integer> onPick) {
+	public static void openEnchantLevel(net.minecraft.client.gui.screens.Screen parent,
+	                                    net.minecraft.resources.Identifier id, int current,
+	                                    java.util.function.BiConsumer<net.minecraft.resources.Identifier, Integer> onPick) {
 		if (id == null) {
 			return;
 		}
-		net.minecraft.client.gui.screen.Screen from = parent != null
+		net.minecraft.client.gui.screens.Screen from = parent != null
 			? parent
-			: net.minecraft.client.MinecraftClient.getInstance().currentScreen;
+			: net.minecraft.client.Minecraft.getInstance().gui.screen();
 		com.lumitier.lumilib.client.EnchantPicker.openLevel(from, id, current, onPick);
 	}
 
@@ -232,16 +232,16 @@ public final class LumiLibApi {
 	 * den Minecraft nach festem Muster bildet. So steht auch im
 	 * Hauptmenue ein lesbarer Name da und nicht die rohe Kennung.
 	 */
-	public static String enchantName(net.minecraft.util.Identifier id) {
+	public static String enchantName(net.minecraft.resources.Identifier id) {
 		if (id == null) {
 			return "";
 		}
-		net.minecraft.client.MinecraftClient client =
-			net.minecraft.client.MinecraftClient.getInstance();
-		if (client.world != null) {
-			var found = client.world.getRegistryManager()
-				.getOptional(net.minecraft.registry.RegistryKeys.ENCHANTMENT)
-				.flatMap(reg -> reg.getOptionalValue(id))
+		net.minecraft.client.Minecraft client =
+			net.minecraft.client.Minecraft.getInstance();
+		if (client.level != null) {
+			var found = client.level.registryAccess()
+				.lookup(net.minecraft.core.registries.Registries.ENCHANTMENT)
+				.flatMap(reg -> reg.getOptional(id))
 				.map(e -> e.description().getString());
 			if (found.isPresent()) {
 				return found.get();
@@ -257,17 +257,17 @@ public final class LumiLibApi {
 	 * Vanilla-Werte, weil die Stufen nur in den Daten stehen; was dort
 	 * nicht steht, bekommt 5.
 	 */
-	public static int enchantMaxLevel(net.minecraft.util.Identifier id) {
+	public static int enchantMaxLevel(net.minecraft.resources.Identifier id) {
 		if (id == null) {
 			return 5;
 		}
-		net.minecraft.client.MinecraftClient client =
-			net.minecraft.client.MinecraftClient.getInstance();
-		if (client.world != null) {
-			var found = client.world.getRegistryManager()
-				.getOptional(net.minecraft.registry.RegistryKeys.ENCHANTMENT)
-				.flatMap(reg -> reg.getOptionalValue(id))
-				.map(net.minecraft.enchantment.Enchantment::getMaxLevel);
+		net.minecraft.client.Minecraft client =
+			net.minecraft.client.Minecraft.getInstance();
+		if (client.level != null) {
+			var found = client.level.registryAccess()
+				.lookup(net.minecraft.core.registries.Registries.ENCHANTMENT)
+				.flatMap(reg -> reg.getOptional(id))
+				.map(net.minecraft.world.item.enchantment.Enchantment::getMaxLevel);
 			if (found.isPresent()) {
 				return found.get();
 			}

@@ -1,18 +1,5 @@
 package com.lumitier.lumilib.client;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.Click;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.input.CharInput;
-import net.minecraft.client.input.KeyInput;
-import net.minecraft.client.network.PlayerListEntry;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.ProfileComponent;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.text.Text;
-
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -20,6 +7,18 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.ResolvableProfile;
 
 /**
  * Waehlt einen Spieler aus. Suche, Liste, Rollen - das Gegenstueck zum
@@ -61,7 +60,7 @@ public final class PlayerPicker extends ScaledScreen implements LumiScreen {
 	private record Row(String name, boolean typed) {}
 
 	private PlayerPicker(Screen parent, Consumer<String> onPick, Predicate<String> blocked) {
-		super(Text.translatable("lumilib.players.title"));
+		super(Component.translatable("lumilib.players.title"));
 		this.parent = parent;
 		this.onPick = onPick;
 		this.blocked = blocked;
@@ -75,7 +74,7 @@ public final class PlayerPicker extends ScaledScreen implements LumiScreen {
 	 * @param blocked welche Namen blass und unantastbar sind
 	 */
 	public static void open(Screen parent, Consumer<String> onPick, Predicate<String> blocked) {
-		MinecraftClient.getInstance().setScreen(new PlayerPicker(parent, onPick, blocked));
+		Minecraft.getInstance().gui.setScreen(new PlayerPicker(parent, onPick, blocked));
 	}
 
 	@Override
@@ -101,12 +100,12 @@ public final class PlayerPicker extends ScaledScreen implements LumiScreen {
 
 	private List<String> online() {
 		List<String> out = new ArrayList<>();
-		MinecraftClient client = MinecraftClient.getInstance();
-		if (client.getNetworkHandler() == null) {
+		Minecraft client = Minecraft.getInstance();
+		if (client.getConnection() == null) {
 			return out;
 		}
-		String self = client.getSession().getUsername();
-		for (PlayerListEntry p : client.getNetworkHandler().getPlayerList()) {
+		String self = client.getUser().getName();
+		for (PlayerInfo p : client.getConnection().getOnlinePlayers()) {
 			String name = p.getProfile().name();
 			if (name != null && !name.equalsIgnoreCase(self)) {
 				out.add(name);
@@ -170,7 +169,7 @@ public final class PlayerPicker extends ScaledScreen implements LumiScreen {
 	// ------------------------------------------------------------------
 
 	@Override
-	protected void renderScaled(DrawContext ctx, int mouseX, int mouseY, float delta) {
+	protected void renderScaled(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
 		int px = panelX();
 		int py = panelY();
 
@@ -179,10 +178,10 @@ public final class PlayerPicker extends ScaledScreen implements LumiScreen {
 			Surface.rimPanel(ctx, px, py, panelW(), panelH(), Theme.RIM);
 		}
 
-		Ui.drawTop(ctx, this.textRenderer, Ui.head(getTitle().getString()),
+		Ui.drawTop(ctx, this.font, Ui.head(getTitle().getString()),
 			px + PANEL_PAD, py + PANEL_PAD, Ui.TOP_HEAD, Theme.TEXT);
 
-		this.search.render(ctx, this.textRenderer,
+		this.search.extractRenderState(ctx, this.font,
 			px + PANEL_PAD, py + PANEL_PAD + Ui.HEAD_H + GAP,
 			LIST_W, FIELD_H, mouseX, mouseY);
 
@@ -194,15 +193,15 @@ public final class PlayerPicker extends ScaledScreen implements LumiScreen {
 		drawList(ctx, px + PANEL_PAD, listY(), mouseX, mouseY);
 	}
 
-	private void drawList(DrawContext ctx, int left, int top, int mouseX, int mouseY) {
+	private void drawList(GuiGraphicsExtractor ctx, int left, int top, int mouseX, int mouseY) {
 		if (shown.isEmpty()) {
-			List<String> lines = Ui.wrap(this.textRenderer,
-				Text.translatable("lumilib.players.empty").getString(), LIST_W - 40);
+			List<String> lines = Ui.wrap(this.font,
+				Component.translatable("lumilib.players.empty").getString(), LIST_W - 40);
 			int lineH = Ui.advance(Ui.BODY_H, Ui.BODY_D, 3);
 			int ty = top + (ROWS * ROW_H - lines.size() * lineH) / 2;
 			for (String line : lines) {
-				int tw = Ui.width(this.textRenderer, line);
-				Ui.drawTop(ctx, this.textRenderer, Ui.text(line), left + (LIST_W - tw) / 2, ty,
+				int tw = Ui.width(this.font, line);
+				Ui.drawTop(ctx, this.font, Ui.text(line), left + (LIST_W - tw) / 2, ty,
 					Ui.TOP_BODY, Theme.TEXT_MUTED);
 				ty += lineH;
 			}
@@ -223,13 +222,13 @@ public final class PlayerPicker extends ScaledScreen implements LumiScreen {
 			}
 
 			int ix = left + 6;
-			ctx.drawItem(headOf(row.name()), ix, y + (ROW_H - ITEM) / 2);
+			ctx.item(headOf(row.name()), ix, y + (ROW_H - ITEM) / 2);
 
 			String label = row.typed()
-				? Text.translatable("lumilib.players.add", row.name()).getString()
+				? Component.translatable("lumilib.players.add", row.name()).getString()
 				: row.name();
-			label = Ui.fit(this.textRenderer, label, LIST_W - ITEM - 24);
-			Ui.drawCenteredIn(ctx, this.textRenderer, row.typed() ? Ui.bold(label) : Ui.text(label),
+			label = Ui.fit(this.font, label, LIST_W - ITEM - 24);
+			Ui.drawCenteredIn(ctx, this.font, row.typed() ? Ui.bold(label) : Ui.text(label),
 				ix + ITEM + 9, y, ROW_H, Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY,
 				used ? Theme.TEXT_FAINT : Theme.TEXT);
 		}
@@ -238,7 +237,7 @@ public final class PlayerPicker extends ScaledScreen implements LumiScreen {
 	static ItemStack headOf(String name) {
 		return HEADS.computeIfAbsent(name.toLowerCase(Locale.ROOT), k -> {
 			ItemStack head = new ItemStack(Items.PLAYER_HEAD);
-			head.set(DataComponentTypes.PROFILE, ProfileComponent.ofDynamic(name));
+			head.set(DataComponents.PROFILE, ResolvableProfile.createUnresolved(name));
 			return head;
 		});
 	}
@@ -248,7 +247,7 @@ public final class PlayerPicker extends ScaledScreen implements LumiScreen {
 	// ------------------------------------------------------------------
 
 	@Override
-	protected boolean scaledMouseClicked(Click click, boolean doubled) {
+	protected boolean scaledMouseClicked(MouseButtonEvent click, boolean doubled) {
 		double mx = click.x();
 		double my = click.y();
 
@@ -268,7 +267,7 @@ public final class PlayerPicker extends ScaledScreen implements LumiScreen {
 
 		// Klick neben die Tafel schliesst - wie im Hub.
 		if (!Draw.inside(mx, my, panelX(), panelY(), panelW(), panelH())) {
-			close();
+			onClose();
 		}
 		return true;
 	}
@@ -278,7 +277,7 @@ public final class PlayerPicker extends ScaledScreen implements LumiScreen {
 			return;
 		}
 		onPick.accept(name);
-		close();
+		onClose();
 	}
 
 	@Override
@@ -290,14 +289,14 @@ public final class PlayerPicker extends ScaledScreen implements LumiScreen {
 	}
 
 	@Override
-	public boolean keyPressed(KeyInput input) {
-		int key = input.getKeycode();
-		if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE) {
-			close();
+	public boolean keyPressed(KeyEvent input) {
+		int key = input.input();
+		if (key == com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE) {
+			onClose();
 			return true;
 		}
 		// Enter nimmt den obersten Treffer - meist der getippte Name.
-		if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER || key == org.lwjgl.glfw.GLFW.GLFW_KEY_KP_ENTER) {
+		if (key == com.mojang.blaze3d.platform.InputConstants.KEY_RETURN || key == com.mojang.blaze3d.platform.InputConstants.KEY_NUMPADENTER) {
 			if (!shown.isEmpty()) {
 				pick(shown.get(0).name());
 			}
@@ -310,7 +309,7 @@ public final class PlayerPicker extends ScaledScreen implements LumiScreen {
 	}
 
 	@Override
-	public boolean charTyped(CharInput input) {
+	public boolean charTyped(CharacterEvent input) {
 		if (this.search.charTyped(input)) {
 			return true;
 		}
@@ -318,16 +317,16 @@ public final class PlayerPicker extends ScaledScreen implements LumiScreen {
 	}
 
 	@Override
-	public void close() {
+	public void onClose() {
 		closeAnimated(() -> {
-			if (this.client != null) {
-				this.client.setScreen(this.parent);
+			if (this.minecraft != null) {
+				this.minecraft.gui.setScreen(this.parent);
 			}
 		});
 	}
 
 	@Override
-	public boolean shouldPause() {
+	public boolean isPauseScreen() {
 		return false;
 	}
 }

@@ -1,4 +1,5 @@
 #version 330
+#extension GL_ARB_separate_shader_objects : require
 
 // LumiLib - Glas mit echter Brechung, Bildpunktteil.
 //
@@ -27,12 +28,12 @@
 
 uniform sampler2D Sampler0;
 
-in vec4 vColor;
-in vec2 vLocal;
-in vec2 vHalf;
-in float vRadius;
+layout(location = 0) in vec4 vColor;
+layout(location = 1) in vec2 vLocal;
+layout(location = 2) in vec2 vHalf;
+layout(location = 3) in float vRadius;
 
-out vec4 fragColor;
+layout(location = 0) out vec4 fragColor;
 
 const float RIM_W   = 1.5;
 const float BEVEL_W = 3.0;
