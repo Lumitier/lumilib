@@ -1,13 +1,12 @@
 package com.lumitier.lumilib.client;
 
 import com.lumitier.lumilib.client.gpu.SdfText;
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.input.CharInput;
-import net.minecraft.client.input.KeyInput;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
-import org.lwjgl.glfw.GLFW;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 
 import static com.lumitier.lumilib.LumiLib.MOD_ID;
 
@@ -58,7 +57,7 @@ public final class SearchField {
 	 * Die Lage wird hier gesetzt und nicht getrennt gepflegt - eine
 	 * Quelle, kein Nachziehen an zwei Stellen.
 	 */
-	public void render(DrawContext ctx, TextRenderer tr,
+	public void extractRenderState(GuiGraphicsExtractor ctx, Font tr,
 	                   int x, int y, int w, int h, int mouseX, int mouseY) {
 		this.x = x;
 		this.y = y;
@@ -79,7 +78,7 @@ public final class SearchField {
 		// grauem Platzhaltertext verschwand sie - man sah ein Feld, aber
 		// nicht, dass es ein Suchfeld ist. Bei Walksy ist sie durchgehend
 		// kraeftig, und das ist der Grund dafuer.
-		Surface.icon(ctx, Identifier.of(MOD_ID, "search"),
+		Surface.icon(ctx, Identifier.fromNamespaceAndPath(MOD_ID, "search"),
 			x + 7, mid - icon / 2, icon, focused ? Theme.TOGGLE_ON : Theme.TEXT);
 
 		int tx = x + 7 + icon + 5;
@@ -88,7 +87,7 @@ public final class SearchField {
 
 		if (shown.isEmpty() && !focused) {
 			Ui.drawCenteredLine(ctx, tr,
-				Ui.of(Text.translatable("lumilib.search")),
+				Ui.of(Component.translatable("lumilib.search")),
 				tx, mid, Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY, Theme.TEXT_FAINT);
 			return;
 		}
@@ -115,14 +114,14 @@ public final class SearchField {
 		return hit;
 	}
 
-	public boolean keyPressed(KeyInput input) {
+	public boolean keyPressed(KeyEvent input) {
 		if (!focused) {
 			return false;
 		}
 		// Strg+V: einfuegen an der Schreibmarke. Zeilenumbrueche und
 		// Steuerzeichen werden zu Leerzeichen, gekuerzt auf die Hoechstlaenge.
 		if (input.isPaste()) {
-			String clip = net.minecraft.client.MinecraftClient.getInstance().keyboard.getClipboard();
+			String clip = net.minecraft.client.Minecraft.getInstance().keyboardHandler.getClipboard();
 			if (clip != null) {
 				String clean = clip.replaceAll("\\p{Cntrl}+", " ");
 				int room = 48 - text.length();
@@ -134,38 +133,38 @@ public final class SearchField {
 			}
 			return true;
 		}
-		int key = input.getKeycode();
+		int key = input.input();
 		switch (key) {
-			case GLFW.GLFW_KEY_BACKSPACE -> {
+			case com.mojang.blaze3d.platform.InputConstants.KEY_BACKSPACE -> {
 				if (cursor > 0) {
 					text.deleteCharAt(cursor - 1);
 					cursor--;
 				}
 				return true;
 			}
-			case GLFW.GLFW_KEY_DELETE -> {
+			case com.mojang.blaze3d.platform.InputConstants.KEY_DELETE -> {
 				if (cursor < text.length()) {
 					text.deleteCharAt(cursor);
 				}
 				return true;
 			}
-			case GLFW.GLFW_KEY_LEFT -> {
+			case com.mojang.blaze3d.platform.InputConstants.KEY_LEFT -> {
 				cursor = Math.max(0, cursor - 1);
 				return true;
 			}
-			case GLFW.GLFW_KEY_RIGHT -> {
+			case com.mojang.blaze3d.platform.InputConstants.KEY_RIGHT -> {
 				cursor = Math.min(text.length(), cursor + 1);
 				return true;
 			}
-			case GLFW.GLFW_KEY_HOME -> {
+			case com.mojang.blaze3d.platform.InputConstants.KEY_HOME -> {
 				cursor = 0;
 				return true;
 			}
-			case GLFW.GLFW_KEY_END -> {
+			case com.mojang.blaze3d.platform.InputConstants.KEY_END -> {
 				cursor = text.length();
 				return true;
 			}
-			case GLFW.GLFW_KEY_ESCAPE -> {
+			case com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE -> {
 				// Erst leeren, dann den Fokus abgeben. Zweimal Escape
 				// schliesst dann wie gewohnt den Bildschirm.
 				if (text.length() > 0) {
@@ -181,11 +180,11 @@ public final class SearchField {
 		}
 	}
 
-	public boolean charTyped(CharInput input) {
-		if (!focused || !input.isValidChar()) {
+	public boolean charTyped(CharacterEvent input) {
+		if (!focused || !input.isAllowedChatCharacter()) {
 			return false;
 		}
-		String s = input.asString();
+		String s = input.codepointAsString();
 		if (s == null || s.isEmpty() || text.length() + s.length() > 48) {
 			return false;
 		}

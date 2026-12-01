@@ -2,8 +2,8 @@ package com.lumitier.lumilib;
 
 import com.lumitier.lumilib.api.JsonConfig;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.session.Session;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.User;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -190,19 +190,19 @@ public final class LumiLib {
 	// nicht "verifiziert".
 	// ------------------------------------------------------------------
 
-	private static Session session() {
-		MinecraftClient mc = MinecraftClient.getInstance();
-		return mc != null ? mc.getSession() : null;
+	private static User session() {
+		Minecraft mc = Minecraft.getInstance();
+		return mc != null ? mc.getUser() : null;
 	}
 
 	public static String sessionName() {
-		Session s = session();
-		return s != null ? s.getUsername() : "?";
+		User s = session();
+		return s != null ? s.getName() : "?";
 	}
 
 	public static UUID sessionUuid() {
-		Session s = session();
-		return s != null ? s.getUuidOrNull() : null;
+		User s = session();
+		return s != null ? s.getProfileId() : null;
 	}
 
 	/**
@@ -213,7 +213,7 @@ public final class LumiLib {
 	 * Unterscheidungsmerkmal und kein Raten anhand der UUID-Form.
 	 */
 	public static boolean sessionIsMicrosoft() {
-		Session s = session();
+		User s = session();
 		return s != null && s.getXuid().filter(x -> !x.isBlank()).isPresent();
 	}
 }

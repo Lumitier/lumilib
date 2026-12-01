@@ -1,20 +1,20 @@
 package com.lumitier.lumilib.client.gpu;
 
-import com.mojang.blaze3d.pipeline.BlendFunction;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.platform.DepthTestFunction;
+import com.mojang.renderpearl.api.pipeline.BlendFunction;
+import com.mojang.renderpearl.api.pipeline.ColorTargetState;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import net.minecraft.client.renderer.BindGroupLayouts;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.textures.FilterMode;
-import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.renderpearl.api.textures.FilterMode;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
+import net.minecraft.client.gui.render.TextureSetup;
+import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.resources.Identifier;
 import com.lumitier.lumilib.LumiLib;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.UniformType;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.ScreenRect;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.client.texture.AbstractTexture;
-import net.minecraft.client.texture.TextureSetup;
-import net.minecraft.util.Identifier;
 
 import static com.lumitier.lumilib.LumiLib.MOD_ID;
 
@@ -66,18 +66,17 @@ public final class SdfText {
 		}
 		try {
 			pipeline = RenderPipeline.builder()
-				.withLocation(Identifier.of(MOD_ID, "pipeline/sdf_text"))
-				.withVertexShader(Identifier.of(MOD_ID, "core/sdf_text"))
-				.withFragmentShader(Identifier.of(MOD_ID, "core/sdf_text"))
+				.withLocation(Identifier.fromNamespaceAndPath(MOD_ID, "pipeline/sdf_text"))
+				.withVertexShader(Identifier.fromNamespaceAndPath(MOD_ID, "core/sdf_text"))
+				.withFragmentShader(Identifier.fromNamespaceAndPath(MOD_ID, "core/sdf_text"))
 				.withShaderDefine("DISTANCE_RANGE", DISTANCE_RANGE)
-				.withSampler("Sampler0")
-				.withUniform("DynamicTransforms", UniformType.UNIFORM_BUFFER)
-				.withUniform("Projection", UniformType.UNIFORM_BUFFER)
-				.withVertexFormat(VertexFormats.POSITION_TEXTURE_COLOR,
-					VertexFormat.DrawMode.QUADS)
-				.withBlend(BlendFunction.TRANSLUCENT)
-				.withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
-				.withDepthWrite(false)
+				.withBindGroupLayout(BindGroupLayouts.GLOBALS)
+				.withBindGroupLayout(BindGroupLayouts.PROJECTION)
+				.withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS)
+				.withBindGroupLayout(BindGroupLayouts.SAMPLER0)
+				.withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
+				.withVertexBinding(0, DefaultVertexFormat.POSITION_TEX_COLOR)
+				.withPrimitiveTopology(PrimitiveTopology.QUADS)
 				.withCull(false)
 				.build();
 		} catch (Throwable t) {
@@ -121,7 +120,7 @@ public final class SdfText {
 	 * @return false, wenn der Weg nicht verfuegbar ist - dann muss der
 	 *         Aufrufer mit Minecrafts Schrift zeichnen
 	 */
-	public static boolean drawTop(DrawContext ctx, String s, float x, float top,
+	public static boolean drawTop(GuiGraphicsExtractor ctx, String s, float x, float top,
 	                              float px, int argb, boolean boldWeight) {
 		if (s == null || s.isEmpty()) {
 			return true;
@@ -131,7 +130,7 @@ public final class SdfText {
 		if (p == null || f == null) {
 			return false;
 		}
-		AbstractTexture tex = MinecraftClient.getInstance()
+		AbstractTexture tex = Minecraft.getInstance()
 			.getTextureManager().getTexture(f.texture);
 		if (tex == null) {
 			return false;
@@ -186,18 +185,18 @@ public final class SdfText {
 		float[] used = new float[n];
 		System.arraycopy(verts, 0, used, 0, n);
 
-		var pose = ctx.getMatrices();
-		ScreenRect box = new ScreenRect(
+		var pose = ctx.pose();
+		ScreenRectangle box = new ScreenRectangle(
 			(int) Math.floor(minX), (int) Math.floor(minY),
 			(int) Math.ceil(maxX - minX) + 1, (int) Math.ceil(maxY - minY) + 1);
 
-		ctx.state.addSimpleElement(new GlyphRunState(
+		ctx.guiRenderState.addGuiElement(new GlyphRunState(
 			p,
-			TextureSetup.of(tex.getGlTextureView(),
-				RenderSystem.getSamplerCache().get(FilterMode.LINEAR)),
+			TextureSetup.singleTexture(tex.getTextureView(),
+				RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR)),
 			new org.joml.Matrix3x2f(pose),
 			// Schnittfenster mitgeben - siehe Sdf.clip.
-			used, argb, Sdf.clipFor(pose), box.transformEachVertex(pose)));
+			used, argb, Sdf.clipFor(pose), box.transformMaxBounds(pose)));
 		return true;
 	}
 }

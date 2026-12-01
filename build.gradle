@@ -1,7 +1,7 @@
 plugins {
 	// Loom 1.19.3 verlangt Gradle >= 9.8.0 und baut mit Java 25.
 	// Der Mod-Code selbst bleibt auf Java-Level 21 (siehe unten).
-	id 'fabric-loom' version '1.19.3'
+	id 'net.fabricmc.fabric-loom' version '1.19.6'
 	id 'maven-publish'
 }
 
@@ -31,29 +31,28 @@ repositories {
 
 dependencies {
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
-	mappings "net.fabricmc:yarn:${project.yarn_mappings}:v2"
-	modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
 
 	// Fabric API wird hier zur ECHTEN Abhaengigkeit, nicht nur zum Bauen:
 	// Keybind-Registrierung und spaeter das Netzwerkprotokoll brauchen sie.
 	// Das ist der Preis fuer den Hub und das Control-Protokoll - die
 	// einzelnen Mods kamen bisher ohne aus.
-	modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
 
 	compileOnly "io.github.llamalad7:mixinextras-common:0.5.5"
 	annotationProcessor "io.github.llamalad7:mixinextras-common:0.5.5"
 
 	// YACL wird gebraucht, weil LumiLib die Options-Bausteine bereitstellt.
-	modImplementation "maven.modrinth:yacl:pHWDw3Vc"
-	modImplementation "maven.modrinth:modmenu:cLkYaVuL"
+	implementation "maven.modrinth:yacl:${project.yacl_version}"
+	implementation "maven.modrinth:modmenu:${project.modmenu_version}"
 
 	// YACLs Laufzeit-Abhaengigkeit, mitgebuendelt. Ueber den Modrinth-Maven
 	// kommen diese transitiven Abhaengigkeiten NICHT mit; ohne sie stirbt der
 	// Start mit
 	//   NoClassDefFoundError: org/quiltmc/parsers/json/gson/GsonWriter
 	// Gilt fuer jedes Projekt, das YACL ueber Modrinth einbindet.
-	include(modImplementation("org.quiltmc.parsers:json:0.2.1"))
-	include(modImplementation("org.quiltmc.parsers:gson:0.2.1"))
+	include(implementation("org.quiltmc.parsers:json:0.2.1"))
+	include(implementation("org.quiltmc.parsers:gson:0.2.1"))
 }
 
 processResources {
@@ -86,14 +85,15 @@ processResources {
 }
 
 tasks.withType(JavaCompile).configureEach {
-	it.options.release = 21
+	it.options.release = 25
+	it.options.compilerArgs += ["-Xmaxerrs", "5000"]
 }
 
 java {
 	withSourcesJar()
 
-	sourceCompatibility = JavaVersion.VERSION_21
-	targetCompatibility = JavaVersion.VERSION_21
+	sourceCompatibility = JavaVersion.VERSION_25
+	targetCompatibility = JavaVersion.VERSION_25
 }
 
 jar {

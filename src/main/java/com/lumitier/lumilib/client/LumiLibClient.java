@@ -4,16 +4,15 @@ import com.lumitier.lumilib.LumiLib;
 import com.lumitier.lumilib.api.LumiLibApi;
 import com.lumitier.lumilib.api.LumiMod;
 import com.lumitier.lumilib.api.SettingsPage;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.option.KeyBinding;
-import net.minecraft.client.util.InputUtil;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
-import org.lwjgl.glfw.GLFW;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 
 /**
  * Client-Entrypoint von LumiLib.
@@ -21,17 +20,17 @@ import org.lwjgl.glfw.GLFW;
  * Aufgaben: Config laden, Taste registrieren, sich selbst beim eigenen Hub
  * anmelden.
  *
- * Die Taste laeuft ueber Fabric API (KeyBindingHelper, ClientTickEvents).
+ * Die Taste laeuft ueber Fabric API (KeyMappingHelper, ClientTickEvents).
  * Das ist der Grund, warum LumiLib - anders als die einzelnen Mods - Fabric
  * API wirklich braucht und nicht nur zum Bauen.
  */
 public class LumiLibClient implements ClientModInitializer {
 
 	/** Kategorie, damit die Taste in den Steuerungen gruppiert steht. */
-	public static final KeyBinding.Category CATEGORY =
-		KeyBinding.Category.create(Identifier.of(LumiLib.MOD_ID, "main"));
+	public static final KeyMapping.Category CATEGORY =
+		KeyMapping.Category.register(Identifier.fromNamespaceAndPath(LumiLib.MOD_ID, "main"));
 
-	public static KeyBinding openHub;
+	public static KeyMapping openHub;
 
 	@Override
 	public void onInitializeClient() {
@@ -51,10 +50,10 @@ public class LumiLibClient implements ClientModInitializer {
 		// Knopf im Haupt- und Pausemenue.
 		MenuButtons.init();
 
-		openHub = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+		openHub = KeyMappingHelper.registerKeyMapping(new KeyMapping(
 			"key.lumilib.open_hub",
-			InputUtil.Type.KEYSYM,
-			GLFW.GLFW_KEY_L,
+			InputConstants.Type.KEYBOARD,
+			com.mojang.blaze3d.platform.InputConstants.KEY_L,
 			CATEGORY));
 
 		// AM ANFANG DES TICKS, nicht am Ende.
@@ -81,20 +80,20 @@ public class LumiLibClient implements ClientModInitializer {
 			// while statt if: wurde die Taste in einem Tick mehrfach
 			// gedrueckt, leert die Schleife den Puffer sauber.
 			boolean open = false;
-			while (openHub.wasPressed()) {
+			while (openHub.consumeClick()) {
 				open = true;
 			}
-			if (!open || client.currentScreen != null) {
+			if (!open || client.gui.screen() != null) {
 				return;
 			}
-			for (KeyBinding other : client.options.allKeys) {
-				if (other != openHub && other.equals(openHub)) {
-					while (other.wasPressed()) {
+			for (KeyMapping other : client.options.keyMappings) {
+				if (other != openHub && other.same(openHub)) {
+					while (other.consumeClick()) {
 						// nur leeren
 					}
 				}
 			}
-			client.setScreen(new LumiHubScreen(null));
+			client.gui.setScreen(new LumiHubScreen(null));
 		});
 
 		// LumiLib meldet sich selbst an. Ohne das waere der Hub leer, solange
@@ -102,9 +101,9 @@ public class LumiLibClient implements ClientModInitializer {
 		// ein Fehler, auch wenn er korrekt ist.
 		LumiLibApi.register(new LumiMod(
 			LumiLib.MOD_ID,
-			Text.translatable("lumilib.title"),
+			Component.translatable("lumilib.title"),
 			LumiLib.version(),
-			Text.translatable("lumilib.summary"),
+			Component.translatable("lumilib.summary"),
 			// null, und zwar bewusst: Der Hub liest das Icon jetzt aus dem
 			// Jar - dieselbe icon.png, die auch Mod Menu und Modrinth
 			// zeigen. Damit laeuft LumiLib durch denselben Weg wie jede
@@ -172,7 +171,7 @@ public class LumiLibClient implements ClientModInitializer {
 						LumiLib.cfg.guiScale = v;
 						// Sofort umsetzen, nicht erst beim naechsten Oeffnen -
 						// sonst klickt man und sieht nichts passieren.
-						if (MinecraftClient.getInstance().currentScreen instanceof ScaledScreen s) {
+						if (Minecraft.getInstance().gui.screen() instanceof ScaledScreen s) {
 							s.rescale();
 						}
 					}, 2)
@@ -218,7 +217,7 @@ public class LumiLibClient implements ClientModInitializer {
 	 * ohne Mod Menu gibt es die Zeile ohnehin nicht.
 	 */
 	private static void openModMenu() {
-		MinecraftClient mc = MinecraftClient.getInstance();
-		mc.setScreen(ModMenuUpdates.screen(mc.currentScreen));
+		Minecraft mc = Minecraft.getInstance();
+		mc.gui.setScreen(ModMenuUpdates.screen(mc.gui.screen()));
 	}
 }

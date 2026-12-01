@@ -1,13 +1,12 @@
 package com.lumitier.lumilib.client;
 
 import com.lumitier.lumilib.LumiLib;
+import com.mojang.blaze3d.platform.NativeImage;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.texture.NativeImage;
-import net.minecraft.client.texture.NativeImageBackedTexture;
-import net.minecraft.util.Identifier;
-
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.resources.Identifier;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -106,10 +105,10 @@ public final class ModIcons {
 			try (InputStream in = Files.newInputStream(file)) {
 				image = NativeImage.read(in);
 			}
-			Identifier texture = Identifier.of(LumiLib.MOD_ID,
+			Identifier texture = Identifier.fromNamespaceAndPath(LumiLib.MOD_ID,
 				"mod_icon/" + modId.replaceAll("[^a-z0-9_.-]", "_"));
-			MinecraftClient.getInstance().getTextureManager().registerTexture(
-				texture, new NativeImageBackedTexture(
+			Minecraft.getInstance().getTextureManager().register(
+				texture, new DynamicTexture(
 					() -> "lumilib/icon/" + modId, image));
 			return texture;
 		} catch (Throwable t) {

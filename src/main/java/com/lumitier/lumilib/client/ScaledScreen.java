@@ -1,10 +1,10 @@
 package com.lumitier.lumilib.client;
 
-import net.minecraft.client.gui.Click;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.util.Window;
-import net.minecraft.text.Text;
+import com.mojang.blaze3d.platform.Window;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
 
 /**
  * Ein Bildschirm, der auf jeder GUI-Stufe gleich gross aussieht.
@@ -24,7 +24,7 @@ import net.minecraft.text.Text;
  *
  * FUER UNTERKLASSEN:
  *  - init() mit super.init() beginnen.
- *  - renderScaled() statt render(), KEIN super.render() darin.
+ *  - renderScaled() statt render(), KEIN super.extractRenderState() darin.
  *  - scaledMouseClicked/-Released/-Dragged/-Scrolled statt der normalen
  *    Methoden. Die normalen sind final, damit niemand versehentlich mit
  *    unumgerechneten Koordinaten arbeitet.
@@ -41,7 +41,7 @@ public abstract class ScaledScreen extends Screen {
 
 	/** Neu ausmessen - nach einer Aenderung der GUI-Groesse. */
 	public void rescale() {
-		clearAndInit();
+		rebuildWidgets();
 	}
 
 	private float scale = 1.0F;
@@ -60,7 +60,7 @@ public abstract class ScaledScreen extends Screen {
 	private long closingAt = -1L;
 	private Runnable afterClose;
 
-	protected ScaledScreen(Text title) {
+	protected ScaledScreen(Component title) {
 		super(title);
 	}
 
@@ -80,18 +80,18 @@ public abstract class ScaledScreen extends Screen {
 	 */
 	@Override
 	protected void init() {
-		if (this.client == null) {
+		if (this.minecraft == null) {
 			return;
 		}
-		Window win = this.client.getWindow();
-		this.realWidth = win.getScaledWidth();
-		this.realHeight = win.getScaledHeight();
+		Window win = this.minecraft.getWindow();
+		this.realWidth = win.getGuiScaledWidth();
+		this.realHeight = win.getGuiScaledHeight();
 
 		// Wie viele Bildschirmpixel ein eigener Pixel bekommt. 1080p -> 2,
 		// 1440p -> 2,67, 4K -> 4. Nie unter 1, sonst wird es unscharf
 		// kleiner als Minecraft selbst zeichnen kann.
-		int fbW = win.getFramebufferWidth();
-		int fbH = win.getFramebufferHeight();
+		int fbW = win.getWidth();
+		int fbH = win.getHeight();
 		float target;
 		int fixed = com.lumitier.lumilib.LumiLib.cfg.guiScale;
 		if (fixed > 0) {
@@ -115,7 +115,7 @@ public abstract class ScaledScreen extends Screen {
 			target = Math.max(1.0F, target);
 		}
 
-		int gui = Math.max(1, win.getScaleFactor());
+		int gui = Math.max(1, win.getGuiScale());
 		this.scale = target / gui;
 		this.width = (int) Math.ceil(realWidth / scale);
 		this.height = (int) Math.ceil(realHeight / scale);
@@ -126,7 +126,7 @@ public abstract class ScaledScreen extends Screen {
 	// ------------------------------------------------------------------
 
 	@Override
-	public final void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
+	public final void extractRenderState(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
 		if (this.openedAt == 0L) {
 			this.openedAt = Anim.now();
 		}
@@ -137,8 +137,8 @@ public abstract class ScaledScreen extends Screen {
 		}
 		int mx = (int) (mouseX / scale);
 		int my = (int) (mouseY / scale);
-		ctx.getMatrices().pushMatrix();
-		ctx.getMatrices().scale(scale, scale);
+		ctx.pose().pushMatrix();
+		ctx.pose().scale(scale, scale);
 		try {
 			if (!animatesItself()) {
 				// Dieselbe Bewegung wie beim Hub: aus 96 % wachsen und 8
@@ -151,15 +151,15 @@ public abstract class ScaledScreen extends Screen {
 					float k = 0.96F + 0.04F * shown;
 					float cx = this.width / 2.0F;
 					float cy = this.height / 2.0F;
-					ctx.getMatrices().translate(cx, cy + (1.0F - shown) * 8.0F);
-					ctx.getMatrices().scale(k, k);
-					ctx.getMatrices().translate(-cx, -cy);
+					ctx.pose().translate(cx, cy + (1.0F - shown) * 8.0F);
+					ctx.pose().scale(k, k);
+					ctx.pose().translate(-cx, -cy);
 				}
 			}
 			renderScaled(ctx, mx, my, delta);
-			super.render(ctx, mx, my, delta);
+			super.extractRenderState(ctx, mx, my, delta);
 		} finally {
-			ctx.getMatrices().popMatrix();
+			ctx.pose().popMatrix();
 		}
 	}
 
@@ -170,7 +170,7 @@ public abstract class ScaledScreen extends Screen {
 
 	/**
 	 * Schliesst mit Bewegung und fuehrt danach {@code done} aus - meist
-	 * {@code client.setScreen(parent)}. Ohne Animationen sofort.
+	 * {@code client.gui.setScreen(parent)}. Ohne Animationen sofort.
 	 *
 	 * Ein zweiter Aufruf waehrend des Schliessens beendet sofort: Wer
 	 * zweimal Escape drueckt, will nicht warten.
@@ -199,8 +199,8 @@ public abstract class ScaledScreen extends Screen {
 		}
 	}
 
-	/** Wie render(), aber in der eigenen Groesse. Kein super.render() aufrufen. */
-	protected abstract void renderScaled(DrawContext ctx, int mouseX, int mouseY, float delta);
+	/** Wie render(), aber in der eigenen Groesse. Kein super.extractRenderState() aufrufen. */
+	protected abstract void renderScaled(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta);
 
 	/**
 	 * Minecrafts Hintergrund laeuft AUSSERHALB der Skalierung (renderWithTooltip
@@ -208,13 +208,13 @@ public abstract class ScaledScreen extends Screen {
 	 * deckt er auf GUI 1 nur ein Viertel des Fensters ab.
 	 */
 	@Override
-	public void renderBackground(DrawContext ctx, int mouseX, int mouseY, float delta) {
+	public void extractBackground(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
 		int w = this.width;
 		int h = this.height;
 		this.width = realWidth > 0 ? realWidth : w;
 		this.height = realHeight > 0 ? realHeight : h;
 		try {
-			super.renderBackground(ctx, mouseX, mouseY, delta);
+			super.extractBackground(ctx, mouseX, mouseY, delta);
 		} finally {
 			this.width = w;
 			this.height = h;
@@ -225,15 +225,15 @@ public abstract class ScaledScreen extends Screen {
 	// Maus - umrechnen, dann weiterreichen
 	// ------------------------------------------------------------------
 
-	private Click scaled(Click click) {
+	private MouseButtonEvent scaled(MouseButtonEvent click) {
 		if (scale == 1.0F) {
 			return click;
 		}
-		return new Click(click.x() / scale, click.y() / scale, click.buttonInfo());
+		return new MouseButtonEvent(click.x() / scale, click.y() / scale, click.buttonInfo());
 	}
 
 	@Override
-	public final boolean mouseClicked(Click click, boolean doubled) {
+	public final boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
 		if (closing()) {
 			return true;
 		}
@@ -241,12 +241,12 @@ public abstract class ScaledScreen extends Screen {
 	}
 
 	@Override
-	public final boolean mouseReleased(Click click) {
+	public final boolean mouseReleased(MouseButtonEvent click) {
 		return scaledMouseReleased(scaled(click));
 	}
 
 	@Override
-	public final boolean mouseDragged(Click click, double dx, double dy) {
+	public final boolean mouseDragged(MouseButtonEvent click, double dx, double dy) {
 		return scaledMouseDragged(scaled(click), dx / scale, dy / scale);
 	}
 
@@ -260,15 +260,15 @@ public abstract class ScaledScreen extends Screen {
 		scaledMouseMoved(mouseX / scale, mouseY / scale);
 	}
 
-	protected boolean scaledMouseClicked(Click click, boolean doubled) {
+	protected boolean scaledMouseClicked(MouseButtonEvent click, boolean doubled) {
 		return super.mouseClicked(click, doubled);
 	}
 
-	protected boolean scaledMouseReleased(Click click) {
+	protected boolean scaledMouseReleased(MouseButtonEvent click) {
 		return super.mouseReleased(click);
 	}
 
-	protected boolean scaledMouseDragged(Click click, double dx, double dy) {
+	protected boolean scaledMouseDragged(MouseButtonEvent click, double dx, double dy) {
 		return super.mouseDragged(click, dx, dy);
 	}
 

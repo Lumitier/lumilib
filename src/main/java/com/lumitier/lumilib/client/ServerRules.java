@@ -4,11 +4,10 @@ import com.lumitier.lumilib.LumiLib;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
-import net.minecraft.network.PacketByteBuf;
-import net.minecraft.network.codec.PacketCodec;
-import net.minecraft.network.packet.CustomPayload;
-import net.minecraft.util.Identifier;
-
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.Identifier;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -42,7 +41,7 @@ public final class ServerRules {
 	private ServerRules() {}
 
 	/** Kanal, auf dem das Plugin sendet. Muss mit dem Plugin uebereinstimmen. */
-	public static final Identifier CHANNEL = Identifier.of(LumiLib.MOD_ID, "control");
+	public static final Identifier CHANNEL = Identifier.fromNamespaceAndPath(LumiLib.MOD_ID, "control");
 
 	/**
 	 * Fassung des Formats. Ein Paket mit einer anderen Zahl wird ignoriert,
@@ -66,25 +65,25 @@ public final class ServerRules {
 	 * @param allowed Mod-ID zu erlaubt/verboten, wie der Server sie sieht
 	 */
 	public record Payload(boolean valid, boolean admin, Map<String, Boolean> allowed)
-		implements CustomPayload {
+		implements CustomPacketPayload {
 
-		public static final CustomPayload.Id<Payload> ID = new CustomPayload.Id<>(CHANNEL);
+		public static final CustomPacketPayload.Type<Payload> ID = new CustomPacketPayload.Type<>(CHANNEL);
 
-		public static final PacketCodec<PacketByteBuf, Payload> CODEC =
-			CustomPayload.codecOf(Payload::write, Payload::read);
+		public static final StreamCodec<FriendlyByteBuf, Payload> CODEC =
+			CustomPacketPayload.codec(Payload::write, Payload::read);
 
 		@Override
-		public CustomPayload.Id<? extends CustomPayload> getId() {
+		public CustomPacketPayload.Type<? extends CustomPacketPayload> type() {
 			return ID;
 		}
 
 		/** Gegenstueck zum Plugin. Nur der Vollstaendigkeit halber - der Client sendet das nie. */
-		private void write(PacketByteBuf buf) {
+		private void write(FriendlyByteBuf buf) {
 			buf.writeVarInt(PROTOCOL);
 			buf.writeBoolean(this.admin);
 			buf.writeVarInt(this.allowed.size());
 			for (Map.Entry<String, Boolean> e : this.allowed.entrySet()) {
-				buf.writeString(e.getKey(), MAX_ID);
+				buf.writeUtf(e.getKey(), MAX_ID);
 				buf.writeBoolean(e.getValue());
 			}
 		}
@@ -97,7 +96,7 @@ public final class ServerRules {
 		 * den Spieler also vom Server werfen. Stattdessen: Rest
 		 * ueberspringen, Paket als ungueltig markieren, weiterspielen.
 		 */
-		private static Payload read(PacketByteBuf buf) {
+		private static Payload read(FriendlyByteBuf buf) {
 			try {
 				int protocol = buf.readVarInt();
 				if (protocol != PROTOCOL) {
@@ -112,7 +111,7 @@ public final class ServerRules {
 				}
 				Map<String, Boolean> allowed = new LinkedHashMap<>();
 				for (int i = 0; i < n; i++) {
-					String id = buf.readString(MAX_ID);
+					String id = buf.readUtf(MAX_ID);
 					allowed.put(id, buf.readBoolean());
 				}
 				return new Payload(true, admin, Collections.unmodifiableMap(allowed));
@@ -187,7 +186,7 @@ public final class ServerRules {
 	// ------------------------------------------------------------------
 
 	public static void init() {
-		PayloadTypeRegistry.playS2C().register(Payload.ID, Payload.CODEC);
+		PayloadTypeRegistry.clientboundPlay().register(Payload.ID, Payload.CODEC);
 
 		ClientPlayNetworking.registerGlobalReceiver(Payload.ID, (payload, context) -> {
 			if (!payload.valid()) {
@@ -286,7 +285,7 @@ public final class ServerRules {
 			} else {
 				continue;
 			}
-			toast(id, mod.name().getString(), net.minecraft.text.Text.translatable(key), isOff);
+			toast(id, mod.name().getString(), net.minecraft.network.chat.Component.translatable(key), isOff);
 		}
 	}
 
@@ -298,12 +297,12 @@ public final class ServerRules {
 		for (com.lumitier.lumilib.api.LumiMod mod : com.lumitier.lumilib.api.LumiLibApi.mods()) {
 			if (wasOff.contains(mod.id())) {
 				toast(mod.id(), mod.name().getString(),
-					net.minecraft.text.Text.translatable("lumilib.server.toast.left"), false);
+					net.minecraft.network.chat.Component.translatable("lumilib.server.toast.left"), false);
 			}
 		}
 	}
 
-	private static void toast(String id, String name, net.minecraft.text.Text line, boolean warn) {
+	private static void toast(String id, String name, net.minecraft.network.chat.Component line, boolean warn) {
 		try {
 			ServerToast.show(id, name, line, warn);
 		} catch (Throwable t) {

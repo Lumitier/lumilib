@@ -2,20 +2,19 @@ package com.lumitier.lumilib.client.gpu;
 
 import com.google.gson.Gson;
 import com.lumitier.lumilib.LumiLib;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.textures.FilterMode;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.ScreenRect;
-import net.minecraft.client.texture.AbstractTexture;
-import net.minecraft.client.texture.TextureSetup;
-import net.minecraft.util.Identifier;
-
+import com.mojang.renderpearl.api.textures.FilterMode;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
+import net.minecraft.client.gui.render.TextureSetup;
+import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.resources.Identifier;
 
 /**
  * Kleine Zeichen - aus dem Abstandsfeld statt aus einem Pixelbild.
@@ -59,7 +58,7 @@ public final class SdfIcons {
 	}
 
 	private static final Identifier TEXTURE =
-		Identifier.of(LumiLib.MOD_ID, "textures/sdf/icons.png");
+		Identifier.fromNamespaceAndPath(LumiLib.MOD_ID, "textures/sdf/icons.png");
 
 	private static Data data;
 	private static boolean tried;
@@ -69,8 +68,8 @@ public final class SdfIcons {
 			return data;
 		}
 		tried = true;
-		Identifier meta = Identifier.of(LumiLib.MOD_ID, "sdf/icons.json");
-		try (InputStream in = MinecraftClient.getInstance()
+		Identifier meta = Identifier.fromNamespaceAndPath(LumiLib.MOD_ID, "sdf/icons.json");
+		try (InputStream in = Minecraft.getInstance()
 				.getResourceManager().open(meta)) {
 			Data d = new Gson().fromJson(
 				new InputStreamReader(in, StandardCharsets.UTF_8), Data.class);
@@ -82,7 +81,7 @@ public final class SdfIcons {
 			// liefert Minecraft eine DECKENDE Ersatztextur, und der Shader
 			// liest darin ueberall "ganz innen" - das waeren schwarze
 			// Kloetze statt Zeichen.
-			if (MinecraftClient.getInstance().getResourceManager()
+			if (Minecraft.getInstance().getResourceManager()
 					.getResource(TEXTURE).isEmpty()) {
 				LumiLib.LOGGER.warn("[LumiLib] Icon atlas missing: " + TEXTURE);
 				return null;
@@ -107,7 +106,7 @@ public final class SdfIcons {
 	 * @return false, wenn der Weg nicht verfuegbar ist - dann muss der
 	 *         Aufrufer das Sprite zeichnen
 	 */
-	public static boolean draw(DrawContext ctx, String name,
+	public static boolean draw(GuiGraphicsExtractor ctx, String name,
 	                           float x, float y, float size, int argb) {
 		if (size <= 0.0F) {
 			return true;
@@ -124,7 +123,7 @@ public final class SdfIcons {
 		if (p == null) {
 			return false;
 		}
-		AbstractTexture tex = MinecraftClient.getInstance()
+		AbstractTexture tex = Minecraft.getInstance()
 			.getTextureManager().getTexture(TEXTURE);
 		if (tex == null) {
 			return false;
@@ -150,17 +149,17 @@ public final class SdfIcons {
 			x1, y0, u1, v0,
 		};
 
-		var pose = ctx.getMatrices();
-		ScreenRect bounds = new ScreenRect(
+		var pose = ctx.pose();
+		ScreenRectangle bounds = new ScreenRectangle(
 			(int) Math.floor(x0), (int) Math.floor(y0),
 			(int) Math.ceil(box) + 1, (int) Math.ceil(box) + 1);
 
-		ctx.state.addSimpleElement(new GlyphRunState(
+		ctx.guiRenderState.addGuiElement(new GlyphRunState(
 			p,
-			TextureSetup.of(tex.getGlTextureView(),
-				RenderSystem.getSamplerCache().get(FilterMode.LINEAR)),
+			TextureSetup.singleTexture(tex.getTextureView(),
+				RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR)),
 			new org.joml.Matrix3x2f(pose),
-			verts, argb, Sdf.clipFor(pose), bounds.transformEachVertex(pose)));
+			verts, argb, Sdf.clipFor(pose), bounds.transformMaxBounds(pose)));
 		return true;
 	}
 }

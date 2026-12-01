@@ -2,23 +2,22 @@ package com.lumitier.lumilib.client.gpu;
 
 import com.lumitier.lumilib.LumiLib;
 import com.lumitier.lumilib.client.Theme;
-import com.mojang.blaze3d.pipeline.BlendFunction;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.platform.DepthTestFunction;
+import com.mojang.renderpearl.api.pipeline.BlendFunction;
+import com.mojang.renderpearl.api.pipeline.ColorTargetState;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import net.minecraft.client.renderer.BindGroupLayouts;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.textures.FilterMode;
-import com.mojang.blaze3d.vertex.VertexFormat;
-import net.minecraft.client.gl.UniformType;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.ScreenRect;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.client.texture.AbstractTexture;
-import net.minecraft.client.texture.TextureSetup;
-import net.minecraft.util.Identifier;
-
+import com.mojang.renderpearl.api.textures.FilterMode;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import java.util.EnumMap;
 import java.util.Map;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
+import net.minecraft.client.gui.render.TextureSetup;
+import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.resources.Identifier;
 
 import static com.lumitier.lumilib.LumiLib.MOD_ID;
 
@@ -131,10 +130,10 @@ public final class Sdf {
 		try {
 			Bands b = bands(style);
 			RenderPipeline built = RenderPipeline.builder()
-				.withLocation(Identifier.of(MOD_ID,
+				.withLocation(Identifier.fromNamespaceAndPath(MOD_ID,
 					"pipeline/rounded_" + style.name().toLowerCase(java.util.Locale.ROOT)))
-				.withVertexShader(Identifier.of(MOD_ID, "core/rounded"))
-				.withFragmentShader(Identifier.of(MOD_ID, "core/rounded"))
+				.withVertexShader(Identifier.fromNamespaceAndPath(MOD_ID, "core/rounded"))
+				.withFragmentShader(Identifier.fromNamespaceAndPath(MOD_ID, "core/rounded"))
 				// Staerken der Baender als Konstanten in den Shader.
 				.withShaderDefine("RIM_A", alpha(b.rim()))
 				.withShaderDefine("BEVEL_L", alpha(b.bevelLight()))
@@ -149,13 +148,12 @@ public final class Sdf {
 				// Pipeline mit "unknown and unsupported uniform" und
 				// zeichnet stillschweigend nichts. Die Namen muessen
 				// exakt den Bloecken im Shader entsprechen.
-				.withUniform("DynamicTransforms", UniformType.UNIFORM_BUFFER)
-				.withUniform("Projection", UniformType.UNIFORM_BUFFER)
-				.withVertexFormat(VertexFormats.POSITION_TEXTURE_COLOR_LIGHT,
-					VertexFormat.DrawMode.QUADS)
-				.withBlend(BlendFunction.TRANSLUCENT)
-				.withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
-				.withDepthWrite(false)
+				.withBindGroupLayout(BindGroupLayouts.GLOBALS)
+				.withBindGroupLayout(BindGroupLayouts.PROJECTION)
+				.withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS)
+				.withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
+				.withVertexBinding(0, DefaultVertexFormat.PARTICLE)
+				.withPrimitiveTopology(PrimitiveTopology.QUADS)
 				.withCull(false)
 				.build();
 			PIPELINES.put(style, built);
@@ -183,15 +181,15 @@ public final class Sdf {
 	// nie zwei verschachtelte Fenster.
 	// ------------------------------------------------------------------
 
-	private static ScreenRect clip;
+	private static ScreenRectangle clip;
 
 	/** Setzt das Schnittfenster fuer alle folgenden Aufrufe, null hebt es auf. */
-	public static void clip(ScreenRect rect) {
+	public static void clip(ScreenRectangle rect) {
 		clip = rect;
 	}
 
 	/** Das aktuelle Schnittfenster, oder null. */
-	public static ScreenRect clip() {
+	public static ScreenRectangle clip() {
 		return clip;
 	}
 
@@ -203,9 +201,9 @@ public final class Sdf {
 	 * mehr uebereinstimmen - Minecrafts eigenes enableScissor rechnet die
 	 * Lage auch um. Ohne Skalierung ist das Ergebnis dasselbe wie vorher.
 	 */
-	static ScreenRect clipFor(org.joml.Matrix3x2fc pose) {
-		ScreenRect c = clip;
-		return c == null ? null : c.transform(pose);
+	static ScreenRectangle clipFor(org.joml.Matrix3x2fc pose) {
+		ScreenRectangle c = clip;
+		return c == null ? null : c.transformAxisAligned(pose);
 	}
 
 	/** True, wenn der Shaderweg benutzbar ist. */
@@ -231,7 +229,7 @@ public final class Sdf {
 	 *
 	 * @param argb Toenung; die Deckkraft sagt, wie milchig das Glas ist
 	 */
-	public static boolean glass(DrawContext ctx, int x, int y, int w, int h,
+	public static boolean glass(GuiGraphicsExtractor ctx, int x, int y, int w, int h,
 	                            int radius, int argb) {
 		if (w <= 0 || h <= 0) {
 			return true;
@@ -249,16 +247,16 @@ public final class Sdf {
 		try {
 			// var, nicht Matrix3x2fc: Die Klasse ist hier nicht
 			// importiert, und die anderen Zeichenwege machen es ebenso.
-			var pose = ctx.getMatrices();
-			ctx.state.addSimpleElement(new GlassState(p,
-				TextureSetup.of(Backdrop.view(),
-					RenderSystem.getSamplerCache().get(FilterMode.LINEAR)),
+			var pose = ctx.pose();
+			ctx.guiRenderState.addGuiElement(new GlassState(p,
+				TextureSetup.singleTexture(Backdrop.view(),
+					RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR)),
 				// KOPIE, nicht der Stapel selbst: Gezeichnet wird erst am
 				// Ende des Bildes, dann ist der Stapel laengst wieder
 				// zurueckgesetzt. Ohne Skalierung fiel das nie auf - mit
 				// ScaledScreen sass das Glas auf GUI 3 um 50 % daneben.
 				new org.joml.Matrix3x2f(pose), x, y, w, h, radius, argb,
-				clipFor(pose), new ScreenRect(x, y, w, h).transformEachVertex(pose)));
+				clipFor(pose), new ScreenRectangle(x, y, w, h).transformMaxBounds(pose)));
 			return true;
 		} catch (Throwable t) {
 			LumiLib.LOGGER.warn("[LumiLib] Glass surface failed.", t);
@@ -276,9 +274,9 @@ public final class Sdf {
 		}
 		try {
 			glassPipeline = RenderPipeline.builder()
-				.withLocation(Identifier.of(MOD_ID, "pipeline/glass"))
-				.withVertexShader(Identifier.of(MOD_ID, "core/glass"))
-				.withFragmentShader(Identifier.of(MOD_ID, "core/glass"))
+				.withLocation(Identifier.fromNamespaceAndPath(MOD_ID, "pipeline/glass"))
+				.withVertexShader(Identifier.fromNamespaceAndPath(MOD_ID, "core/glass"))
+				.withFragmentShader(Identifier.fromNamespaceAndPath(MOD_ID, "core/glass"))
 				.withShaderDefine("RIM_A", alpha(Theme.RIM))
 				.withShaderDefine("BEVEL_L", alpha(Theme.BEVEL_LIGHT))
 				.withShaderDefine("BEVEL_D", alpha(Theme.BEVEL_DARK))
@@ -296,14 +294,13 @@ public final class Sdf {
 				.withShaderDefine("TONE_FLOOR", Theme.TONE_FLOOR)
 				.withShaderDefine("TONE_CEIL", Theme.TONE_CEIL)
 				.withShaderDefine("SATURATION", Theme.SATURATION)
-				.withSampler("Sampler0")
-				.withUniform("DynamicTransforms", UniformType.UNIFORM_BUFFER)
-				.withUniform("Projection", UniformType.UNIFORM_BUFFER)
-				.withVertexFormat(VertexFormats.POSITION_TEXTURE_COLOR_LIGHT,
-					VertexFormat.DrawMode.QUADS)
-				.withBlend(BlendFunction.TRANSLUCENT)
-				.withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
-				.withDepthWrite(false)
+				.withBindGroupLayout(BindGroupLayouts.GLOBALS)
+				.withBindGroupLayout(BindGroupLayouts.PROJECTION)
+				.withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS)
+				.withBindGroupLayout(BindGroupLayouts.SAMPLER0)
+				.withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
+				.withVertexBinding(0, DefaultVertexFormat.PARTICLE)
+				.withPrimitiveTopology(PrimitiveTopology.QUADS)
 				.withCull(false)
 				.build();
 			return glassPipeline;
@@ -315,7 +312,7 @@ public final class Sdf {
 		}
 	}
 
-	public static boolean roundedRect(DrawContext ctx, Style style, int x, int y,
+	public static boolean roundedRect(GuiGraphicsExtractor ctx, Style style, int x, int y,
 	                                  int w, int h, int radius, int argb) {
 		if (w <= 0 || h <= 0) {
 			return true;                       // nichts zu tun ist kein Fehlschlag
@@ -329,10 +326,10 @@ public final class Sdf {
 		}
 		// Matrix des DrawContext mitnehmen, nicht die Einheitsmatrix:
 		// sonst ignoriert die Flaeche jede Verschiebung des Aufrufers.
-		var pose = ctx.getMatrices();
-		ctx.state.addSimpleElement(new RoundedRectState(
+		var pose = ctx.pose();
+		ctx.guiRenderState.addGuiElement(new RoundedRectState(
 			p, new org.joml.Matrix3x2f(pose), x, y, w, h, radius, argb,
-			clipFor(pose), new ScreenRect(x, y, w, h).transformEachVertex(pose)));
+			clipFor(pose), new ScreenRectangle(x, y, w, h).transformMaxBounds(pose)));
 		return true;
 	}
 
@@ -355,17 +352,16 @@ public final class Sdf {
 		}
 		try {
 			texPipeline = RenderPipeline.builder()
-				.withLocation(Identifier.of(MOD_ID, "pipeline/rounded_tex"))
-				.withVertexShader(Identifier.of(MOD_ID, "core/rounded_tex"))
-				.withFragmentShader(Identifier.of(MOD_ID, "core/rounded_tex"))
-				.withSampler("Sampler0")
-				.withUniform("DynamicTransforms", UniformType.UNIFORM_BUFFER)
-				.withUniform("Projection", UniformType.UNIFORM_BUFFER)
-				.withVertexFormat(VertexFormats.POSITION_TEXTURE_COLOR_LIGHT,
-					VertexFormat.DrawMode.QUADS)
-				.withBlend(BlendFunction.TRANSLUCENT)
-				.withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
-				.withDepthWrite(false)
+				.withLocation(Identifier.fromNamespaceAndPath(MOD_ID, "pipeline/rounded_tex"))
+				.withVertexShader(Identifier.fromNamespaceAndPath(MOD_ID, "core/rounded_tex"))
+				.withFragmentShader(Identifier.fromNamespaceAndPath(MOD_ID, "core/rounded_tex"))
+				.withBindGroupLayout(BindGroupLayouts.GLOBALS)
+				.withBindGroupLayout(BindGroupLayouts.PROJECTION)
+				.withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS)
+				.withBindGroupLayout(BindGroupLayouts.SAMPLER0)
+				.withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
+				.withVertexBinding(0, DefaultVertexFormat.PARTICLE)
+				.withPrimitiveTopology(PrimitiveTopology.QUADS)
 				.withCull(false)
 				.build();
 		} catch (Throwable t) {
@@ -382,7 +378,7 @@ public final class Sdf {
 	 * @return false, wenn der Weg nicht geht - dann muss der Aufrufer die
 	 *         Textur selbst zeichnen, dann eben eckig
 	 */
-	public static boolean roundedTexture(DrawContext ctx, Identifier texture,
+	public static boolean roundedTexture(GuiGraphicsExtractor ctx, Identifier texture,
 	                                     int x, int y, int w, int h,
 	                                     int radius, int argb) {
 		if (w <= 0 || h <= 0) {
@@ -395,18 +391,18 @@ public final class Sdf {
 		if (p == null) {
 			return false;
 		}
-		AbstractTexture tex = MinecraftClient.getInstance()
+		AbstractTexture tex = Minecraft.getInstance()
 			.getTextureManager().getTexture(texture);
 		if (tex == null) {
 			return false;
 		}
-		var pose = ctx.getMatrices();
-		ctx.state.addSimpleElement(new RoundedTexState(
+		var pose = ctx.pose();
+		ctx.guiRenderState.addGuiElement(new RoundedTexState(
 			p,
-			TextureSetup.of(tex.getGlTextureView(),
-				RenderSystem.getSamplerCache().get(FilterMode.LINEAR)),
+			TextureSetup.singleTexture(tex.getTextureView(),
+				RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR)),
 			new org.joml.Matrix3x2f(pose), x, y, w, h, radius, argb,
-			clipFor(pose), new ScreenRect(x, y, w, h).transformEachVertex(pose)));
+			clipFor(pose), new ScreenRectangle(x, y, w, h).transformMaxBounds(pose)));
 		return true;
 	}
 }

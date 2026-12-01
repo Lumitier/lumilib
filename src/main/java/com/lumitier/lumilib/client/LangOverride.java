@@ -4,12 +4,11 @@ import com.lumitier.lumilib.LumiLib;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
 import net.fabricmc.loader.api.metadata.ModDependency;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.resource.Resource;
-import net.minecraft.resource.ResourceManager;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.Language;
-
+import net.minecraft.client.Minecraft;
+import net.minecraft.locale.Language;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.packs.resources.Resource;
+import net.minecraft.server.packs.resources.ResourceManager;
 import java.io.InputStream;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
@@ -64,11 +63,11 @@ public final class LangOverride {
 	/** Neue Einstellung setzen und sofort anwenden - ohne Neustart. */
 	public static void set(int index) {
 		LumiLib.cfg.language = VALUES[index < 0 || index >= VALUES.length ? 0 : index];
-		MinecraftClient mc = MinecraftClient.getInstance();
+		Minecraft mc = Minecraft.getInstance();
 		// Minecraft merkt sich uebersetzte Texte, bis die Sprache neu
 		// geladen wird. Dieses Neuladen ruft rebuild() ueber den Mixin
 		// auf - danach zeigt jeder Text die neue Sprache.
-		mc.getLanguageManager().reload(mc.getResourceManager());
+		mc.getLanguageManager().onResourceManagerReload(mc.getResourceManager());
 	}
 
 	/** Vom Mixin gerufen, jedes Mal wenn Minecraft seine Sprachdateien laedt. */
@@ -95,11 +94,11 @@ public final class LangOverride {
 		}
 		// Alle Packs in Reihenfolge - ein Resource Pack darf die Texte
 		// einer Mod ueberschreiben, genau wie sonst auch.
-		for (Resource r : rm.getAllResources(id)) {
-			try (InputStream in = r.getInputStream()) {
-				Language.load(in, out::put);
+		for (Resource r : rm.getResourceStack(id)) {
+			try (InputStream in = r.open()) {
+				Language.loadFromJson(in, out::put);
 			} catch (Exception e) {
-				LumiLib.LOGGER.warn("[LumiLib] Could not read {} from {}", id, r.getPackId(), e);
+				LumiLib.LOGGER.warn("[LumiLib] Could not read {} from {}", id, r.sourcePackId(), e);
 			}
 		}
 	}

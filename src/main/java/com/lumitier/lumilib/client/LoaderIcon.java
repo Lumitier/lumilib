@@ -1,6 +1,6 @@
 package com.lumitier.lumilib.client;
 
-import net.minecraft.util.Identifier;
+import net.minecraft.resources.Identifier;
 
 /**
  * Das Logo des Mod-Laders.

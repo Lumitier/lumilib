@@ -1,8 +1,8 @@
 package com.lumitier.lumilib.client;
 
 import com.lumitier.lumilib.client.gpu.Sdf;
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 /**
  * Zeichenhelfer, die Vanilla nicht mitbringt.
@@ -29,7 +29,7 @@ public final class Draw {
 	private Draw() {}
 
 	/** Rechteck mit abgerundeten Ecken. */
-	public static void roundedRect(DrawContext ctx, int x, int y, int w, int h, int radius, int argb) {
+	public static void roundedRect(GuiGraphicsExtractor ctx, int x, int y, int w, int h, int radius, int argb) {
 		if (w <= 0 || h <= 0) {
 			return;
 		}
@@ -45,7 +45,7 @@ public final class Draw {
 	}
 
 	/** Weg 2: zeilenweise, in ganzen Bildpunkten. */
-	private static void scanlineRect(DrawContext ctx, int x, int y, int w, int h,
+	private static void scanlineRect(GuiGraphicsExtractor ctx, int x, int y, int w, int h,
 	                                 int r, int argb) {
 		// Mittelblock in voller Breite, oben und unten um den Radius verkuerzt.
 		ctx.fill(x, y + r, x + w, y + h - r, argb);
@@ -67,7 +67,7 @@ public final class Draw {
 	 * erst als Flaeche lesbar macht. Ohne sie verschwimmt helles Glas auf
 	 * hellem Hintergrund zu einem Fleck.
 	 */
-	public static void roundedOutline(DrawContext ctx, int x, int y, int w, int h, int radius, int argb) {
+	public static void roundedOutline(GuiGraphicsExtractor ctx, int x, int y, int w, int h, int radius, int argb) {
 		if (w <= 0 || h <= 0) {
 			return;
 		}
@@ -91,12 +91,12 @@ public final class Draw {
 	}
 
 	/** Waagerechte Haarlinie. */
-	public static void hLine(DrawContext ctx, int x, int y, int w, int argb) {
+	public static void hLine(GuiGraphicsExtractor ctx, int x, int y, int w, int argb) {
 		ctx.fill(x, y, x + w, y + 1, argb);
 	}
 
 	/** Senkrechte Haarlinie. */
-	public static void vLine(DrawContext ctx, int x, int y, int h, int argb) {
+	public static void vLine(GuiGraphicsExtractor ctx, int x, int y, int h, int argb) {
 		ctx.fill(x, y, x + 1, y + h, argb);
 	}
 
@@ -106,7 +106,7 @@ public final class Draw {
 	 * Ein Kreis ist ein Quadrat, dessen Radius seine halbe Kante ist -
 	 * also dieselbe Abstandsfunktion, kein eigener Fall im Shader.
 	 */
-	public static void dot(DrawContext ctx, int cx, int cy, int radius, int argb) {
+	public static void dot(GuiGraphicsExtractor ctx, int cx, int cy, int radius, int argb) {
 		if (radius <= 0) {
 			return;
 		}
@@ -127,17 +127,17 @@ public final class Draw {
 	 * jeder Version unveraendert, die Trimm-Methoden haben in der Vergangenheit
 	 * Signatur und Rueckgabetyp gewechselt.
 	 */
-	public static String fit(TextRenderer tr, String text, int maxWidth) {
-		if (text == null || text.isEmpty() || tr.getWidth(text) <= maxWidth) {
+	public static String fit(Font tr, String text, int maxWidth) {
+		if (text == null || text.isEmpty() || tr.width(text) <= maxWidth) {
 			return text;
 		}
 		String ellipsis = "...";
-		int room = maxWidth - tr.getWidth(ellipsis);
+		int room = maxWidth - tr.width(ellipsis);
 		if (room <= 0) {
 			return "";
 		}
 		int end = text.length();
-		while (end > 0 && tr.getWidth(text.substring(0, end)) > room) {
+		while (end > 0 && tr.width(text.substring(0, end)) > room) {
 			end--;
 		}
 		return text.substring(0, end).stripTrailing() + ellipsis;

@@ -1,4 +1,4 @@
-classTweaker v1 named
+classTweaker v1 official
 
 # LumiLib - Zugriffserweiterung
 #
@@ -11,4 +11,4 @@ classTweaker v1 named
 # Die Kopfzeile MUSS die erste Zeile sein. Kommentare davor brechen den
 # Leser mit "Invalid access widener file header".
 
-accessible field net/minecraft/client/gui/DrawContext state Lnet/minecraft/client/gui/render/state/GuiRenderState;
+accessible field net/minecraft/client/gui/GuiGraphicsExtractor guiRenderState Lnet/minecraft/client/renderer/state/gui/GuiRenderState;

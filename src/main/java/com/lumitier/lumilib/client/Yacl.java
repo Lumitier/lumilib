@@ -2,7 +2,7 @@ package com.lumitier.lumilib.client;
 
 import com.lumitier.lumilib.LumiLib;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.screens.Screen;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.function.Function;

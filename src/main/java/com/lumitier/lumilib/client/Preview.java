@@ -1,12 +1,12 @@
 package com.lumitier.lumilib.client;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.render.entity.state.EntityRenderState;
-import net.minecraft.client.render.entity.state.LivingEntityRenderState;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.text.Text;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.LivingEntity;
 import org.joml.Matrix3x2f;
 import org.joml.Quaternionf;
 import org.joml.Vector2f;
@@ -60,28 +60,28 @@ final class Preview {
 	private enum Armor {
 		WORN(null, null, null, null),
 		NONE(null, null, null, null),
-		LEATHER(net.minecraft.item.Items.LEATHER_HELMET, net.minecraft.item.Items.LEATHER_CHESTPLATE,
-			net.minecraft.item.Items.LEATHER_LEGGINGS, net.minecraft.item.Items.LEATHER_BOOTS),
-		CHAINMAIL(net.minecraft.item.Items.CHAINMAIL_HELMET, net.minecraft.item.Items.CHAINMAIL_CHESTPLATE,
-			net.minecraft.item.Items.CHAINMAIL_LEGGINGS, net.minecraft.item.Items.CHAINMAIL_BOOTS),
-		COPPER(net.minecraft.item.Items.COPPER_HELMET, net.minecraft.item.Items.COPPER_CHESTPLATE,
-			net.minecraft.item.Items.COPPER_LEGGINGS, net.minecraft.item.Items.COPPER_BOOTS),
-		IRON(net.minecraft.item.Items.IRON_HELMET, net.minecraft.item.Items.IRON_CHESTPLATE,
-			net.minecraft.item.Items.IRON_LEGGINGS, net.minecraft.item.Items.IRON_BOOTS),
-		GOLD(net.minecraft.item.Items.GOLDEN_HELMET, net.minecraft.item.Items.GOLDEN_CHESTPLATE,
-			net.minecraft.item.Items.GOLDEN_LEGGINGS, net.minecraft.item.Items.GOLDEN_BOOTS),
-		DIAMOND(net.minecraft.item.Items.DIAMOND_HELMET, net.minecraft.item.Items.DIAMOND_CHESTPLATE,
-			net.minecraft.item.Items.DIAMOND_LEGGINGS, net.minecraft.item.Items.DIAMOND_BOOTS),
-		NETHERITE(net.minecraft.item.Items.NETHERITE_HELMET, net.minecraft.item.Items.NETHERITE_CHESTPLATE,
-			net.minecraft.item.Items.NETHERITE_LEGGINGS, net.minecraft.item.Items.NETHERITE_BOOTS),
+		LEATHER(net.minecraft.world.item.Items.LEATHER_HELMET, net.minecraft.world.item.Items.LEATHER_CHESTPLATE,
+			net.minecraft.world.item.Items.LEATHER_LEGGINGS, net.minecraft.world.item.Items.LEATHER_BOOTS),
+		CHAINMAIL(net.minecraft.world.item.Items.CHAINMAIL_HELMET, net.minecraft.world.item.Items.CHAINMAIL_CHESTPLATE,
+			net.minecraft.world.item.Items.CHAINMAIL_LEGGINGS, net.minecraft.world.item.Items.CHAINMAIL_BOOTS),
+		COPPER(net.minecraft.world.item.Items.COPPER_HELMET, net.minecraft.world.item.Items.COPPER_CHESTPLATE,
+			net.minecraft.world.item.Items.COPPER_LEGGINGS, net.minecraft.world.item.Items.COPPER_BOOTS),
+		IRON(net.minecraft.world.item.Items.IRON_HELMET, net.minecraft.world.item.Items.IRON_CHESTPLATE,
+			net.minecraft.world.item.Items.IRON_LEGGINGS, net.minecraft.world.item.Items.IRON_BOOTS),
+		GOLD(net.minecraft.world.item.Items.GOLDEN_HELMET, net.minecraft.world.item.Items.GOLDEN_CHESTPLATE,
+			net.minecraft.world.item.Items.GOLDEN_LEGGINGS, net.minecraft.world.item.Items.GOLDEN_BOOTS),
+		DIAMOND(net.minecraft.world.item.Items.DIAMOND_HELMET, net.minecraft.world.item.Items.DIAMOND_CHESTPLATE,
+			net.minecraft.world.item.Items.DIAMOND_LEGGINGS, net.minecraft.world.item.Items.DIAMOND_BOOTS),
+		NETHERITE(net.minecraft.world.item.Items.NETHERITE_HELMET, net.minecraft.world.item.Items.NETHERITE_CHESTPLATE,
+			net.minecraft.world.item.Items.NETHERITE_LEGGINGS, net.minecraft.world.item.Items.NETHERITE_BOOTS),
 		// Den Schildkroetenpanzer gibt es nur als Helm.
-		TURTLE(net.minecraft.item.Items.TURTLE_HELMET, null, null, null);
+		TURTLE(net.minecraft.world.item.Items.TURTLE_HELMET, null, null, null);
 
-		final net.minecraft.item.Item head, chest, legs, feet;
-		private net.minecraft.item.ItemStack[] stacks;
+		final net.minecraft.world.item.Item head, chest, legs, feet;
+		private net.minecraft.world.item.ItemStack[] stacks;
 
-		Armor(net.minecraft.item.Item head, net.minecraft.item.Item chest,
-		      net.minecraft.item.Item legs, net.minecraft.item.Item feet) {
+		Armor(net.minecraft.world.item.Item head, net.minecraft.world.item.Item chest,
+		      net.minecraft.world.item.Item legs, net.minecraft.world.item.Item feet) {
 			this.head = head;
 			this.chest = chest;
 			this.legs = legs;
@@ -89,16 +89,16 @@ final class Preview {
 		}
 
 		/** Kopf, Brust, Beine, Fuesse - einmal angelegt und dann wiederverwendet. */
-		net.minecraft.item.ItemStack[] stacks() {
+		net.minecraft.world.item.ItemStack[] stacks() {
 			if (stacks == null) {
-				stacks = new net.minecraft.item.ItemStack[] {
+				stacks = new net.minecraft.world.item.ItemStack[] {
 					stack(head), stack(chest), stack(legs), stack(feet)};
 			}
 			return stacks;
 		}
 
-		private static net.minecraft.item.ItemStack stack(net.minecraft.item.Item item) {
-			return item == null ? net.minecraft.item.ItemStack.EMPTY : new net.minecraft.item.ItemStack(item);
+		private static net.minecraft.world.item.ItemStack stack(net.minecraft.world.item.Item item) {
+			return item == null ? net.minecraft.world.item.ItemStack.EMPTY : new net.minecraft.world.item.ItemStack(item);
 		}
 
 		String key() {
@@ -212,7 +212,7 @@ final class Preview {
 		}
 	}
 
-	static void render(DrawContext ctx, TextRenderer tr, int x, int y, int w, int h,
+	static void render(GuiGraphicsExtractor ctx, Font tr, int x, int y, int w, int h,
 	                   LivingEntity entity, boolean player, String playerName,
 	                   int mouseX, int mouseY) {
 		buttonH = 0;
@@ -221,11 +221,11 @@ final class Preview {
 			Surface.rimCard(ctx, x, y, w, h, Theme.RIM_CARD);
 		}
 
-		MinecraftClient client = MinecraftClient.getInstance();
+		Minecraft client = Minecraft.getInstance();
 		EntityRenderState state;
 		if (entity != null) {
 			try {
-				state = client.getEntityRenderDispatcher().getAndUpdateRenderState(entity, 1.0F);
+				state = client.getEntityRenderDispatcher().extractEntity(entity, 1.0F);
 			} catch (Throwable t) {
 				hint(ctx, tr, x, y, w, h, "lumilib.preview.not_near");
 				return;
@@ -236,41 +236,41 @@ final class Preview {
 			state = MenuPlayer.state(playerName);
 		} else {
 			hint(ctx, tr, x, y, w, h,
-				client.world == null ? "lumilib.preview.no_world" : "lumilib.preview.not_near");
+				client.level == null ? "lumilib.preview.no_world" : "lumilib.preview.not_near");
 			return;
 		}
 
 		// Wie in Minecrafts Inventar: volles Licht, kein Schatten, kein
 		// Umriss - und kein Namensschild ueber dem Kopf.
-		state.light = 15728880;
+		state.lightCoords = 15728880;
 		state.shadowPieces.clear();
 		state.outlineColor = EntityRenderState.NO_OUTLINE;
-		state.displayName = null;
-		state.nameLabelPos = null;
+		state.nameTag = null;
+		state.nameTagAttachment = null;
 		// Die Figur steht direkt vor einem - Mods, die nach Entfernung
 		// ausblenden (Sichtweite), sollen sie trotzdem zeigen.
-		state.squaredDistanceToCamera = 0.0;
+		state.distanceToCameraSq = 0.0;
 		long now = System.currentTimeMillis();
 		if (armor != Armor.WORN
-				&& state instanceof net.minecraft.client.render.entity.state.BipedEntityRenderState biped) {
-			net.minecraft.item.ItemStack[] set = armor.stacks();
-			biped.equippedHeadStack = set[0];
-			biped.equippedChestStack = set[1];
-			biped.equippedLegsStack = set[2];
-			biped.equippedFeetStack = set[3];
+				&& state instanceof net.minecraft.client.renderer.entity.state.HumanoidRenderState biped) {
+			net.minecraft.world.item.ItemStack[] set = armor.stacks();
+			biped.headEquipment = set[0];
+			biped.chestEquipment = set[1];
+			biped.legsEquipment = set[2];
+			biped.feetEquipment = set[3];
 		}
 		if (state instanceof LivingEntityRenderState living) {
-			living.bodyYaw = 180.0F + yaw;
-			living.relativeHeadYaw = 0.0F;
-			living.pitch = 0.0F;
-			living.width /= living.baseScale;
-			living.height /= living.baseScale;
-			living.baseScale = 1.0F;
+			living.bodyRot = 180.0F + yaw;
+			living.yRot = 0.0F;
+			living.xRot = 0.0F;
+			living.boundingBoxWidth /= living.scale;
+			living.boundingBoxHeight /= living.scale;
+			living.scale = 1.0F;
 			if (running) {
 				// Wie beim Sprinten: volle Schrittweite, gut ein Schritt
 				// pro Tick. Arme und Beine schwingen daraus von selbst.
-				living.limbSwingAnimationProgress = (now - runStart) / 50.0F * 0.9F;
-				living.limbSwingAmplitude = 1.0F;
+				living.walkAnimationPos = (now - runStart) / 50.0F * 0.9F;
+				living.walkAnimationSpeed = 1.0F;
 			}
 		}
 
@@ -297,7 +297,7 @@ final class Preview {
 				hitStart = -1L;
 			} else {
 				if (state instanceof LivingEntityRenderState lv) {
-					lv.hurt = true;
+					lv.hasRedOverlay = true;
 				}
 			}
 		}
@@ -307,13 +307,13 @@ final class Preview {
 		int buttonsH = 18 * 2 + 6 + 16;
 		int areaTop = y + hintH + 4;
 		int areaBottom = y + h - buttonsH;
-		float tall = Math.max(0.5F, state.height + JUMP_SHOWN + 0.1F);
-		float wide = Math.max(0.5F, state.width * 2.0F);
+		float tall = Math.max(0.5F, state.boundingBoxHeight + JUMP_SHOWN + 0.1F);
+		float wide = Math.max(0.5F, state.boundingBoxWidth * 2.0F);
 		float size = Math.min((areaBottom - areaTop) / tall, (w - 16) / wide);
 
 		// Ecken und Groesse in echte Bildschirmkoordinaten umrechnen -
 		// siehe Klassenkommentar.
-		Matrix3x2f pose = ctx.getMatrices();
+		Matrix3x2f pose = ctx.pose();
 		Vector2f a = pose.transformPosition(x, areaTop, new Vector2f());
 		Vector2f b = pose.transformPosition(x + w, areaBottom, new Vector2f());
 		float k = (b.x - a.x) / Math.max(1.0F, w);
@@ -327,12 +327,12 @@ final class Preview {
 		// Die Figur steht etwas tiefer als mittig, damit oben Platz fuer
 		// den Sprung bleibt. Positives y schiebt sie nach unten.
 		Vector3f offset = new Vector3f(0.0F,
-			state.height / 2.0F + 0.0625F - JUMP_SHOWN / 2.0F - jump * JUMP_SHOWN, 0.0F);
+			state.boundingBoxHeight / 2.0F + 0.0625F - JUMP_SHOWN / 2.0F - jump * JUMP_SHOWN, 0.0F);
 
-		ctx.addEntity(state, size * k, offset, rotation, camera,
+		ctx.entity(state, size * k, offset, rotation, camera,
 			Math.round(a.x), Math.round(a.y), Math.round(b.x), Math.round(b.y));
 
-		String drag = Ui.fitSmall(tr, Text.translatable("lumilib.preview.drag").getString(), w - 12);
+		String drag = Ui.fitSmall(tr, Component.translatable("lumilib.preview.drag").getString(), w - 12);
 		int tw = Ui.widthSmall(tr, drag);
 		Ui.drawTop(ctx, tr, Ui.small(drag), x + (w - tw) / 2, y + 8,
 			Ui.TOP_SMALL, Theme.TEXT_FAINT);
@@ -362,18 +362,18 @@ final class Preview {
 		armorX = hitX + hitW + gap;
 		armorY = hitY;
 		armorW = w - 16 - hitW - gap;
-		String armorLabel = Text.translatable("lumilib.preview.armor",
-			Text.translatable(armor.key())).getString();
+		String armorLabel = Component.translatable("lumilib.preview.armor",
+			Component.translatable(armor.key())).getString();
 		buttonText(ctx, tr, armorX, armorY, armorW, buttonH, mouseX, mouseY, armorLabel,
 			armor != Armor.WORN);
 	}
 
-	private static void button(DrawContext ctx, TextRenderer tr, int x, int y, int w, int h,
+	private static void button(GuiGraphicsExtractor ctx, Font tr, int x, int y, int w, int h,
 	                           int mouseX, int mouseY, String key, boolean active) {
-		buttonText(ctx, tr, x, y, w, h, mouseX, mouseY, Text.translatable(key).getString(), active);
+		buttonText(ctx, tr, x, y, w, h, mouseX, mouseY, Component.translatable(key).getString(), active);
 	}
 
-	private static void buttonText(DrawContext ctx, TextRenderer tr, int x, int y, int w, int h,
+	private static void buttonText(GuiGraphicsExtractor ctx, Font tr, int x, int y, int w, int h,
 	                               int mouseX, int mouseY, String text, boolean active) {
 		boolean hover = Draw.inside(mouseX, mouseY, x, y, w, h);
 		int fill = hover || active ? Theme.CARD_HOVER : Theme.CARD;
@@ -387,8 +387,8 @@ final class Preview {
 			hover || active ? Theme.TEXT : Theme.TEXT_MUTED);
 	}
 
-	private static void hint(DrawContext ctx, TextRenderer tr, int x, int y, int w, int h, String key) {
-		java.util.List<String> lines = Ui.wrap(tr, Text.translatable(key).getString(), w - 20);
+	private static void hint(GuiGraphicsExtractor ctx, Font tr, int x, int y, int w, int h, String key) {
+		java.util.List<String> lines = Ui.wrap(tr, Component.translatable(key).getString(), w - 20);
 		int lineH = Ui.advance(Ui.BODY_H, Ui.BODY_D, 3);
 		int ty = y + (h - lines.size() * lineH) / 2;
 		for (String line : lines) {

@@ -6,10 +6,9 @@ import dev.isxander.yacl3.api.controller.BooleanControllerBuilder;
 import dev.isxander.yacl3.api.controller.ColorControllerBuilder;
 import dev.isxander.yacl3.api.controller.FloatSliderControllerBuilder;
 import dev.isxander.yacl3.api.controller.IntegerSliderControllerBuilder;
-import net.minecraft.text.Text;
-
 import java.util.function.Consumer;
 import java.util.function.Supplier;
+import net.minecraft.network.chat.Component;
 
 /**
  * YACL-Bausteine.
@@ -37,14 +36,14 @@ public final class Options {
 	private Options() {}
 
 	/** Uebersetzungsschluessel fuer den Namen einer Option. */
-	public static Text key(String modId, String id) {
-		return Text.translatable(modId + ".option." + id);
+	public static Component key(String modId, String id) {
+		return Component.translatable(modId + ".option." + id);
 	}
 
 	/** Uebersetzungsschluessel fuer die Beschreibung einer Option. */
 	public static OptionDescription desc(String modId, String id) {
 		return OptionDescription.createBuilder()
-			.text(Text.translatable(modId + ".option." + id + ".desc"))
+			.text(Component.translatable(modId + ".option." + id + ".desc"))
 			.build();
 	}
 

@@ -5,20 +5,19 @@ import com.lumitier.lumilib.api.LumiLibApi;
 import com.lumitier.lumilib.api.SettingsPage;
 import com.lumitier.lumilib.api.LumiMod;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.PlayerFaceExtractor;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
+import net.minecraft.client.gui.screens.ConfirmLinkScreen;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.resources.DefaultPlayerSkin;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.player.PlayerSkin;
 import com.lumitier.lumilib.client.gpu.Backdrop;
 import com.lumitier.lumilib.client.gpu.Sdf;
-import net.minecraft.client.gl.RenderPipelines;
-import net.minecraft.client.gui.Click;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.ScreenRect;
-import net.minecraft.client.gui.PlayerSkinDrawer;
-import net.minecraft.client.gui.screen.ConfirmLinkScreen;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.util.DefaultSkinHelper;
-import net.minecraft.entity.player.SkinTextures;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
-
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -53,7 +52,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 
 	/** Wuerfel fuer Mods ohne eigenes Icon - GUI-Sprite, also ohne Pfad. */
 	private static final Identifier ICON_MOD_DEFAULT =
-		Identifier.of(LumiLib.MOD_ID, "mod_default");
+		Identifier.fromNamespaceAndPath(LumiLib.MOD_ID, "mod_default");
 
 	private final Screen parent;
 
@@ -163,7 +162,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 	private boolean updMenuShown;
 
 	public LumiHubScreen(Screen parent) {
-		super(Text.translatable("lumilib.hub.title"));
+		super(Component.translatable("lumilib.hub.title"));
 		this.parent = parent;
 	}
 
@@ -219,7 +218,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 	}
 
 	@Override
-	public boolean shouldPause() {
+	public boolean isPauseScreen() {
 		return false;
 	}
 
@@ -230,7 +229,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 	}
 
 	@Override
-	public void close() {
+	public void onClose() {
 		// Zweites Escape waehrend des Schliessens: sofort weg. Wer zweimal
 		// drueckt, will nicht auf eine Bewegung warten.
 		if (this.closingAt >= 0L) {
@@ -253,8 +252,8 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 
 	private void finishClose() {
 		this.closingAt = -1L;
-		if (this.client != null) {
-			this.client.setScreen(this.parent);
+		if (this.minecraft != null) {
+			this.minecraft.gui.setScreen(this.parent);
 		}
 	}
 
@@ -285,7 +284,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 	// ------------------------------------------------------------------
 
 	@Override
-	protected void renderScaled(DrawContext ctx, int mouseX, int mouseY, float delta) {
+	protected void renderScaled(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
 		// ZUERST, vor allem anderen: Der Bildschirm wird kopiert, solange
 		// nur die Welt darauf ist. Danach zeichnet der Hub darueber, und
 		// die Glasflaeche liest in dieser Kopie nach, was hinter ihr
@@ -324,7 +323,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		// nicht: Bei mehr Weg wirkt ein Menue verspielt, bei weniger sieht
 		// man nichts. Skaliert um die Mitte der Flaeche, nicht um die Ecke -
 		// sonst zieht sie nach links oben.
-		var pose = ctx.getMatrices();
+		var pose = ctx.pose();
 		pose.pushMatrix();
 		if (shown < 1.0F) {
 			float k = 0.96F + 0.04F * shown;
@@ -341,7 +340,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		}
 	}
 
-	private void renderPanel(DrawContext ctx, int mouseX, int mouseY) {
+	private void renderPanel(GuiGraphicsExtractor ctx, int mouseX, int mouseY) {
 
 		Surface.shadowPanel(ctx, px, py, pw, ph,
 			Theme.SHADOW_SPREAD, Theme.SHADOW_OFFSET, Theme.SHADOW);
@@ -376,12 +375,12 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 	 * selben Bild schneller war - Unschaerfe ist Optik und darf niemandem
 	 * das Spiel abschiessen.
 	 */
-	private void maybeBlur(DrawContext ctx) {
-		if (this.client == null || this.client.world == null) {
+	private void maybeBlur(GuiGraphicsExtractor ctx) {
+		if (this.minecraft == null || this.minecraft.level == null) {
 			return;
 		}
 		try {
-			ctx.applyBlur();
+			ctx.blurBeforeThisStratum();
 		} catch (IllegalStateException ignored) {
 		}
 	}
@@ -461,7 +460,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 	 * ueberall gleich aussehen. Die Klickbereiche kommen aus denselben
 	 * Y-Werten, nicht aus einer zweiten Rechnung.
 	 */
-	private void drawNavRow(DrawContext ctx, int x, int y, int w,
+	private void drawNavRow(GuiGraphicsExtractor ctx, int x, int y, int w,
 	                        int mouseX, int mouseY, boolean selected,
 	                        Identifier icon, HubEntry entry, String label,
 	                        boolean boldLabel, boolean dimmed, boolean header,
@@ -515,7 +514,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		float iconFrac = iconYf - iconY;
 
 		if (entry != null || icon != null) {
-			var pose = ctx.getMatrices();
+			var pose = ctx.pose();
 			pose.pushMatrix();
 			pose.translate(0.0F, iconFrac);
 			if (entry != null) {
@@ -540,9 +539,9 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		int room = w - isz - Metrics.ROW_ICON_GAP
 			- (pinnable ? Metrics.PIN_SLOT : 0);
 		String shown = boldLabel
-			? Ui.fitBold(this.textRenderer, label, room)
-			: Ui.fit(this.textRenderer, label, room);
-		Text drawn = boldLabel ? Ui.bold(shown) : Ui.text(shown);
+			? Ui.fitBold(this.font, label, room)
+			: Ui.fit(this.font, label, room);
+		Component drawn = boldLabel ? Ui.bold(shown) : Ui.text(shown);
 		int tx = x + isz + Metrics.ROW_ICON_GAP;
 
 		// ZWEI REGELN, UND DAS IST ABSICHT:
@@ -556,10 +555,10 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		// nichts fluchten. Dort zaehlt nur, dass oben und unten gleich
 		// viel Luft bleibt - gemessen sass es sonst 0,98 Pixel zu hoch.
 		if (header) {
-			Ui.drawCenteredIn(ctx, this.textRenderer, drawn, tx,
+			Ui.drawCenteredIn(ctx, this.font, drawn, tx,
 				y, Metrics.ROW_H, Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY, textColour);
 		} else {
-			Ui.drawCenteredLine(ctx, this.textRenderer, drawn, tx, lineY,
+			Ui.drawCenteredLine(ctx, this.font, drawn, tx, lineY,
 				Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY, textColour);
 		}
 
@@ -580,7 +579,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 				: pinned
 					? (overPin ? Theme.TEXT_MUTED : Theme.TEXT)
 					: (overPin ? Theme.TEXT : Theme.TEXT_FAINT);
-			Surface.icon(ctx, Identifier.of(LumiLib.MOD_ID, "pin"),
+			Surface.icon(ctx, Identifier.fromNamespaceAndPath(LumiLib.MOD_ID, "pin"),
 				pxi, mid - Metrics.PIN / 2, Metrics.PIN, pinColour);
 		}
 	}
@@ -769,7 +768,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 			+ Metrics.ROW_H + 9;
 	}
 
-	private void renderSidebar(DrawContext ctx, int mouseX, int mouseY) {
+	private void renderSidebar(GuiGraphicsExtractor ctx, int mouseX, int mouseY) {
 		int x = sx + Metrics.PAD;
 		int w = sw - Metrics.PAD * 2;
 		int y = sy + Metrics.PAD;
@@ -788,7 +787,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 			int rowH = Math.max(Metrics.ACCOUNT_H, Math.max(h, blockH));
 			int rowMid = y + rowH / 2;
 
-			PlayerSkinDrawer.draw(ctx, sessionSkin(), x, rowMid - h / 2, h);
+			PlayerFaceExtractor.extractRenderState(ctx, sessionSkin(), x, rowMid - h / 2, h);
 
 			// EINE Zeile, auf dieselbe Mittellinie wie der Kopf.
 			//
@@ -796,8 +795,8 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 			// nicht ohnehin weiss - und zwei Zeilen neben einem 22 Pixel
 			// hohen Kopf wirken gedraengt. Mittig zu zentrieren geht nur
 			// bei einer Zeile sauber auf.
-			Ui.drawCenteredLine(ctx, this.textRenderer,
-				Ui.bold(Ui.fitBold(this.textRenderer, LumiLib.sessionName(), w - h - 8)),
+			Ui.drawCenteredLine(ctx, this.font,
+				Ui.bold(Ui.fitBold(this.font, LumiLib.sessionName(), w - h - 8)),
 				tx0, rowMid, Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY, Theme.TEXT);
 
 			y += rowH + 10;
@@ -831,17 +830,17 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 				Anim.alpha(Theme.ROW_HOVER, this.updatesHover));
 		}
 
-		Text label;
+		Component label;
 		int colour;
 		if (updates > 0) {
-			label = Text.translatable(updates == 1
+			label = Component.translatable(updates == 1
 				? "lumilib.updates.one" : "lumilib.updates.many", updates);
 			colour = updHover ? Theme.TEXT : Theme.TEXT_MUTED;
 		} else {
-			label = Text.translatable("lumilib.updates.none");
+			label = Component.translatable("lumilib.updates.none");
 			colour = updHover ? Theme.TEXT_MUTED : Theme.TEXT_FAINT;
 		}
-		Ui.drawTop(ctx, this.textRenderer, Ui.of(label),
+		Ui.drawTop(ctx, this.font, Ui.of(label),
 			x, y + 3, Ui.TOP_BODY, this.showUpdates ? Theme.TEXT : colour);
 
 		if (updates > 0) {
@@ -870,8 +869,8 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		this.allModsHover = Anim.approach(this.allModsHover, allHover ? 1.0F : 0.0F,
 			this.frameDt, Anim.HOVER_MS);
 		drawNavRow(ctx, x, y, w, mouseX, mouseY, selectedId == null && !showUpdates,
-			Identifier.of(LumiLib.MOD_ID, "loader"), null,
-			Text.translatable("lumilib.content.all_mods").getString(),
+			Identifier.fromNamespaceAndPath(LumiLib.MOD_ID, "loader"), null,
+			Component.translatable("lumilib.content.all_mods").getString(),
 			true, false, true, this.allModsHover);
 		Draw.hLine(ctx, x, allModsDividerY(), w, Theme.DIVIDER);
 
@@ -928,9 +927,9 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		}
 
 		if (visible.isEmpty()) {
-			Ui.drawTop(ctx, this.textRenderer,
-				Ui.text(Ui.fit(this.textRenderer,
-					Text.translatable("lumilib.sidebar.empty").getString(), w)),
+			Ui.drawTop(ctx, this.font,
+				Ui.text(Ui.fit(this.font,
+					Component.translatable("lumilib.sidebar.empty").getString(), w)),
 				x, y + 4, Ui.TOP_BODY, Theme.TEXT_FAINT);
 		}
 
@@ -954,27 +953,27 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 			// aber mit runden Ecken wie die Mod-Icons.
 			if (!Sdf.roundedTexture(ctx, loaderTex, x, iy,
 					Metrics.HEAD, Metrics.HEAD, 6, -1)) {
-				ctx.drawTexture(RenderPipelines.GUI_TEXTURED, loaderTex,
+				ctx.blit(RenderPipelines.GUI_TEXTURED, loaderTex,
 					x, iy, 0.0F, 0.0F, Metrics.HEAD, Metrics.HEAD,
 					Metrics.HEAD, Metrics.HEAD);
 			}
 		} else {
-			Surface.icon(ctx, Identifier.of(LumiLib.MOD_ID, "loader"),
+			Surface.icon(ctx, Identifier.fromNamespaceAndPath(LumiLib.MOD_ID, "loader"),
 				x, iy, Metrics.HEAD, Theme.TEXT_MUTED);
 		}
 
 		int tx = x + Metrics.HEAD + 8;
 		int tTop = mid - blockH / 2;
-		Ui.drawTop(ctx, this.textRenderer,
+		Ui.drawTop(ctx, this.font,
 			Ui.bold("Fabric " + LumiLib.minecraftVersion()),
 			tx, tTop, Ui.TOP_BODY, Theme.TEXT);
-		Ui.drawTop(ctx, this.textRenderer,
+		Ui.drawTop(ctx, this.font,
 			Ui.small("LumiLib " + LumiLib.version()),
 			tx, tTop + Ui.advance(Ui.BODY_H, Ui.BODY_D, 2),
 			Ui.TOP_SMALL, Theme.TEXT_FAINT);
 	}
 
-	private void renderContent(DrawContext ctx, int mouseX, int mouseY) {
+	private void renderContent(GuiGraphicsExtractor ctx, int mouseX, int mouseY) {
 		// SEITENWECHSEL: Die neue Seite faehrt 10 Pixel von rechts herein.
 		// Wenig Weg, kurz - genug, damit man sieht, dass etwas Neues kam,
 		// zu wenig, um beim schnellen Durchklicken zu stoeren.
@@ -987,7 +986,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 			this.pageAt = Anim.now();
 		}
 		float pg = Anim.easeOut(Anim.progress(this.pageAt, Anim.PAGE_MS));
-		var pose = ctx.getMatrices();
+		var pose = ctx.pose();
 		pose.pushMatrix();
 		pose.translate((1.0F - pg) * 10.0F, 0.0F);
 		try {
@@ -997,7 +996,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		}
 	}
 
-	private void renderContentInner(DrawContext ctx, int mouseX, int mouseY) {
+	private void renderContentInner(GuiGraphicsExtractor ctx, int mouseX, int mouseY) {
 		this.settingsBtnShown = false;
 		this.updMenuShown = false;
 		this.updBtnCount = 0;
@@ -1035,7 +1034,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 	 * Neu geholt alle zwei Sekunden, nicht jedes Bild: Mod Menu traegt seine
 	 * Ergebnisse nach und nach ein, waehrend die Seite offen ist.
 	 */
-	private void renderUpdates(DrawContext ctx, int mouseX, int mouseY) {
+	private void renderUpdates(GuiGraphicsExtractor ctx, int mouseX, int mouseY) {
 		long now = Anim.now();
 		if (now - this.updatesFetchedAt > 2000L) {
 			this.updatesFetchedAt = now;
@@ -1047,14 +1046,14 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		}
 
 		int headY = cy + 10;
-		Ui.drawTop(ctx, this.textRenderer,
-			Ui.titleOf(Text.translatable("lumilib.updates.title")), cx, headY,
+		Ui.drawTop(ctx, this.font,
+			Ui.titleOf(Component.translatable("lumilib.updates.title")), cx, headY,
 			Ui.TOP_TITLE, Theme.TEXT);
 
 		// Rechts oben: der Weg zu Mod Menu, fuer alles, was diese Seite
 		// nicht kann - Changelogs, Filter, Updates abschalten.
-		String menuLabel = Text.translatable("lumilib.updates.open_mod_menu").getString();
-		int bw = Ui.widthBold(this.textRenderer, menuLabel) + 28;
+		String menuLabel = Component.translatable("lumilib.updates.open_mod_menu").getString();
+		int bw = Ui.widthBold(this.font, menuLabel) + 28;
 		int bh = 22;
 		int bx = cx + cw - bw;
 		int by = cy + (Metrics.TITLE_H - bh) / 2;
@@ -1063,7 +1062,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		if (!Surface.glassCard(ctx, bx, by, bw, bh, menuFill)) {
 			Surface.card(ctx, bx, by, bw, bh, menuFill);
 		}
-		Ui.drawCenteredLine(ctx, this.textRenderer, Ui.bold(menuLabel),
+		Ui.drawCenteredLine(ctx, this.font, Ui.bold(menuLabel),
 			bx + 14, by + bh / 2, Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY,
 			overMenu ? Theme.TEXT : Theme.TEXT_MUTED);
 		this.updMenuX = bx;
@@ -1081,21 +1080,21 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		}
 
 		if (items.isEmpty()) {
-			Ui.drawTop(ctx, this.textRenderer,
-				Ui.text(Ui.fit(this.textRenderer,
-					Text.translatable("lumilib.updates.all_current").getString(), cw)),
+			Ui.drawTop(ctx, this.font,
+				Ui.text(Ui.fit(this.font,
+					Component.translatable("lumilib.updates.all_current").getString(), cw)),
 				cx, listTop + 4, Ui.TOP_BODY, Theme.TEXT_MUTED);
-			Ui.drawTop(ctx, this.textRenderer,
-				Ui.small(Ui.fitSmall(this.textRenderer,
-					Text.translatable("lumilib.updates.source").getString(), cw)),
+			Ui.drawTop(ctx, this.font,
+				Ui.small(Ui.fitSmall(this.font,
+					Component.translatable("lumilib.updates.source").getString(), cw)),
 				cx, listTop + 4 + Ui.advance(Ui.BODY_H, Ui.BODY_D, 2), Ui.TOP_SMALL,
 				Theme.TEXT_FAINT);
 			return;
 		}
 
 		ctx.enableScissor(cx, listTop, cx + cw, listBottom);
-		Sdf.clip(new ScreenRect(cx, listTop, cw, listBottom - listTop));
-		String dlLabel = Text.translatable("lumilib.updates.download").getString();
+		Sdf.clip(new ScreenRectangle(cx, listTop, cw, listBottom - listTop));
+		String dlLabel = Component.translatable("lumilib.updates.download").getString();
 		int p = Metrics.CARD_PAD;
 		for (int i = 0; i < items.size(); i++) {
 			ModMenuUpdates.Item it = items.get(i);
@@ -1119,14 +1118,14 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 			// Rechts der Knopf, falls Mod Menu einen Link kennt.
 			int right = cx + cw - p;
 			if (!it.link().isEmpty() && i < this.updBtnX.length) {
-				int dw = Ui.widthBold(this.textRenderer, dlLabel) + 20;
+				int dw = Ui.widthBold(this.font, dlLabel) + 20;
 				int dh = 18;
 				int dx = right - dw;
 				int dy = ry + (rowH - dh) / 2;
 				boolean overDl = Draw.inside(mouseX, mouseY, dx, dy, dw, dh)
 					&& mouseY >= listTop && mouseY < listBottom;
 				Surface.row(ctx, dx, dy, dw, dh, overDl ? Theme.FIELD_HOVER : Theme.FIELD);
-				Ui.drawCenteredLine(ctx, this.textRenderer, Ui.bold(dlLabel),
+				Ui.drawCenteredLine(ctx, this.font, Ui.bold(dlLabel),
 					dx + 10, dy + dh / 2, Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY,
 					overDl ? Theme.TEXT : Theme.TEXT_MUTED);
 				this.updBtnX[i] = dx;
@@ -1142,24 +1141,24 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 			int tx = cx + p;
 			int tw = right - tx;
 			int top = ry + (rowH - (Ui.advance(Ui.BODY_H, Ui.BODY_D, 2) + Ui.SMALL_H)) / 2;
-			String name = Ui.fitBold(this.textRenderer, it.name(), tw);
-			Ui.drawTop(ctx, this.textRenderer, Ui.bold(name), tx, top, Ui.TOP_BODY, Theme.TEXT);
+			String name = Ui.fitBold(this.font, it.name(), tw);
+			Ui.drawTop(ctx, this.font, Ui.bold(name), tx, top, Ui.TOP_BODY, Theme.TEXT);
 
 			// Vorabversionen bekommen ihren Kanal dazu, in Akzentfarbe. Wer
 			// "Beta" sieht, entscheidet anders als bei einem fertigen Release.
 			if (!"RELEASE".equals(it.channel())) {
-				String ch = Text.translatable("lumilib.updates.channel."
+				String ch = Component.translatable("lumilib.updates.channel."
 					+ it.channel().toLowerCase(java.util.Locale.ROOT)).getString();
-				Ui.drawTop(ctx, this.textRenderer, Ui.small(ch),
-					tx + Ui.widthBold(this.textRenderer, name) + 8,
+				Ui.drawTop(ctx, this.font, Ui.small(ch),
+					tx + Ui.widthBold(this.font, name) + 8,
 					top + Ui.BODY_H - Ui.SMALL_H, Ui.TOP_SMALL, Theme.ACCENT);
 			}
 
 			String versions = it.latest().isEmpty()
-				? Text.translatable("lumilib.updates.installed_only", it.installed()).getString()
-				: Text.translatable("lumilib.updates.from_to", it.installed(), it.latest()).getString();
-			Ui.drawTop(ctx, this.textRenderer,
-				Ui.small(Ui.fitSmall(this.textRenderer, versions, tw)),
+				? Component.translatable("lumilib.updates.installed_only", it.installed()).getString()
+				: Component.translatable("lumilib.updates.from_to", it.installed(), it.latest()).getString();
+			Ui.drawTop(ctx, this.font,
+				Ui.small(Ui.fitSmall(this.font, versions, tw)),
 				tx, top + Ui.advance(Ui.BODY_H, Ui.BODY_D, 2), Ui.TOP_SMALL, Theme.TEXT_FAINT);
 		}
 		Sdf.clip(null);
@@ -1182,16 +1181,16 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		return null;
 	}
 
-	private void renderOverview(DrawContext ctx, int mouseX, int mouseY) {
+	private void renderOverview(GuiGraphicsExtractor ctx, int mouseX, int mouseY) {
 		// Ueberschrift in der GROSSEN Staffel - ohne Groessenunterschied
 		// liest sich nichts als Hierarchie.
-		Text heading = Text.translatable("lumilib.content.all_mods");
+		Component heading = Component.translatable("lumilib.content.all_mods");
 		// cy+10, nicht cy+4: im Entwurf liegt die Tinte der Ueberschrift bei
 		// 63,5 (logisch), der alte Wert ergab 57. Die Suchpille bleibt bei
 		// cy+4 - im Entwurf gemessen 57,5, die sitzt also bereits richtig.
 		// Ueberschrift und Pille sind dort bewusst NICHT auf einer Linie.
 		int headY = cy + 10;
-		Ui.drawTop(ctx, this.textRenderer, Ui.titleOf(heading), cx, headY,
+		Ui.drawTop(ctx, this.font, Ui.titleOf(heading), cx, headY,
 			Ui.TOP_TITLE, Theme.TEXT);
 
 
@@ -1199,7 +1198,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		// selbst - Lupe, Beschriftung und Schreibmarke - und merkt sich
 		// dabei seine Lage fuer Klicks.
 		int fieldW = Math.min(Metrics.SEARCH_W, Math.max(80, cw / 3));
-		this.search.render(ctx, this.textRenderer,
+		this.search.extractRenderState(ctx, this.font,
 			cx + cw - fieldW,
 			cy + (Metrics.TITLE_H - Metrics.SEARCH_H) / 2,
 			fieldW, Metrics.SEARCH_H, mouseX, mouseY);
@@ -1213,7 +1212,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		}
 
 		ctx.enableScissor(cx, listTop, cx + cw, listBottom);
-		Sdf.clip(new ScreenRect(cx, listTop, cw, listBottom - listTop));
+		Sdf.clip(new ScreenRectangle(cx, listTop, cw, listBottom - listTop));
 		for (int i = 0; i < visible.size(); i++) {
 			int bx = cx + (i % cols) * (colW + Metrics.CARD_GAP);
 			int by = listTop + (i / cols) * (Metrics.CARD_H + Metrics.CARD_GAP) - scroll;
@@ -1248,9 +1247,9 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 	 * Stueck Arbeit. Bis dahin funktioniert die Navigation schon
 	 * vollstaendig.
 	 */
-	private void renderModPage(DrawContext ctx, HubEntry mod, int mouseX, int mouseY) {
+	private void renderModPage(GuiGraphicsExtractor ctx, HubEntry mod, int mouseX, int mouseY) {
 		int headY = cy + 10;
-		Ui.drawTop(ctx, this.textRenderer, Ui.titleOf(mod.name()), cx, headY,
+		Ui.drawTop(ctx, this.font, Ui.titleOf(mod.name()), cx, headY,
 			Ui.TOP_TITLE, Theme.TEXT);
 
 		// Kopfzeile rechts: Zuruecksetzen ganz aussen, Suchfeld davor.
@@ -1273,7 +1272,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 				boolean all = !anyOffDefault(page);
 				boolean over = Draw.inside(mouseX, mouseY,
 					this.pageResetX - 5, top, Metrics.RESET_ALL + 10, Metrics.SEARCH_H);
-				Surface.icon(ctx, Identifier.of(LumiLib.MOD_ID, "undo"),
+				Surface.icon(ctx, Identifier.fromNamespaceAndPath(LumiLib.MOD_ID, "undo"),
 					this.pageResetX, this.pageResetY, Metrics.RESET_ALL,
 					all ? Theme.TEXT_FAINT : (over ? Theme.TEXT : Theme.TEXT_MUTED));
 				right -= Metrics.RESET_ALL + 12;
@@ -1284,7 +1283,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 			// drei Zeilen ist ein Suchfeld Dekoration.
 			if (countRows(page) >= 6) {
 				this.pageSearchShown = true;
-				this.pageSearch.render(ctx, this.textRenderer,
+				this.pageSearch.extractRenderState(ctx, this.font,
 					right - fieldW, top, fieldW, Metrics.SEARCH_H, mouseX, mouseY);
 			} else {
 				this.pageSearch.clear();
@@ -1293,8 +1292,8 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		// Nur wenn es wirklich eine Version gibt. Eine fehlende Mod hat
 		// keine - dann stand dort ein nacktes "v".
 		if (!mod.version().isEmpty()) {
-			Ui.drawTop(ctx, this.textRenderer, Ui.small("v" + mod.version()),
-				cx + Ui.widthTitle(this.textRenderer, mod.name().getString()) + 8,
+			Ui.drawTop(ctx, this.font, Ui.small("v" + mod.version()),
+				cx + Ui.widthTitle(this.font, mod.name().getString()) + 8,
 				headY + Ui.TITLE_H - Ui.SMALL_H, Ui.TOP_SMALL, Theme.TEXT_FAINT);
 		}
 
@@ -1331,14 +1330,14 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		}
 
 		ctx.enableScissor(cx, listTop, cx + bodyW, listBottom);
-		Sdf.clip(new ScreenRect(cx, listTop, bodyW, listBottom - listTop));
+		Sdf.clip(new ScreenRectangle(cx, listTop, bodyW, listBottom - listTop));
 		int bottom = renderModBody(ctx, mod, cx, listTop - scroll, bodyW, mouseX, mouseY);
 		Sdf.clip(null);
 		ctx.disableScissor();
 		contentHeight = bottom - (listTop - scroll);
 
 		if (this.previewShown) {
-			Preview.render(ctx, this.textRenderer, previewX, previewY, previewW, previewH,
+			Preview.render(ctx, this.font, previewX, previewY, previewW, previewH,
 				previewPage.previewEntity(), previewPage.previewsPlayer(),
 				previewPage.previewPlayerName(), mouseX, mouseY);
 		}
@@ -1346,7 +1345,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		// AUSSERHALB des Schnittfensters: Der Farbwaehler liegt ueber der
 		// Seite und soll ueber deren Rand hinausragen duerfen. Innerhalb
 		// waere er an derselben Kante abgeschnitten wie die Liste.
-		ColourPopup.render(ctx, this.textRenderer, mouseX, mouseY);
+		ColourPopup.render(ctx, this.font, mouseX, mouseY);
 	}
 
 	/**
@@ -1356,7 +1355,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 	 * Rollhoehe. Sie hier zu MESSEN statt getrennt auszurechnen ist der
 	 * Grund, warum sie nicht auseinanderlaufen kann.
 	 */
-	private int renderModBody(DrawContext ctx, HubEntry mod, int x, int y, int w,
+	private int renderModBody(GuiGraphicsExtractor ctx, HubEntry mod, int x, int y, int w,
 	                          int mouseX, int mouseY) {
 		// ZUERST zuruecksetzen: Die Methode hat mehrere Ausgaenge. Wuerde
 		// das Merkmal nur im Erfolgsfall gesetzt, bliebe bei einer Mod ohne
@@ -1367,7 +1366,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		// Kopfbereich: grosses Symbol und Beschreibung nebeneinander.
 		int isz = 32;
 		int pad = Metrics.CARD_PAD;
-		java.util.List<String> lines = Ui.wrap(this.textRenderer,
+		java.util.List<String> lines = Ui.wrap(this.font,
 			mod.description().getString(), w - pad * 2 - isz - 12);
 		int textH = lines.size() * Ui.advance(Ui.BODY_H, Ui.BODY_D, 3);
 		int boxH = Math.max(isz, textH) + pad * 2;
@@ -1384,7 +1383,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		// Symbols.
 		int ty = y + pad + Math.max(0, (isz - textH) / 2);
 		for (String line : lines) {
-			Ui.drawTop(ctx, this.textRenderer, Ui.text(line),
+			Ui.drawTop(ctx, this.font, Ui.text(line),
 				tx, ty, Ui.TOP_BODY, Theme.TEXT_MUTED);
 			ty += Ui.advance(Ui.BODY_H, Ui.BODY_D, 3);
 		}
@@ -1395,18 +1394,18 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		if (mod.state() == HubEntry.State.MISSING) {
 			if (mod.modrinth() != null) {
 				drawActionButton(ctx, x, y, w, mouseX, mouseY,
-					Text.translatable("lumilib.mod.get").getString(),
+					Component.translatable("lumilib.mod.get").getString(),
 					ButtonAction.MODRINTH);
 				return y + 22;
 			}
-			Ui.drawTop(ctx, this.textRenderer,
-				Ui.text(Text.translatable("lumilib.mod.no_link").getString()),
+			Ui.drawTop(ctx, this.font,
+				Ui.text(Component.translatable("lumilib.mod.no_link").getString()),
 				x, y + 3, Ui.TOP_BODY, Theme.TEXT_FAINT);
 			return y + 3 + Ui.BODY_H;
 		}
 		if (mod.state() == HubEntry.State.PRESENT) {
-			Ui.drawTop(ctx, this.textRenderer,
-				Ui.text(Text.translatable("lumilib.mod.not_linked").getString()),
+			Ui.drawTop(ctx, this.font,
+				Ui.text(Component.translatable("lumilib.mod.not_linked").getString()),
 				x, y + 3, Ui.TOP_BODY, Theme.TEXT_FAINT);
 			return y + 3 + Ui.BODY_H;
 		}
@@ -1424,9 +1423,9 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		// Text. Bei jedem Bild gelesen: Schickt der Server neue Regeln,
 		// waehrend der Hub offen ist, stimmt die Zeile sofort.
 		if (ServerRules.disabled(mod.id())) {
-			String line = Ui.fit(this.textRenderer,
-				Text.translatable("lumilib.server.disabled").getString(), w);
-			Ui.drawTop(ctx, this.textRenderer, Ui.text(line),
+			String line = Ui.fit(this.font,
+				Component.translatable("lumilib.server.disabled").getString(), w);
+			Ui.drawTop(ctx, this.font, Ui.text(line),
 				x, y + 3, Ui.TOP_BODY, Theme.WARN);
 			y += 3 + Ui.advance(Ui.BODY_H, Ui.BODY_D, 6);
 		}
@@ -1444,35 +1443,32 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 			// Eine leere Liste ohne Erklaerung sieht aus wie ein Fehler.
 			if (SettingsList.empty(page, q)) {
 				this.pageListShown = false;
-				Ui.drawTop(ctx, this.textRenderer,
-					Ui.text(Text.translatable("lumilib.search.empty").getString()),
+				Ui.drawTop(ctx, this.font,
+					Ui.text(Component.translatable("lumilib.search.empty").getString()),
 					x + Metrics.SET_INSET, y + 6, Ui.TOP_BODY, Theme.TEXT_FAINT);
 				return y + 6 + Ui.advance(Ui.BODY_H, Ui.BODY_D, 3);
 			}
-			SettingsList.render(ctx, this.textRenderer, page, x, y, w, mouseX, mouseY, q);
+			SettingsList.render(ctx, this.font, page, x, y, w, mouseX, mouseY, q);
 			return y + SettingsList.height(page, w, q);
 		}
 
 		// Knopf - nur wenn die Mod ueberhaupt Einstellungen mitbringt.
 		if (mod.mod() != null && mod.mod().hasSettings()) {
-			String label = Text.translatable("lumilib.mod.open_settings").getString();
+			String label = Component.translatable("lumilib.mod.open_settings").getString();
 			drawActionButton(ctx, x, y, w, mouseX, mouseY, label,
 				ButtonAction.SETTINGS);
 			return y + 22;
 		}
-		Ui.drawTop(ctx, this.textRenderer,
-			Ui.text(Text.translatable("lumilib.mod.no_settings").getString()),
+		Ui.drawTop(ctx, this.font,
+			Ui.text(Component.translatable("lumilib.mod.no_settings").getString()),
 			x, y + 3, Ui.TOP_BODY, Theme.TEXT_FAINT);
 		return y + 3 + Ui.BODY_H;
 	}
 
 	/** Ist die linke Maustaste gerade gedrueckt? */
 	private boolean mouseDown() {
-		long handle = this.client == null ? 0L : this.client.getWindow().getHandle();
-		return handle != 0L
-			&& org.lwjgl.glfw.GLFW.glfwGetMouseButton(handle,
-				org.lwjgl.glfw.GLFW.GLFW_MOUSE_BUTTON_LEFT)
-				== org.lwjgl.glfw.GLFW.GLFW_PRESS;
+		// 26.3: Minecraft fuehrt den Zustand selbst (SDL statt GLFW).
+		return this.minecraft != null && this.minecraft.mouseHandler.isLeftPressed();
 	}
 
 	/** Letzte bekannte Mausposition - der Waehler braucht beide Achsen. */
@@ -1653,18 +1649,18 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 	 * dieselben Felder. Zwei getrennte Rechnungen waeren genau der
 	 * Fehlertyp, der uns die verschobenen Klickbereiche eingebracht hat.
 	 */
-	private void drawActionButton(DrawContext ctx, int x, int y, int w,
+	private void drawActionButton(GuiGraphicsExtractor ctx, int x, int y, int w,
 	                              int mouseX, int mouseY, String label,
 	                              ButtonAction action) {
-		int bw = Math.min(w, Ui.widthBold(this.textRenderer, label) + 28);
+		int bw = Math.min(w, Ui.widthBold(this.font, label) + 28);
 		int bh = 22;
 		boolean hover = Draw.inside(mouseX, mouseY, x, y, bw, bh);
 		int fill = hover ? Theme.CARD_HOVER : Theme.CARD;
 		if (!Surface.glassCard(ctx, x, y, bw, bh, fill)) {
 			Surface.card(ctx, x, y, bw, bh, fill);
 		}
-		Ui.drawCenteredLine(ctx, this.textRenderer, Ui.bold(label),
-			x + (bw - Ui.widthBold(this.textRenderer, label)) / 2,
+		Ui.drawCenteredLine(ctx, this.font, Ui.bold(label),
+			x + (bw - Ui.widthBold(this.font, label)) / 2,
 			y + bh / 2, Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY,
 			hover ? Theme.TEXT : Theme.TEXT_MUTED);
 
@@ -1676,11 +1672,11 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		this.buttonAction = action;
 	}
 
-	private void drawCard(DrawContext ctx, HubEntry mod, int x, int y, int w, float hover) {
+	private void drawCard(GuiGraphicsExtractor ctx, HubEntry mod, int x, int y, int w, float hover) {
 		// Unter der Maus hebt sich die Karte um einen Pixel und ihr
 		// Schatten wird tiefer. Ein Pixel reicht: Mehr wirkt wie ein Knopf,
 		// der wegspringt.
-		var pose = ctx.getMatrices();
+		var pose = ctx.pose();
 		pose.pushMatrix();
 		pose.translate(0.0F, -hover);
 		Surface.shadowCard(ctx, x, y, w, Metrics.CARD_H, 3, 2 + Math.round(hover), Theme.SHADOW_CARD);
@@ -1710,24 +1706,24 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		int tw = w - (tx - x) - p;
 		int nameTop = mid - blockH / 2;
 
-		Text name = Ui.bold(Ui.fitBold(this.textRenderer, mod.name().getString(), tw));
+		Component name = Ui.bold(Ui.fitBold(this.font, mod.name().getString(), tw));
 		if (mod.version().isEmpty()) {
 			// Keine Version, also auch keine zweite Zeile - und dann gehoert
 			// der Name auf die Mitte des Symbols, sonst klebt er oben und
 			// darunter steht Leere. Vorher stand hier ein nacktes "v".
-			Ui.drawCenteredIn(ctx, this.textRenderer, name, tx,
+			Ui.drawCenteredIn(ctx, this.font, name, tx,
 				mid - isz / 2, isz, Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY, Theme.TEXT);
 		} else {
-			Ui.drawTop(ctx, this.textRenderer, name, tx, nameTop,
+			Ui.drawTop(ctx, this.font, name, tx, nameTop,
 				Ui.TOP_BODY, Theme.TEXT);
-			Ui.drawTop(ctx, this.textRenderer,
-				Ui.small(Ui.fitSmall(this.textRenderer, "v" + mod.version(), tw)),
+			Ui.drawTop(ctx, this.font,
+				Ui.small(Ui.fitSmall(this.font, "v" + mod.version(), tw)),
 				tx, nameTop + Ui.advance(Ui.BODY_H, Ui.BODY_D, 2),
 				Ui.TOP_SMALL, Theme.TEXT_FAINT);
 		}
 
-		Ui.drawTop(ctx, this.textRenderer,
-			Ui.text(Ui.fit(this.textRenderer, mod.description().getString(), w - p * 2)),
+		Ui.drawTop(ctx, this.font,
+			Ui.text(Ui.fit(this.font, mod.description().getString(), w - p * 2)),
 			x + p, y + p + rowH + 6, Ui.TOP_BODY, Theme.TEXT_MUTED);
 		pose.popMatrix();
 	}
@@ -1756,7 +1752,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 	 * gemacht und haben meist einen deckenden Hintergrund - roh gezeichnet
 	 * waere das ein aufgeklebtes Quadrat zwischen lauter runden Flaechen.
 	 */
-	private void drawModIcon(DrawContext ctx, HubEntry mod, int x, int y, int size) {
+	private void drawModIcon(GuiGraphicsExtractor ctx, HubEntry mod, int x, int y, int size) {
 		// Radius wie bei den Zeilen: ein Viertel der Kante, aber hoechstens 6.
 		int radius = Math.min(6, Math.max(2, size / 4));
 
@@ -1771,7 +1767,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 			// zeichnete das schwarz-magenta Karo. Genau das ist passiert,
 			// als diese Stufe nach vorn rutschte. Wer hier etwas anmeldet,
 			// bekommt also die Ecken, die er selbst mitliefert.
-			ctx.drawGuiTexture(RenderPipelines.GUI_TEXTURED, own, x, y, size, size);
+			ctx.blitSprite(RenderPipelines.GUI_TEXTURED, own, x, y, size, size);
 			return;
 		}
 		// Fehlende Mods haben kein Jar und damit kein Icon - der Versuch
@@ -1782,7 +1778,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 			if (Sdf.roundedTexture(ctx, installed, x, y, size, size, radius, -1)) {
 				return;
 			}
-			ctx.drawTexture(RenderPipelines.GUI_TEXTURED, installed,
+			ctx.blit(RenderPipelines.GUI_TEXTURED, installed,
 				x, y, 0.0F, 0.0F, size, size, size, size);
 			return;
 		}
@@ -1798,7 +1794,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 			if (Sdf.roundedTexture(ctx, bundled, x, y, size, size, radius, tint)) {
 				return;
 			}
-			ctx.drawTexture(RenderPipelines.GUI_TEXTURED, bundled,
+			ctx.blit(RenderPipelines.GUI_TEXTURED, bundled,
 				x, y, 0.0F, 0.0F, size, size, size, size);
 			return;
 		}
@@ -1818,7 +1814,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 	 * Grau. Tiefe steckt deshalb in drei Deckkraftstufen innerhalb der
 	 * Textur, nicht in Linien.
 	 */
-	private void drawDefaultIcon(DrawContext ctx, int x, int y, int size, boolean faint) {
+	private void drawDefaultIcon(GuiGraphicsExtractor ctx, int x, int y, int size, boolean faint) {
 		Surface.row(ctx, x, y, size, size, Theme.ICON_BG);
 		// 58 % der Kante, auf gerade Pixel gerundet - sonst sitzt der
 		// Wuerfel bei ungerader Differenz einen halben Pixel schief.
@@ -1840,7 +1836,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 	 * von der Uebersicht aus schliesst es wirklich.
 	 */
 	@Override
-	public boolean charTyped(net.minecraft.client.input.CharInput input) {
+	public boolean charTyped(net.minecraft.client.input.CharacterEvent input) {
 		if (this.search.charTyped(input)) {
 			this.scroll = 0;
 			return true;
@@ -1853,11 +1849,11 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 	}
 
 	@Override
-	public boolean keyPressed(net.minecraft.client.input.KeyInput input) {
+	public boolean keyPressed(net.minecraft.client.input.KeyEvent input) {
 		// Offener Farbwaehler schluckt Escape - sonst schliesst sich
 		// gleich die ganze Mod-Seite mit.
 		if (ColourPopup.isOpen()
-			&& input.getKeycode() == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE) {
+			&& input.input() == com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE) {
 			ColourPopup.close();
 			return true;
 		}
@@ -1865,7 +1861,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		// zu, statt die ganze Mod-Seite zu verlassen. Erst beim zweiten
 		// Druck geht es eine Ebene hoeher - so wie man es von jedem
 		// Menue erwartet.
-		if (input.getKeycode() == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE
+		if (input.input() == com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE
 			&& SettingsList.inSubPage()) {
 			SettingsList.back();
 			this.scroll = 0;
@@ -1879,7 +1875,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 			onPageSearchChanged();
 			return true;
 		}
-		if (input.getKeycode() == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE
+		if (input.input() == com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE
 			&& (selectedId != null || showUpdates) && this.closingAt < 0L) {
 			selectedId = null;
 			showUpdates = false;
@@ -1890,7 +1886,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 	}
 
 	@Override
-	protected boolean scaledMouseReleased(Click click) {
+	protected boolean scaledMouseReleased(MouseButtonEvent click) {
 		if (this.pressId != null) {
 			releaseRow((int) click.y());
 			return true;
@@ -1899,7 +1895,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 	}
 
 	@Override
-	protected boolean scaledMouseClicked(Click click, boolean doubled) {
+	protected boolean scaledMouseClicked(MouseButtonEvent click, boolean doubled) {
 		double mx = click.x();
 		double my = click.y();
 
@@ -1979,8 +1975,8 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 			if (this.updMenuShown && Draw.inside(mx, my, this.updMenuX, this.updMenuY,
 					this.updMenuW, 22)) {
 				try {
-					if (this.client != null) {
-						this.client.setScreen(ModMenuUpdates.screen(this));
+					if (this.minecraft != null) {
+						this.minecraft.gui.setScreen(ModMenuUpdates.screen(this));
 					}
 				} catch (Throwable t) {
 					LumiLib.LOGGER.warn("[LumiLib] Could not open Mod Menu.", t);
@@ -2115,10 +2111,10 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 	 * uebergriffig, egal wie harmlos der Link ist.
 	 */
 	private void openLink(String url) {
-		if (this.client == null || url == null || url.isEmpty()) {
+		if (this.minecraft == null || url == null || url.isEmpty()) {
 			return;
 		}
-		ConfirmLinkScreen.open(this, url, false);
+		ConfirmLinkScreen.confirmLinkNow(this, java.net.URI.create(url), false);
 	}
 
 	/**
@@ -2135,13 +2131,13 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 	 */
 	private void open(HubEntry entry) {
 		LumiMod mod = entry.mod();
-		if (this.client == null || mod == null || mod.screenFactory() == null) {
+		if (this.minecraft == null || mod == null || mod.screenFactory() == null) {
 			return;
 		}
 		try {
 			Screen next = mod.screenFactory().apply(this);
 			if (next != null) {
-				this.client.setScreen(next);
+				this.minecraft.gui.setScreen(next);
 			}
 		} catch (Throwable t) {
 			LumiLib.LOGGER.warn("[LumiLib] Could not open the settings screen of "
@@ -2156,7 +2152,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 	 * steht in diesem Feld.
 	 */
 	@Nullable
-	private Supplier<SkinTextures> skinSupplier;
+	private Supplier<PlayerSkin> skinSupplier;
 
 	/**
 	 * Der Kopf oben links.
@@ -2178,16 +2174,16 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 	 * Signatur interessiert hier niemanden - es ist ein Bild in einem
 	 * Menue, keine Identitaetspruefung.
 	 */
-	private SkinTextures sessionSkin() {
-		if (this.client == null) {
-			return DefaultSkinHelper.getSteve();
+	private PlayerSkin sessionSkin() {
+		if (this.minecraft == null) {
+			return DefaultPlayerSkin.getDefaultSkin();
 		}
-		if (this.client.player != null) {
-			return this.client.player.getSkin();
+		if (this.minecraft.player != null) {
+			return this.minecraft.player.getSkin();
 		}
 		if (this.skinSupplier == null) {
-			this.skinSupplier = this.client.getSkinProvider()
-				.supplySkinTextures(this.client.getGameProfile(), false);
+			this.skinSupplier = this.minecraft.getSkinManager()
+				.createLookup(this.minecraft.getGameProfile(), false);
 		}
 		return this.skinSupplier.get();
 	}

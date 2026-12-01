@@ -1,13 +1,12 @@
 package com.lumitier.lumilib.client;
 
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.text.StyleSpriteSource;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
-
 import com.lumitier.lumilib.client.gpu.SdfFont;
 import com.lumitier.lumilib.client.gpu.SdfText;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.FontDescription;
+import net.minecraft.resources.Identifier;
 
 import static com.lumitier.lumilib.LumiLib.MOD_ID;
 
@@ -56,60 +55,60 @@ public final class Ui {
 	 * Minecraft kann das ohne Umwege: pro Groesse ein eigener
 	 * TTF-Provider, alle auf dieselbe Schriftdatei.
 	 */
-	public static final StyleSpriteSource.Font SMALL =
-		new StyleSpriteSource.Font(Identifier.of(MOD_ID, "ui_small"));
-	public static final StyleSpriteSource.Font REGULAR =
-		new StyleSpriteSource.Font(Identifier.of(MOD_ID, "ui"));
-	public static final StyleSpriteSource.Font BOLD =
-		new StyleSpriteSource.Font(Identifier.of(MOD_ID, "ui_bold"));
-	public static final StyleSpriteSource.Font TITLE =
-		new StyleSpriteSource.Font(Identifier.of(MOD_ID, "ui_title"));
+	public static final FontDescription.Resource SMALL =
+		new FontDescription.Resource(Identifier.fromNamespaceAndPath(MOD_ID, "ui_small"));
+	public static final FontDescription.Resource REGULAR =
+		new FontDescription.Resource(Identifier.fromNamespaceAndPath(MOD_ID, "ui"));
+	public static final FontDescription.Resource BOLD =
+		new FontDescription.Resource(Identifier.fromNamespaceAndPath(MOD_ID, "ui_bold"));
+	public static final FontDescription.Resource TITLE =
+		new FontDescription.Resource(Identifier.fromNamespaceAndPath(MOD_ID, "ui_title"));
 
 	/** Zeichenkette in der Oberflaechenschrift. */
-	public static Text text(String s) {
-		return Text.literal(s == null ? "" : s).styled(st -> st.withFont(REGULAR));
+	public static Component text(String s) {
+		return Component.literal(s == null ? "" : s).withStyle(st -> st.withFont(REGULAR));
 	}
 
 	/** Zeichenkette im kraeftigeren Schnitt - Ueberschriften, Namen. */
-	public static Text bold(String s) {
-		return Text.literal(s == null ? "" : s).styled(st -> st.withFont(BOLD));
+	public static Component bold(String s) {
+		return Component.literal(s == null ? "" : s).withStyle(st -> st.withFont(BOLD));
 	}
 
 	/** Bestehenden Text auf die Oberflaechenschrift umstellen. */
-	public static Text of(Text t) {
-		return t.copy().styled(st -> st.withFont(REGULAR));
+	public static Component of(Component t) {
+		return t.copy().withStyle(st -> st.withFont(REGULAR));
 	}
 
 	/** Bestehenden Text im kraeftigeren Schnitt. */
-	public static Text boldOf(Text t) {
-		return t.copy().styled(st -> st.withFont(BOLD));
+	public static Component boldOf(Component t) {
+		return t.copy().withStyle(st -> st.withFont(BOLD));
 	}
 
 	/** Klein - Versionszeilen, Abschnittsbeschriftungen. */
-	public static Text small(String s) {
-		return Text.literal(s == null ? "" : s).styled(st -> st.withFont(SMALL));
+	public static Component small(String s) {
+		return Component.literal(s == null ? "" : s).withStyle(st -> st.withFont(SMALL));
 	}
 
-	public static Text smallOf(Text t) {
-		return t.copy().styled(st -> st.withFont(SMALL));
+	public static Component smallOf(Component t) {
+		return t.copy().withStyle(st -> st.withFont(SMALL));
 	}
 
 	/** Abschnittsueberschrift in den Einstellungen - zwischen Text und Titel. */
-	public static Text head(String s) {
-		return Text.literal(s == null ? "" : s).styled(st -> st.withFont(BOLD));
+	public static Component head(String s) {
+		return Component.literal(s == null ? "" : s).withStyle(st -> st.withFont(BOLD));
 	}
 
-	public static Text headOf(Text t) {
-		return t.copy().styled(st -> st.withFont(BOLD));
+	public static Component headOf(Component t) {
+		return t.copy().withStyle(st -> st.withFont(BOLD));
 	}
 
 	/** Gross - Ueberschrift des Inhaltsbereichs. */
-	public static Text title(String s) {
-		return Text.literal(s == null ? "" : s).styled(st -> st.withFont(TITLE));
+	public static Component title(String s) {
+		return Component.literal(s == null ? "" : s).withStyle(st -> st.withFont(TITLE));
 	}
 
-	public static Text titleOf(Text t) {
-		return t.copy().styled(st -> st.withFont(TITLE));
+	public static Component titleOf(Component t) {
+		return t.copy().withStyle(st -> st.withFont(TITLE));
 	}
 
 	// ------------------------------------------------------------------
@@ -201,7 +200,7 @@ public final class Ui {
 	 *
 	 * @param topOffset TOP_SMALL, TOP_BODY oder TOP_TITLE
 	 */
-	public static void drawTop(DrawContext ctx, TextRenderer tr, Text text,
+	public static void drawTop(GuiGraphicsExtractor ctx, Font tr, Component text,
 	                           int x, int top, int topOffset, int argb) {
 		// ZUERST ueber das Abstandsfeld. Dort wird die Kante jedes
 		// Buchstabens in der Groesse neu gerechnet, in der gezeichnet
@@ -211,7 +210,7 @@ public final class Ui {
 				pxFor(topOffset), argb, isBold(text))) {
 			return;
 		}
-		ctx.drawText(tr, text, x, top - topOffset, argb, false);
+		ctx.text(tr, text, x, top - topOffset, argb, false);
 	}
 
 	/**
@@ -235,8 +234,8 @@ public final class Ui {
 	}
 
 	/** Kraeftiger Schnitt? Erkennbar am gesetzten Zeichensatz. */
-	private static boolean isBold(Text text) {
-		StyleSpriteSource f = text.getStyle().getFont();
+	private static boolean isBold(Component text) {
+		FontDescription f = text.getStyle().getFont();
 		return BOLD.equals(f) || TITLE.equals(f);
 	}
 
@@ -247,7 +246,7 @@ public final class Ui {
 	 * @param capHeight  SMALL_H, BODY_H oder TITLE_H
 	 * @param topOffset  passend dazu TOP_SMALL, TOP_BODY oder TOP_TITLE
 	 */
-	public static void drawCentered(DrawContext ctx, TextRenderer tr, Text text,
+	public static void drawCentered(GuiGraphicsExtractor ctx, Font tr, Component text,
 	                                int x, int centerY, int capHeight,
 	                                int topOffset, int argb) {
 		drawTop(ctx, tr, text, x, centerY - capHeight / 2, topOffset, argb);
@@ -266,7 +265,7 @@ public final class Ui {
 	 * unabhaengig davon, ob die Zeichenkette zufaellig eine Unterlaenge
 	 * enthaelt - sonst saesse "LumiLib" anders als "Perpetual Snow".
 	 */
-	public static void drawCenteredLine(DrawContext ctx, TextRenderer tr, Text text,
+	public static void drawCenteredLine(GuiGraphicsExtractor ctx, Font tr, Component text,
 	                                    int x, int centerY, int capHeight,
 	                                    int descender, int topOffset, int argb) {
 		// AUFRUNDEN, nicht abrunden. Exakt waeren bei Fliesstext 6,29
@@ -447,7 +446,7 @@ public final class Ui {
 	 * @param capHeight SMALL_H, BODY_H oder TITLE_H
 	 * @param descender passend dazu SMALL_D, BODY_D oder TITLE_D
 	 */
-	public static void drawCenteredIn(DrawContext ctx, TextRenderer tr, Text text,
+	public static void drawCenteredIn(GuiGraphicsExtractor ctx, Font tr, Component text,
 	                                  int x, int top, int height, int capHeight,
 	                                  int descender, int topOffset, int argb) {
 		boolean boldWeight = isBold(text);
@@ -476,9 +475,9 @@ public final class Ui {
 	 * Deshalb gibt es diese Fassung mit Groesse und Schnitt, und die
 	 * kurzen Namen darunter fuer die drei Staffeln.
 	 */
-	public static int width(TextRenderer tr, String s, float px, boolean boldWeight) {
+	public static int width(Font tr, String s, float px, boolean boldWeight) {
 		float w = SdfText.width(s, px, boldWeight);
-		return w >= 0.0F ? Math.round(w) : tr.getWidth(boldWeight ? bold(s) : text(s));
+		return w >= 0.0F ? Math.round(w) : tr.width(boldWeight ? bold(s) : text(s));
 	}
 
 	/**
@@ -496,27 +495,27 @@ public final class Ui {
 	}
 
 	/** Fliesstext, normal. */
-	public static int width(TextRenderer tr, String s) {
+	public static int width(Font tr, String s) {
 		return width(tr, s, 12.5F, false);
 	}
 
 	/** Fliesstext, fett - Namen und Beschriftungen von Knoepfen. */
-	public static int widthBold(TextRenderer tr, String s) {
+	public static int widthBold(Font tr, String s) {
 		return width(tr, s, 12.5F, true);
 	}
 
 	/** Klein - Versionszeilen. */
-	public static int widthSmall(TextRenderer tr, String s) {
+	public static int widthSmall(Font tr, String s) {
 		return width(tr, s, 10.0F, false);
 	}
 
 	/** Abschnittsueberschrift. */
-	public static int widthHead(TextRenderer tr, String s) {
+	public static int widthHead(Font tr, String s) {
 		return width(tr, s, 15.0F, true);
 	}
 
 	/** Ueberschrift. */
-	public static int widthTitle(TextRenderer tr, String s) {
+	public static int widthTitle(Font tr, String s) {
 		return width(tr, s, 19.0F, true);
 	}
 
@@ -527,7 +526,7 @@ public final class Ui {
 	 * Zeichnen. Ein Wort, das allein schon zu breit ist, bleibt stehen
 	 * statt zerhackt zu werden; abgeschnitten wird es dann beim Zeichnen.
 	 */
-	public static java.util.List<String> wrap(TextRenderer tr, String s, int maxWidth) {
+	public static java.util.List<String> wrap(Font tr, String s, int maxWidth) {
 		return wrap(tr, s, maxWidth, 12.5F, false);
 	}
 
@@ -538,7 +537,7 @@ public final class Ui {
 	 * Breite des Fliesstextes umbricht, laesst rechts Platz liegen und
 	 * bekommt eine Zeile mehr als noetig.
 	 */
-	public static java.util.List<String> wrap(TextRenderer tr, String s, int maxWidth,
+	public static java.util.List<String> wrap(Font tr, String s, int maxWidth,
 	                                          float px, boolean boldWeight) {
 		java.util.List<String> out = new java.util.ArrayList<>();
 		if (s == null || s.isEmpty() || maxWidth <= 0) {
@@ -572,7 +571,7 @@ public final class Ui {
 	 * Gemessen wird in der Oberflaechenschrift, nicht in der Pixelschrift -
 	 * sonst sitzt die Kuerzung daneben, weil die Zeichen anders breit sind.
 	 */
-	public static String fit(TextRenderer tr, String s, int maxWidth,
+	public static String fit(Font tr, String s, int maxWidth,
 	                        float px, boolean boldWeight) {
 		if (s == null || s.isEmpty() || width(tr, s, px, boldWeight) <= maxWidth) {
 			return s;
@@ -589,17 +588,17 @@ public final class Ui {
 	}
 
 	/** Fliesstext, normal. */
-	public static String fit(TextRenderer tr, String s, int maxWidth) {
+	public static String fit(Font tr, String s, int maxWidth) {
 		return fit(tr, s, maxWidth, 12.5F, false);
 	}
 
 	/** Fliesstext, fett. */
-	public static String fitBold(TextRenderer tr, String s, int maxWidth) {
+	public static String fitBold(Font tr, String s, int maxWidth) {
 		return fit(tr, s, maxWidth, 12.5F, true);
 	}
 
 	/** Klein. */
-	public static String fitSmall(TextRenderer tr, String s, int maxWidth) {
+	public static String fitSmall(Font tr, String s, int maxWidth) {
 		return fit(tr, s, maxWidth, 10.0F, false);
 	}
 }

@@ -1,4 +1,5 @@
 #version 330
+#extension GL_ARB_separate_shader_objects : require
 
 // LumiLib - Textur mit runden Ecken, Bildpunktteil.
 //
@@ -9,13 +10,13 @@
 
 uniform sampler2D Sampler0;
 
-in vec2 vUV;
-in vec4 vColor;
-in vec2 vLocal;
-in vec2 vHalf;
-in float vRadius;
+layout(location = 0) in vec2 vUV;
+layout(location = 1) in vec4 vColor;
+layout(location = 2) in vec2 vLocal;
+layout(location = 3) in vec2 vHalf;
+layout(location = 4) in float vRadius;
 
-out vec4 fragColor;
+layout(location = 0) out vec4 fragColor;
 
 void main() {
     vec2 q = abs(vLocal) - vHalf + vRadius;

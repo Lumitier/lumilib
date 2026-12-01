@@ -1,20 +1,5 @@
 package com.lumitier.lumilib.client;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.Click;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.input.CharInput;
-import net.minecraft.client.input.KeyInput;
-import net.minecraft.enchantment.Enchantment;
-import net.minecraft.enchantment.Enchantments;
-import net.minecraft.registry.Registry;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.RegistryKeys;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -22,6 +7,20 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.function.BiConsumer;
 import java.util.function.Predicate;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.core.Holder;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.Enchantments;
 
 /**
  * Waehlt eine Verzauberung und ihre Stufe aus.
@@ -100,7 +99,7 @@ public final class EnchantPicker extends ScaledScreen implements LumiScreen {
 
 	private EnchantPicker(Screen parent, BiConsumer<Identifier, Integer> onPick,
 	                      Predicate<Identifier> blocked, int startLevel) {
-		super(Text.translatable("lumilib.enchant.title"));
+		super(Component.translatable("lumilib.enchant.title"));
 		this.parent = parent;
 		this.onPick = onPick;
 		this.blocked = blocked;
@@ -127,7 +126,7 @@ public final class EnchantPicker extends ScaledScreen implements LumiScreen {
 	 */
 	public static void open(Screen parent, BiConsumer<Identifier, Integer> onPick,
 	                        Predicate<Identifier> blocked, int startLevel) {
-		MinecraftClient.getInstance().setScreen(
+		Minecraft.getInstance().gui.setScreen(
 			new EnchantPicker(parent, onPick,
 				blocked == null ? id -> false : blocked, startLevel));
 	}
@@ -142,7 +141,7 @@ public final class EnchantPicker extends ScaledScreen implements LumiScreen {
 	                             BiConsumer<Identifier, Integer> onPick) {
 		EnchantPicker p = new EnchantPicker(parent, onPick, x -> false, startLevel);
 		p.pending = new Choice(id, nameOf(id), maxOf(id));
-		MinecraftClient.getInstance().setScreen(p);
+		Minecraft.getInstance().gui.setScreen(p);
 	}
 
 	@Override
@@ -153,8 +152,8 @@ public final class EnchantPicker extends ScaledScreen implements LumiScreen {
 		if (reg.isPresent()) {
 			// MIT WELT: die echten Daten. Enthaelt auch Verzauberungen
 			// aus Mods und Datenpaketen, und die Hoechststufen stimmen.
-			for (RegistryEntry<Enchantment> e : reg.get().getIndexedEntries()) {
-				Identifier id = e.getKey().map(k -> k.getValue()).orElse(null);
+			for (Holder<Enchantment> e : reg.get().asHolderIdMap()) {
+				Identifier id = e.unwrapKey().map(k -> k.identifier()).orElse(null);
 				if (id != null) {
 					all.add(new Choice(id, e.value().description().getString(),
 						e.value().getMaxLevel()));
@@ -175,11 +174,11 @@ public final class EnchantPicker extends ScaledScreen implements LumiScreen {
 
 	/** Das Verzeichnis der Verzauberungen - leer ohne geladene Welt. */
 	private static Optional<Registry<Enchantment>> registry() {
-		MinecraftClient client = MinecraftClient.getInstance();
-		if (client.world == null) {
+		Minecraft client = Minecraft.getInstance();
+		if (client.level == null) {
 			return Optional.empty();
 		}
-		return client.world.getRegistryManager().getOptional(RegistryKeys.ENCHANTMENT);
+		return client.level.registryAccess().lookup(Registries.ENCHANTMENT);
 	}
 
 	/**
@@ -208,15 +207,15 @@ public final class EnchantPicker extends ScaledScreen implements LumiScreen {
 	public static List<Choice> vanilla() {
 		List<Choice> out = new ArrayList<>();
 		for (java.lang.reflect.Field f : Enchantments.class.getFields()) {
-			if (!RegistryKey.class.isAssignableFrom(f.getType())) {
+			if (!ResourceKey.class.isAssignableFrom(f.getType())) {
 				continue;
 			}
 			try {
 				Object v = f.get(null);
-				if (!(v instanceof RegistryKey<?> key)) {
+				if (!(v instanceof ResourceKey<?> key)) {
 					continue;
 				}
-				Identifier id = key.getValue();
+				Identifier id = key.identifier();
 				out.add(new Choice(id, vanillaName(id),
 					VANILLA_MAX.getOrDefault(id.getPath(), 5)));
 			} catch (ReflectiveOperationException ignored) {
@@ -230,7 +229,7 @@ public final class EnchantPicker extends ScaledScreen implements LumiScreen {
 
 	/** Uebersetzungsschluessel einer Verzauberung, nach Minecrafts Muster. */
 	public static String vanillaName(Identifier id) {
-		return Text.translatable(
+		return Component.translatable(
 			"enchantment." + id.getNamespace() + "." + id.getPath()).getString();
 	}
 
@@ -238,7 +237,7 @@ public final class EnchantPicker extends ScaledScreen implements LumiScreen {
 	public static String nameOf(Identifier id) {
 		Optional<Registry<Enchantment>> reg = registry();
 		if (reg.isPresent()) {
-			Optional<Enchantment> e = reg.get().getOptionalValue(id);
+			Optional<Enchantment> e = reg.get().getOptional(id);
 			if (e.isPresent()) {
 				return e.get().description().getString();
 			}
@@ -250,7 +249,7 @@ public final class EnchantPicker extends ScaledScreen implements LumiScreen {
 	public static int maxOf(Identifier id) {
 		Optional<Registry<Enchantment>> reg = registry();
 		if (reg.isPresent()) {
-			Optional<Enchantment> e = reg.get().getOptionalValue(id);
+			Optional<Enchantment> e = reg.get().getOptional(id);
 			if (e.isPresent()) {
 				return e.get().getMaxLevel();
 			}
@@ -351,7 +350,7 @@ public final class EnchantPicker extends ScaledScreen implements LumiScreen {
 	// ------------------------------------------------------------------
 
 	@Override
-	protected void renderScaled(DrawContext ctx, int mouseX, int mouseY, float delta) {
+	protected void renderScaled(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
 		int px = panelX();
 		int py = panelY();
 		int pw = PANEL_W;
@@ -366,10 +365,10 @@ public final class EnchantPicker extends ScaledScreen implements LumiScreen {
 			return;
 		}
 
-		Ui.drawTop(ctx, this.textRenderer, Ui.head(getTitle().getString()),
+		Ui.drawTop(ctx, this.font, Ui.head(getTitle().getString()),
 			px + PANEL_PAD, py + PANEL_PAD, Ui.TOP_HEAD, Theme.TEXT);
 
-		this.search.render(ctx, this.textRenderer,
+		this.search.extractRenderState(ctx, this.font,
 			px + PANEL_PAD, fieldY(), pw - PANEL_PAD * 2, FIELD_H, mouseX, mouseY);
 
 		if (!this.search.text().equals(this.lastQuery)) {
@@ -393,8 +392,8 @@ public final class EnchantPicker extends ScaledScreen implements LumiScreen {
 				Draw.roundedRect(ctx, left, y, width, ROW_H, 6, Theme.ROW_HOVER);
 			}
 
-			Ui.drawCenteredIn(ctx, this.textRenderer,
-				Ui.text(Ui.fit(this.textRenderer, c.name(), width - 12)),
+			Ui.drawCenteredIn(ctx, this.font,
+				Ui.text(Ui.fit(this.font, c.name(), width - 12)),
 				left + 6, y, ROW_H, Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY,
 				used ? Theme.TEXT_FAINT : Theme.TEXT);
 		}
@@ -407,17 +406,17 @@ public final class EnchantPicker extends ScaledScreen implements LumiScreen {
 	 * eine Regel fuer ein Schwert mit Schaerfe 100 braucht, soll sie
 	 * anlegen koennen.
 	 */
-	private void renderLevel(DrawContext ctx, int px, int py, int pw,
+	private void renderLevel(GuiGraphicsExtractor ctx, int px, int py, int pw,
 	                         int mouseX, int mouseY) {
 		int mid = px + pw / 2;
 
 		// WAAGERECHT SELBST MITTEN: Ui.drawCentered mittet nur senkrecht,
 		// sein x ist die linke Kante. Gemessen wird in GENAU der Staffel,
 		// in der auch gezeichnet wird - sonst sitzt die Mitte daneben.
-		String head = Ui.fit(this.textRenderer, pending.name(),
+		String head = Ui.fit(this.font, pending.name(),
 			pw - PANEL_PAD * 2, 15.0F, true);
-		Ui.drawCentered(ctx, this.textRenderer, Ui.head(head),
-			mid - Ui.widthHead(this.textRenderer, head) / 2,
+		Ui.drawCentered(ctx, this.font, Ui.head(head),
+			mid - Ui.widthHead(this.font, head) / 2,
 			py + PANEL_PAD + Ui.HEAD_H / 2, Ui.HEAD_H, Ui.TOP_HEAD, Theme.TEXT);
 
 		int fx = mid - LEVEL_FIELD_W / 2;
@@ -433,9 +432,9 @@ public final class EnchantPicker extends ScaledScreen implements LumiScreen {
 		// die Zahl jede halbe Sekunde um eine halbe Strichbreite hin und
 		// her. Das faellt auf und sieht nach Fehler aus.
 		String value = level.toString();
-		int vw = Ui.widthTitle(this.textRenderer, value);
+		int vw = Ui.widthTitle(this.font, value);
 		int vx = mid - vw / 2;
-		Ui.drawCenteredIn(ctx, this.textRenderer, Ui.title(value),
+		Ui.drawCenteredIn(ctx, this.font, Ui.title(value),
 			vx, fy, LEVEL_FIELD_H, Ui.TITLE_H, Ui.TITLE_D, Ui.TOP_TITLE, Theme.TEXT);
 
 		if ((System.currentTimeMillis() / 500) % 2 == 0) {
@@ -476,11 +475,11 @@ public final class EnchantPicker extends ScaledScreen implements LumiScreen {
 		}
 		lv = Math.max(1, Math.min(LEVEL_MAX, lv));
 		onPick.accept(pending.id(), lv);
-		close();
+		onClose();
 	}
 
 	@Override
-	protected boolean scaledMouseClicked(Click click, boolean doubled) {
+	protected boolean scaledMouseClicked(MouseButtonEvent click, boolean doubled) {
 		double mx = click.x();
 		double my = click.y();
 
@@ -488,7 +487,7 @@ public final class EnchantPicker extends ScaledScreen implements LumiScreen {
 			// Nur zwei Flaechen: das Feld (tut nichts, es hat immer den
 			// Fokus) und alles ausserhalb des Fensters (schliesst).
 			if (!Draw.inside(mx, my, panelX(), panelY(), PANEL_W, panelH())) {
-				close();
+				onClose();
 			}
 			return true;
 		}
@@ -515,7 +514,7 @@ public final class EnchantPicker extends ScaledScreen implements LumiScreen {
 		}
 
 		if (!Draw.inside(mx, my, panelX(), panelY(), PANEL_W, panelH())) {
-			close();
+			onClose();
 		}
 		return true;
 	}
@@ -532,12 +531,12 @@ public final class EnchantPicker extends ScaledScreen implements LumiScreen {
 	}
 
 	@Override
-	public boolean keyPressed(KeyInput input) {
-		int key = input.getKeycode();
+	public boolean keyPressed(KeyEvent input) {
+		int key = input.input();
 
 		if (pending != null) {
 			switch (key) {
-				case GLFW.GLFW_KEY_ESCAPE -> {
+				case com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE -> {
 					// Zurueck zur Liste, nicht gleich ganz zu. Wer sich
 					// vertippt hat, will die Verzauberung neu waehlen, nicht
 					// das Fenster verlieren.
@@ -545,21 +544,21 @@ public final class EnchantPicker extends ScaledScreen implements LumiScreen {
 					this.search.setFocused(true);
 					return true;
 				}
-				case GLFW.GLFW_KEY_ENTER, GLFW.GLFW_KEY_KP_ENTER -> {
+				case com.mojang.blaze3d.platform.InputConstants.KEY_RETURN, com.mojang.blaze3d.platform.InputConstants.KEY_NUMPADENTER -> {
 					confirmLevel();
 					return true;
 				}
-				case GLFW.GLFW_KEY_BACKSPACE -> {
+				case com.mojang.blaze3d.platform.InputConstants.KEY_BACKSPACE -> {
 					if (!level.isEmpty()) {
 						level.setLength(level.length() - 1);
 					}
 					return true;
 				}
-				case GLFW.GLFW_KEY_UP -> {
+				case com.mojang.blaze3d.platform.InputConstants.KEY_UP -> {
 					step(1);
 					return true;
 				}
-				case GLFW.GLFW_KEY_DOWN -> {
+				case com.mojang.blaze3d.platform.InputConstants.KEY_DOWN -> {
 					step(-1);
 					return true;
 				}
@@ -569,8 +568,8 @@ public final class EnchantPicker extends ScaledScreen implements LumiScreen {
 			}
 		}
 
-		if (key == GLFW.GLFW_KEY_ESCAPE) {
-			close();
+		if (key == com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE) {
+			onClose();
 			return true;
 		}
 		if (this.search.keyPressed(input)) {
@@ -595,10 +594,10 @@ public final class EnchantPicker extends ScaledScreen implements LumiScreen {
 	}
 
 	@Override
-	public boolean charTyped(CharInput input) {
+	public boolean charTyped(CharacterEvent input) {
 		if (pending != null) {
 			// Nur Ziffern, hoechstens drei - 255 ist die Grenze des Spiels.
-			String s = input.isValidChar() ? input.asString() : null;
+			String s = input.isAllowedChatCharacter() ? input.codepointAsString() : null;
 			if (s != null && s.length() == 1) {
 				char c = s.charAt(0);
 				if (c >= '0' && c <= '9' && level.length() < 3) {
@@ -611,17 +610,17 @@ public final class EnchantPicker extends ScaledScreen implements LumiScreen {
 	}
 
 	@Override
-	public void close() {
+	public void onClose() {
 		// Mit Bewegung zurueck - siehe ScaledScreen.closeAnimated.
 		closeAnimated(() -> {
-			if (this.client != null) {
-				this.client.setScreen(this.parent);
+			if (this.minecraft != null) {
+				this.minecraft.gui.setScreen(this.parent);
 			}
 		});
 	}
 
 	@Override
-	public boolean shouldPause() {
+	public boolean isPauseScreen() {
 		return false;
 	}
 }
