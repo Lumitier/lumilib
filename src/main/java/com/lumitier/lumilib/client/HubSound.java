@@ -1,16 +1,14 @@
 package com.lumitier.lumilib.client;
 
 import com.lumitier.lumilib.LumiLib;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.sound.MovingSoundInstance;
-import net.minecraft.client.sound.PositionedSoundInstance;
-import net.minecraft.client.sound.SoundInstance;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.Registry;
-import net.minecraft.sound.SoundCategory;
-import net.minecraft.sound.SoundEvent;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.random.Random;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.resources.sounds.AbstractTickableSoundInstance;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.client.resources.sounds.SoundInstance;
+import net.minecraft.resources.Identifier;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.RandomSource;
 
 /**
  * Die Klaenge des Hubs: die Flaeche im Hintergrund und je ein
@@ -59,11 +57,11 @@ public final class HubSound {
 
 	private HubSound() {}
 
-	public static final Identifier ID = Identifier.of(LumiLib.MOD_ID, "ui.pad_loop");
+	public static final Identifier ID = Identifier.fromNamespaceAndPath(LumiLib.MOD_ID, "ui.pad_loop");
 
 	/** Der Klang beim Oeffnen und beim Schliessen des Hubs. */
-	public static final Identifier OPEN_ID = Identifier.of(LumiLib.MOD_ID, "ui.open");
-	public static final Identifier CLOSE_ID = Identifier.of(LumiLib.MOD_ID, "ui.close");
+	public static final Identifier OPEN_ID = Identifier.fromNamespaceAndPath(LumiLib.MOD_ID, "ui.open");
+	public static final Identifier CLOSE_ID = Identifier.fromNamespaceAndPath(LumiLib.MOD_ID, "ui.close");
 
 	/**
 	 * Lautstaerke bei 100 Prozent am Regler.
@@ -165,8 +163,8 @@ public final class HubSound {
 	 * Minecraft bietet keinen Weg, den vorherigen Wert auszulesen -
 	 * volumes ist privat und hat keinen Lesezugriff.
 	 */
-	public static void updateMusic(MinecraftClient client) {
-		boolean inHub = client.currentScreen instanceof LumiScreen;
+	public static void updateMusic(Minecraft client) {
+		boolean inHub = client.screen instanceof LumiScreen;
 
 		// Die eigene Klangschleife haengt am selben Zustand: Sie laeuft in
 		// JEDEM LumiLib-Fenster, nicht nur im Hub. Vorher startete der Hub
@@ -187,7 +185,7 @@ public final class HubSound {
 		if (inHub == ducked) {
 			return;
 		}
-		client.getSoundManager().setVolume(SoundCategory.MUSIC, inHub ? 0.0F : 1.0F);
+		client.getSoundManager().updateCategoryVolume(SoundSource.MUSIC, inHub ? 0.0F : 1.0F);
 		ducked = inHub;
 	}
 
@@ -196,9 +194,19 @@ public final class HubSound {
 
 	/** Einmal beim Start - ohne Eintrag im Verzeichnis kennt Minecraft den Klang nicht. */
 	public static void init() {
-		event = Registry.register(Registries.SOUND_EVENT, ID, SoundEvent.of(ID));
-		openEvent = Registry.register(Registries.SOUND_EVENT, OPEN_ID, SoundEvent.of(OPEN_ID));
-		closeEvent = Registry.register(Registries.SOUND_EVENT, CLOSE_ID, SoundEvent.of(CLOSE_ID));
+		// NEOFORGE: NICHT INS REGISTER.
+		//
+		// Auf Fabric stehen die Klaenge im Klang-Register. NeoForge laesst
+		// beim Laden der Mods kein direktes Registry.register zu (das
+		// Register ist dann schon eingefroren), und das Klang-Register wird
+		// mit dem Server abgeglichen - ein Eintrag, den nur der Client hat,
+		// kann die Verbindung zu einem NeoForge-Server stoeren.
+		//
+		// Zum Abspielen braucht es das Register nicht: Minecraft sucht den
+		// Klang ueber seine Kennung in sounds.json.
+		event = SoundEvent.createVariableRangeEvent(ID);
+		openEvent = SoundEvent.createVariableRangeEvent(OPEN_ID);
+		closeEvent = SoundEvent.createVariableRangeEvent(CLOSE_ID);
 	}
 
 	/**
@@ -238,8 +246,8 @@ public final class HubSound {
 		if (sound == null || gain <= 0.0F) {
 			return;
 		}
-		MinecraftClient.getInstance().getSoundManager()
-			.play(PositionedSoundInstance.ui(sound, 1.0F, gain));
+		Minecraft.getInstance().getSoundManager()
+			.play(SimpleSoundInstance.forUI(sound, 1.0F, gain));
 	}
 
 	/** Lautstaerke aus der Einstellung, 0 bis 1. */
@@ -260,9 +268,9 @@ public final class HubSound {
 		if (event == null || LumiLib.cfg.hubSoundVolume <= 0) {
 			return;
 		}
-		MinecraftClient client = MinecraftClient.getInstance();
-		if (running != null && !running.isDone()
-			&& client.getSoundManager().isPlaying(running)) {
+		Minecraft client = Minecraft.getInstance();
+		if (running != null && !running.isStopped()
+			&& client.getSoundManager().isActive(running)) {
 			running.fadeIn();
 			return;
 		}
@@ -287,7 +295,7 @@ public final class HubSound {
 	public static void settingChanged() {
 		if (LumiLib.cfg.hubSoundVolume <= 0) {
 			stop();
-		} else if (MinecraftClient.getInstance().currentScreen instanceof LumiScreen) {
+		} else if (Minecraft.getInstance().screen instanceof LumiScreen) {
 			start();
 		}
 	}
@@ -300,18 +308,18 @@ public final class HubSound {
 	 * sobald sich die Spielfigur bewegt - und im Hauptmenue, wo es keine
 	 * Spielfigur gibt, waere die Lautstaerke dem Zufall ueberlassen.
 	 */
-	private static final class Loop extends MovingSoundInstance {
+	private static final class Loop extends AbstractTickableSoundInstance {
 
 		/** 0 bis 1, der Stand der Blende. */
 		private float fade;
 		private boolean leaving;
 
 		Loop(SoundEvent sound) {
-			super(sound, SoundCategory.UI, Random.create());
-			this.repeat = true;
-			this.repeatDelay = 0;
+			super(sound, SoundSource.UI, RandomSource.create());
+			this.looping = true;
+			this.delay = 0;
 			this.relative = true;
-			this.attenuationType = SoundInstance.AttenuationType.NONE;
+			this.attenuation = SoundInstance.Attenuation.NONE;
 			this.pitch = 1.0F;
 			this.x = 0.0;
 			this.y = 0.0;
@@ -339,7 +347,7 @@ public final class HubSound {
 				// Erst wenn wirklich nichts mehr zu hoeren ist. Ein
 				// setDone beim Beginn der Blende waere ein harter Abriss
 				// mit zusaetzlichen Schritten davor.
-				setDone();
+				stop();
 			}
 		}
 	}

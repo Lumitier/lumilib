@@ -44,7 +44,7 @@ public final class Anim {
 
 	/** Millisekunden, monoton - springt nicht, wenn jemand die Uhr stellt. */
 	public static long now() {
-		return Util.getMeasuringTimeMs();
+		return Util.getMillis();
 	}
 
 	/** 0 bis 1, wie weit eine Bewegung seit {@code start} ist. */

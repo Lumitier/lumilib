@@ -2,10 +2,10 @@ package com.lumitier.lumilib.client;
 
 import com.lumitier.lumilib.LumiLib;
 import com.lumitier.lumilib.api.SettingsPage;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.resources.Identifier;
 
 /**
  * Zeichnet eine SettingsPage und nimmt Klicks darauf entgegen.
@@ -171,7 +171,7 @@ final class SettingsList {
 		java.util.List<SettingsPage.Section> out = new java.util.ArrayList<>();
 		out.add(new SettingsPage.Section(entry.label(), java.util.List.of(
 			new SettingsPage.Action(
-				net.minecraft.text.Text.translatable("lumilib.list.back"), null,
+				net.minecraft.network.chat.Component.translatable("lumilib.list.back"), null,
 				SettingsList::back))));
 		out.addAll(openPage.sections());
 		return out;
@@ -308,14 +308,14 @@ final class SettingsList {
 	private static final int NOTE_ICON = 12;
 	private static final int NOTE_GAP = 7;
 
-	private static final Identifier PLUS = Identifier.of(LumiLib.MOD_ID, "plus");
-	private static final Identifier TRASH = Identifier.of(LumiLib.MOD_ID, "trash");
+	private static final Identifier PLUS = Identifier.fromNamespaceAndPath(LumiLib.MOD_ID, "plus");
+	private static final Identifier TRASH = Identifier.fromNamespaceAndPath(LumiLib.MOD_ID, "trash");
 
 	private static final Identifier NOTE_SIGN =
-		Identifier.of(com.lumitier.lumilib.LumiLib.MOD_ID, "info");
+		Identifier.fromNamespaceAndPath(com.lumitier.lumilib.LumiLib.MOD_ID, "info");
 
 	private static java.util.List<String> noteLines(SettingsPage.Note n, int w) {
-		TextRenderer tr = MinecraftClient.getInstance().textRenderer;
+		Font tr = Minecraft.getInstance().font;
 		java.util.List<String> out = new java.util.ArrayList<>(
 			Ui.wrap(tr, n.label().getString(),
 				w - Metrics.SET_INSET * 2 - NOTE_ICON - NOTE_GAP));
@@ -337,7 +337,7 @@ final class SettingsList {
 	 * sitzt sie GARANTIERT auf derselben Schreiblinie wie die Zeile
 	 * darunter, auch wenn sich an der Mittelung je etwas aendert.
 	 */
-	private static void drawNote(DrawContext ctx, TextRenderer tr,
+	private static void drawNote(GuiGraphics ctx, Font tr,
 	                             SettingsPage.Note n, int x, int y, int w, int h) {
 		int colour = n.warning() ? Theme.WARN : Theme.TEXT_MUTED;
 		Draw.roundedRect(ctx, x, y, w, h, 6, (0x24 << 24) | (colour & 0xFFFFFF));
@@ -359,7 +359,7 @@ final class SettingsList {
 		float iconYf = Ui.capBlockCentreBelow(top, Ui.TOP_BODY, false)
 			- NOTE_ICON / 2.0F;
 		int iconY = (int) Math.floor(iconYf);
-		var pose = ctx.getMatrices();
+		var pose = ctx.pose();
 		pose.pushMatrix();
 		pose.translate(0.0F, iconYf - iconY);
 		Surface.icon(ctx, NOTE_SIGN, x + Metrics.SET_INSET, iconY, NOTE_ICON, colour);
@@ -520,7 +520,7 @@ final class SettingsList {
 	// Zeichnen
 	// ------------------------------------------------------------------
 
-	static void render(DrawContext ctx, TextRenderer tr, SettingsPage page,
+	static void render(GuiGraphics ctx, Font tr, SettingsPage page,
 	                   int x, int y, int w, int mouseX, int mouseY, String query) {
 		walk(page, x, y, w, query,
 			(section, rows, headTop, gx, gy, gw, gh) -> {
@@ -552,7 +552,7 @@ final class SettingsList {
 				drawRow(ctx, tr, page, row, rx, ry, rw, rh, mouseX, mouseY));
 	}
 
-	private static void drawRow(DrawContext ctx, TextRenderer tr, SettingsPage page,
+	private static void drawRow(GuiGraphics ctx, Font tr, SettingsPage page,
 	                            SettingsPage.Row row,
 	                            int x, int y, int w, int h, int mouseX, int mouseY) {
 		if (row instanceof SettingsPage.Note n) {
@@ -639,7 +639,7 @@ final class SettingsList {
 	 * was dazugehoert: Modelle fuer Bloecke, Faerbung fuer Leder,
 	 * Verzauberungsschimmer. Nachgebaut waere nichts davon da.
 	 */
-	private static void drawList(DrawContext ctx, TextRenderer tr, SettingsPage page,
+	private static void drawList(GuiGraphics ctx, Font tr, SettingsPage page,
 	                             SettingsPage.ListRow l,
 	                             int x, int y, int w, int mouseX, int mouseY) {
 		int right = controlRight(page, x, w);
@@ -675,7 +675,7 @@ final class SettingsList {
 				// Erst das Fach, dann das Bild mittig hinein.
 				int sy = ey + (LIST_ENTRY_H - SLOT) / 2;
 				Draw.roundedRect(ctx, ix, sy, SLOT, SLOT, 5, Theme.FIELD);
-				ctx.drawItem(e.icon(), ix + (SLOT - ITEM) / 2, sy + (SLOT - ITEM) / 2);
+				ctx.renderItem(e.icon(), ix + (SLOT - ITEM) / 2, sy + (SLOT - ITEM) / 2);
 			}
 			int tx = ix + (e.icon() == null ? 0 : SLOT + Metrics.ROW_ICON_GAP);
 			int tw = right - tx - Metrics.ROW_ICON - 8;
@@ -725,12 +725,12 @@ final class SettingsList {
 		}
 	}
 
-	private static void drawReset(DrawContext ctx, int x, int y, int h,
+	private static void drawReset(GuiGraphics ctx, int x, int y, int h,
 	                              boolean atDefault, boolean hover) {
 		int colour = atDefault
 			? Theme.TEXT_FAINT
 			: (hover ? Theme.TEXT : Theme.TEXT_MUTED);
-		Surface.icon(ctx, Identifier.of(com.lumitier.lumilib.LumiLib.MOD_ID, "undo"),
+		Surface.icon(ctx, Identifier.fromNamespaceAndPath(com.lumitier.lumilib.LumiLib.MOD_ID, "undo"),
 			x, y + (h - Metrics.RESET) / 2, Metrics.RESET, colour);
 	}
 
@@ -748,7 +748,7 @@ final class SettingsList {
 	 * Auswahlfeld: Rahmen wie ein Eingabefeld, darin der aktuelle Wert,
 	 * links und rechts kleine Pfeile - sie sagen, dass ein Klick weiterblaettert.
 	 */
-	private static void drawChoice(DrawContext ctx, TextRenderer tr, SettingsPage.Choice c,
+	private static void drawChoice(GuiGraphics ctx, Font tr, SettingsPage.Choice c,
 	                               int y, int h, int right, boolean hover) {
 		int bh = Metrics.SWATCH_H + 4;
 		int bx = right - CHOICE_W;
@@ -767,7 +767,7 @@ final class SettingsList {
 		}
 	}
 
-	private static void drawSwatch(DrawContext ctx, TextRenderer tr,
+	private static void drawSwatch(GuiGraphics ctx, Font tr,
 	                               SettingsPage.Colour c, int y, int h, int right) {
 		int argb = c.getter().getAsInt();
 		int sw = Metrics.SWATCH_W;
@@ -831,7 +831,7 @@ final class SettingsList {
 	 * Sonst haengt der Knopf am Anschlag zur Haelfte ueber der Bahn
 	 * hinaus und der Regler sieht kaputt aus.
 	 */
-	private static void drawSlider(DrawContext ctx, TextRenderer tr,
+	private static void drawSlider(GuiGraphics ctx, Font tr,
 	                               SettingsPage.Slider s, int y, int h, int right) {
 		int r = Metrics.SLIDER_KNOB;
 		int tx = trackX(right);
@@ -883,7 +883,7 @@ final class SettingsList {
 	 * Pille in einer Farbe und ein weisser Kreis. Draw zeichnet das ohne
 	 * Umweg, ohne Rueckfallebene und in jeder Groesse gleich.
 	 */
-	private static void drawToggle(DrawContext ctx, int x, int y, Object key, boolean on) {
+	private static void drawToggle(GuiGraphics ctx, int x, int y, Object key, boolean on) {
 		int h = Metrics.TOGGLE_H;
 		int w = Metrics.TOGGLE_W;
 
@@ -905,7 +905,7 @@ final class SettingsList {
 		int span = w - Metrics.TOGGLE_INSET * 2 - r * 2;
 		float cx = left + span * k;
 		int ix = (int) Math.floor(cx);
-		var pose = ctx.getMatrices();
+		var pose = ctx.pose();
 		pose.pushMatrix();
 		pose.translate(cx - ix, 0.0F);
 		Draw.dot(ctx, ix, cy, r, Theme.TOGGLE_KNOB);

@@ -2,14 +2,13 @@ package com.lumitier.lumilib.client.gpu;
 
 import com.google.gson.Gson;
 import com.lumitier.lumilib.LumiLib;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.util.Identifier;
-
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
+import net.minecraft.client.Minecraft;
+import net.minecraft.resources.Identifier;
 
 /**
  * Ein Zeichensatz als Abstandsfeld.
@@ -72,8 +71,8 @@ public final class SdfFont {
 
 	/** Laedt einen Schnitt, oder null wenn etwas fehlt. */
 	public static SdfFont load(String name) {
-		Identifier meta = Identifier.of(LumiLib.MOD_ID, "sdf/" + name + ".json");
-		try (InputStream in = MinecraftClient.getInstance()
+		Identifier meta = Identifier.fromNamespaceAndPath(LumiLib.MOD_ID, "sdf/" + name + ".json");
+		try (InputStream in = Minecraft.getInstance()
 				.getResourceManager().open(meta)) {
 			Data d = new Gson().fromJson(
 				new InputStreamReader(in, StandardCharsets.UTF_8), Data.class);
@@ -85,9 +84,9 @@ public final class SdfFont {
 			// Minecraft nichts und liefert eine DECKENDE Ersatztextur:
 			// der Shader liest dann ueberall "ganz innen" und malt
 			// schwarze Kloetze statt Buchstaben.
-			Identifier tex = Identifier.of(LumiLib.MOD_ID,
+			Identifier tex = Identifier.fromNamespaceAndPath(LumiLib.MOD_ID,
 				"textures/sdf/" + name + ".png");
-			if (MinecraftClient.getInstance().getResourceManager()
+			if (Minecraft.getInstance().getResourceManager()
 					.getResource(tex).isEmpty()) {
 				LumiLib.LOGGER.warn("[LumiLib] Atlas image missing: " + tex);
 				return null;

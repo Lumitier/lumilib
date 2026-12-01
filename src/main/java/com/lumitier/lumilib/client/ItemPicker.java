@@ -1,23 +1,22 @@
 package com.lumitier.lumilib.client;
 
 import com.lumitier.lumilib.LumiLib;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.input.CharInput;
-import net.minecraft.client.gui.Click;
-import net.minecraft.client.input.KeyInput;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.registry.Registries;
-import net.minecraft.text.Text;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 /**
  * Waehlt ein Item aus. Raster, Suche, Rollen.
@@ -70,7 +69,7 @@ public final class ItemPicker extends ScaledScreen implements LumiScreen {
 	private int scroll;
 
 	private ItemPicker(Screen parent, Consumer<Item> onPick, Predicate<Item> blocked) {
-		super(Text.translatable("lumilib.picker.title"));
+		super(Component.translatable("lumilib.picker.title"));
 		this.parent = parent;
 		this.onPick = onPick;
 		this.blocked = blocked;
@@ -85,7 +84,7 @@ public final class ItemPicker extends ScaledScreen implements LumiScreen {
 	 */
 	public static void open(Screen parent, Consumer<Item> onPick,
 	                        Predicate<Item> blocked) {
-		MinecraftClient.getInstance().setScreen(
+		Minecraft.getInstance().setScreen(
 			new ItemPicker(parent, onPick, blocked));
 	}
 
@@ -93,7 +92,7 @@ public final class ItemPicker extends ScaledScreen implements LumiScreen {
 	protected void init() {
 		super.init();
 		if (ALL.isEmpty()) {
-			for (Item item : Registries.ITEM) {
+			for (Item item : BuiltInRegistries.ITEM) {
 				if (item != Items.AIR) {
 					ALL.add(item);
 				}
@@ -115,7 +114,7 @@ public final class ItemPicker extends ScaledScreen implements LumiScreen {
 		for (Item item : ALL) {
 			if (q.isEmpty()
 				|| item.getName().getString().toLowerCase(Locale.ROOT).contains(q)
-				|| Registries.ITEM.getId(item).toString().contains(q)) {
+				|| BuiltInRegistries.ITEM.getKey(item).toString().contains(q)) {
 				shown.add(item);
 			}
 		}
@@ -167,7 +166,7 @@ public final class ItemPicker extends ScaledScreen implements LumiScreen {
 	// ------------------------------------------------------------------
 
 	@Override
-	protected void renderScaled(DrawContext ctx, int mouseX, int mouseY, float delta) {
+	protected void renderScaled(GuiGraphics ctx, int mouseX, int mouseY, float delta) {
 		int px = panelX();
 		int py = panelY();
 
@@ -176,10 +175,10 @@ public final class ItemPicker extends ScaledScreen implements LumiScreen {
 			Surface.rimPanel(ctx, px, py, panelW(), panelH(), Theme.RIM);
 		}
 
-		Ui.drawTop(ctx, this.textRenderer, Ui.head(getTitle().getString()),
+		Ui.drawTop(ctx, this.font, Ui.head(getTitle().getString()),
 			px + PANEL_PAD, py + PANEL_PAD, Ui.TOP_HEAD, Theme.TEXT);
 
-		this.search.render(ctx, this.textRenderer,
+		this.search.render(ctx, this.font,
 			px + PANEL_PAD, py + PANEL_PAD + Ui.HEAD_H + GAP,
 			gridW(), FIELD_H, mouseX, mouseY);
 
@@ -195,7 +194,7 @@ public final class ItemPicker extends ScaledScreen implements LumiScreen {
 		drawHeld(ctx, px + PANEL_PAD, heldY(), mouseX, mouseY);
 	}
 
-	private void drawGrid(DrawContext ctx, int left, int top, int mouseX, int mouseY) {
+	private void drawGrid(GuiGraphics ctx, int left, int top, int mouseX, int mouseY) {
 		int first = scroll * COLUMNS;
 		for (int i = 0; i < COLUMNS * ROWS; i++) {
 			int index = first + i;
@@ -214,7 +213,7 @@ public final class ItemPicker extends ScaledScreen implements LumiScreen {
 
 			int ix = x + (CELL - ITEM) / 2;
 			int iy = y + (CELL - ITEM) / 2;
-			ctx.drawItem(item.getDefaultStack(), ix, iy);
+			ctx.renderItem(item.getDefaultInstance(), ix, iy);
 			if (used) {
 				// Ueber das Bild statt es wegzulassen: Das Item bleibt
 				// erkennbar, sieht aber eindeutig nicht waehlbar aus.
@@ -223,14 +222,14 @@ public final class ItemPicker extends ScaledScreen implements LumiScreen {
 		}
 
 		if (shown.isEmpty()) {
-			Ui.drawCentered(ctx, this.textRenderer,
-				Ui.text(Text.translatable("lumilib.picker.empty").getString()),
+			Ui.drawCentered(ctx, this.font,
+				Ui.text(Component.translatable("lumilib.picker.empty").getString()),
 				left + gridW() / 2, top + ROWS * CELL / 2,
 				Ui.BODY_H, Ui.TOP_BODY, Theme.TEXT_MUTED);
 		}
 	}
 
-	private void drawHeld(DrawContext ctx, int left, int top, int mouseX, int mouseY) {
+	private void drawHeld(GuiGraphics ctx, int left, int top, int mouseX, int mouseY) {
 		ItemStack held = heldStack();
 		if (held.isEmpty()) {
 			return;
@@ -240,10 +239,10 @@ public final class ItemPicker extends ScaledScreen implements LumiScreen {
 		Draw.roundedRect(ctx, left, top, gridW(), CELL, 6,
 			hover ? Theme.ROW_HOVER : Theme.CARD);
 
-		ctx.drawItem(held, left + 4, top + (CELL - ITEM) / 2);
-		String label = Text.translatable("lumilib.picker.held",
-			held.getName().getString()).getString();
-		Ui.drawCenteredIn(ctx, this.textRenderer, Ui.text(label),
+		ctx.renderItem(held, left + 4, top + (CELL - ITEM) / 2);
+		String label = Component.translatable("lumilib.picker.held",
+			held.getHoverName().getString()).getString();
+		Ui.drawCenteredIn(ctx, this.font, Ui.text(label),
 			left + 4 + ITEM + 7, top, CELL,
 			Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY,
 			used ? Theme.TEXT_FAINT : Theme.TEXT);
@@ -251,9 +250,9 @@ public final class ItemPicker extends ScaledScreen implements LumiScreen {
 
 	/** Was der Spieler in der Hand haelt - leer, wenn es keinen gibt. */
 	private ItemStack heldStack() {
-		return this.client == null || this.client.player == null
+		return this.minecraft == null || this.minecraft.player == null
 			? ItemStack.EMPTY
-			: this.client.player.getMainHandStack();
+			: this.minecraft.player.getMainHandItem();
 	}
 
 	// ------------------------------------------------------------------
@@ -261,7 +260,7 @@ public final class ItemPicker extends ScaledScreen implements LumiScreen {
 	// ------------------------------------------------------------------
 
 	@Override
-	protected boolean scaledMouseClicked(Click click, boolean doubled) {
+	protected boolean scaledMouseClicked(MouseButtonEvent click, boolean doubled) {
 		double mx = click.x();
 		double my = click.y();
 
@@ -291,7 +290,7 @@ public final class ItemPicker extends ScaledScreen implements LumiScreen {
 
 		// Klick neben die Tafel schliesst - wie im Hub.
 		if (!Draw.inside(mx, my, panelX(), panelY(), panelW(), panelH())) {
-			close();
+			onClose();
 			return true;
 		}
 		return true;
@@ -303,7 +302,7 @@ public final class ItemPicker extends ScaledScreen implements LumiScreen {
 			return;
 		}
 		onPick.accept(item);
-		close();
+		onClose();
 	}
 
 	@Override
@@ -315,9 +314,9 @@ public final class ItemPicker extends ScaledScreen implements LumiScreen {
 	}
 
 	@Override
-	public boolean keyPressed(KeyInput input) {
-		if (input.getKeycode() == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE) {
-			close();
+	public boolean keyPressed(KeyEvent input) {
+		if (input.input() == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE) {
+			onClose();
 			return true;
 		}
 		if (this.search.keyPressed(input)) {
@@ -327,7 +326,7 @@ public final class ItemPicker extends ScaledScreen implements LumiScreen {
 	}
 
 	@Override
-	public boolean charTyped(CharInput input) {
+	public boolean charTyped(CharacterEvent input) {
 		if (this.search.charTyped(input)) {
 			return true;
 		}
@@ -335,18 +334,18 @@ public final class ItemPicker extends ScaledScreen implements LumiScreen {
 	}
 
 	@Override
-	public void close() {
+	public void onClose() {
 		// Mit Bewegung zurueck - siehe ScaledScreen.closeAnimated.
 		closeAnimated(() -> {
-			if (this.client != null) {
-				this.client.setScreen(this.parent);
+			if (this.minecraft != null) {
+				this.minecraft.setScreen(this.parent);
 			}
 		});
 	}
 
 	/** Ohne das waere das Spiel im Hintergrund pausiert. */
 	@Override
-	public boolean shouldPause() {
+	public boolean isPauseScreen() {
 		return false;
 	}
 

@@ -1,6 +1,6 @@
 package com.lumitier.lumilib.client;
 
-import net.minecraft.util.Identifier;
+import net.minecraft.resources.Identifier;
 
 /**
  * Das Logo des Mod-Laders.
@@ -19,7 +19,7 @@ final class LoaderIcon {
 	private LoaderIcon() {}
 
 	/** Kandidaten in der Reihenfolge, in der sie am besten passen. */
-	private static final String[] CANDIDATES = { "fabricloader", "fabric-api", "fabric" };
+	private static final String[] CANDIDATES = { "neoforge", "fml" };
 
 	private static Identifier cached;
 	private static boolean tried;

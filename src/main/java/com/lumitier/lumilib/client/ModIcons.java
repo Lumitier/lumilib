@@ -1,13 +1,10 @@
 package com.lumitier.lumilib.client;
 
 import com.lumitier.lumilib.LumiLib;
-import net.fabricmc.loader.api.FabricLoader;
-import net.fabricmc.loader.api.ModContainer;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.texture.NativeImage;
-import net.minecraft.client.texture.NativeImageBackedTexture;
-import net.minecraft.util.Identifier;
-
+import com.mojang.blaze3d.platform.NativeImage;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.resources.Identifier;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -77,9 +74,7 @@ public final class ModIcons {
 
 	private static Identifier load(String modId) {
 		try {
-			ModContainer container = FabricLoader.getInstance()
-				.getModContainer(modId).orElse(null);
-			if (container == null) {
+			if (!com.lumitier.lumilib.Platform.isModLoaded(modId)) {
 				return null;
 			}
 			// DIE ZAHL IST EIN WUNSCH, KEIN ZWANG: Der Loader sucht die
@@ -95,21 +90,20 @@ public final class ModIcons {
 			//
 			// Ohne Angabe in der fabric.mod.json gilt die uebliche Stelle
 			// assets/<modid>/icon.png.
-			String iconPath = container.getMetadata()
-				.getIconPath(128)
+			String iconPath = com.lumitier.lumilib.Platform.iconPath(modId)
 				.orElse("assets/" + modId + "/icon.png");
-			Path file = container.findPath(iconPath).orElse(null);
-			if (file == null) {
+			byte[] bytes = com.lumitier.lumilib.Platform.readResource(modId, iconPath).orElse(null);
+			if (bytes == null) {
 				return null;
 			}
 			NativeImage image;
-			try (InputStream in = Files.newInputStream(file)) {
+			try (InputStream in = new java.io.ByteArrayInputStream(bytes)) {
 				image = NativeImage.read(in);
 			}
-			Identifier texture = Identifier.of(LumiLib.MOD_ID,
+			Identifier texture = Identifier.fromNamespaceAndPath(LumiLib.MOD_ID,
 				"mod_icon/" + modId.replaceAll("[^a-z0-9_.-]", "_"));
-			MinecraftClient.getInstance().getTextureManager().registerTexture(
-				texture, new NativeImageBackedTexture(
+			Minecraft.getInstance().getTextureManager().register(
+				texture, new DynamicTexture(
 					() -> "lumilib/icon/" + modId, image));
 			return texture;
 		} catch (Throwable t) {

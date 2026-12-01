@@ -1,7 +1,5 @@
 package com.lumitier.lumilib.api;
 
-import net.minecraft.item.ItemStack;
-import net.minecraft.text.Text;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -15,6 +13,8 @@ import java.util.function.DoubleSupplier;
 import java.util.function.IntConsumer;
 import java.util.function.IntSupplier;
 import java.util.function.Supplier;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
 
 /**
  * Die Einstellungen einer Mod, wie der Hub sie ZEICHNET.
@@ -60,13 +60,13 @@ public final class SettingsPage {
 	private final @Nullable Runnable save;
 	private final Map<Row, Reset> resets;
 	private final @Nullable IntSupplier refresh;
-	private final @Nullable Supplier<net.minecraft.entity.LivingEntity> preview;
+	private final @Nullable Supplier<net.minecraft.world.entity.LivingEntity> preview;
 	private final boolean previewPlayer;
 	private final @Nullable String previewName;
 
 	private SettingsPage(List<Section> sections, @Nullable Runnable save,
 	                     Map<Row, Reset> resets, @Nullable IntSupplier refresh,
-	                     @Nullable Supplier<net.minecraft.entity.LivingEntity> preview,
+	                     @Nullable Supplier<net.minecraft.world.entity.LivingEntity> preview,
 	                     boolean previewPlayer, @Nullable String previewName) {
 		this.sections = List.copyOf(sections);
 		this.save = save;
@@ -111,7 +111,7 @@ public final class SettingsPage {
 	 * einen Hinweis statt der Figur. Wird in jedem Bild abgefragt.
 	 * Seit LumiLib 2.1.0.
 	 */
-	public @Nullable net.minecraft.entity.LivingEntity previewEntity() {
+	public @Nullable net.minecraft.world.entity.LivingEntity previewEntity() {
 		if (preview == null) {
 			return null;
 		}
@@ -218,7 +218,7 @@ public final class SettingsPage {
 	}
 
 	/** Ein Abschnitt mit Ueberschrift. */
-	public record Section(Text title, List<Row> rows) {}
+	public record Section(Component title, List<Row> rows) {}
 
 	/**
 	 * Eine Zeile.
@@ -228,13 +228,13 @@ public final class SettingsPage {
 	 * instanceof und zeichnet, was er kennt.
 	 */
 	public interface Row {
-		Text label();
+		Component label();
 
-		@Nullable Text description();
+		@Nullable Component description();
 	}
 
 	/** Ja/Nein-Schalter. */
-	public record Toggle(Text label, @Nullable Text description,
+	public record Toggle(Component label, @Nullable Component description,
 	                     BooleanSupplier getter, Consumer<Boolean> setter)
 		implements Row {}
 
@@ -246,7 +246,7 @@ public final class SettingsPage {
 	 * Fuer zwei Moeglichkeiten gibt es Toggle, fuer Zahlen Slider - Choice
 	 * ist fuer alles dazwischen, wo die Werte Namen haben.
 	 */
-	public record Choice(Text label, @Nullable Text description, List<Text> options,
+	public record Choice(Component label, @Nullable Component description, List<Component> options,
 	                     IntSupplier getter, IntConsumer setter)
 		implements Row {
 
@@ -264,7 +264,7 @@ public final class SettingsPage {
 	}
 
 	/** Zeile, die beim Klick etwas tut. Kein Schalter, kein Wert. */
-	public record Action(Text label, @Nullable Text description, Runnable onClick)
+	public record Action(Component label, @Nullable Component description, Runnable onClick)
 		implements Row {}
 
 	/**
@@ -274,7 +274,7 @@ public final class SettingsPage {
 	 * gleiche Bauformen, zwei Zeichenwege und zwei Trefferpruefungen. Das
 	 * Feld integer sagt nur, wie der Wert ANGEZEIGT und gerundet wird.
 	 */
-	public record Slider(Text label, @Nullable Text description,
+	public record Slider(Component label, @Nullable Component description,
 	                     double min, double max, double step, boolean integer,
 	                     DoubleSupplier getter, DoubleConsumer setter)
 		implements Row {
@@ -307,7 +307,7 @@ public final class SettingsPage {
 	 * Vier Regler koennen alles, was das Rad kann, und benutzen Code,
 	 * der ohnehin schon da ist.
 	 */
-	public record Colour(Text label, @Nullable Text description,
+	public record Colour(Component label, @Nullable Component description,
 	                     IntSupplier getter, IntConsumer setter)
 		implements Row {
 
@@ -325,7 +325,7 @@ public final class SettingsPage {
 		 * zurueckschreiben.
 		 */
 		private Slider channel(String name, int shift) {
-			return new Slider(Text.literal(name), null, 0.0, 255.0, 1.0, true,
+			return new Slider(Component.literal(name), null, 0.0, 255.0, 1.0, true,
 				() -> (getter.getAsInt() >> shift) & 0xFF,
 				v -> {
 					int whole = getter.getAsInt();
@@ -342,7 +342,7 @@ public final class SettingsPage {
 	 * "Minecrafts eigener Schatten-Schalter ist aus, die Mod tut gerade
 	 * nichts". Ohne so eine Zeile sieht das nach einem Fehler aus.
 	 */
-	public record Note(Text label, @Nullable Text description, boolean warning)
+	public record Note(Component label, @Nullable Component description, boolean warning)
 		implements Row {}
 
 	/**
@@ -389,7 +389,7 @@ public final class SettingsPage {
 	 * @param max      hoechstens so viele Eintraege; darueber ist Plus grau.
 	 *                 0 oder weniger heisst: keine Grenze.
 	 */
-	public record ListRow(Text label, @Nullable Text description,
+	public record ListRow(Component label, @Nullable Component description,
 	                      Supplier<List<Entry>> entries,
 	                      @Nullable Runnable onAdd,
 	                      @Nullable IntConsumer onRemove,
@@ -433,36 +433,36 @@ public final class SettingsPage {
 		 * @param onClick statt der Unterseite auszufuehren; null heisst
 		 *                Unterseite
 		 */
-		public record Entry(@Nullable ItemStack icon, Text label, @Nullable Text sub,
+		public record Entry(@Nullable ItemStack icon, Component label, @Nullable Component sub,
 		                    @Nullable Supplier<SettingsPage> page, boolean muted,
 		                    @Nullable Runnable onClick) {
 
-			public Entry(@Nullable ItemStack icon, Text label,
+			public Entry(@Nullable ItemStack icon, Component label,
 			             Supplier<SettingsPage> page, boolean muted) {
 				this(icon, label, null, page, muted, null);
 			}
 
-			public Entry(@Nullable ItemStack icon, Text label,
+			public Entry(@Nullable ItemStack icon, Component label,
 			             Supplier<SettingsPage> page) {
 				this(icon, label, null, page, false, null);
 			}
 
 			/** Zweizeiliger Eintrag mit Unterseite. */
-			public static Entry of(@Nullable ItemStack icon, Text label,
-			                       @Nullable Text sub,
+			public static Entry of(@Nullable ItemStack icon, Component label,
+			                       @Nullable Component sub,
 			                       Supplier<SettingsPage> page, boolean muted) {
 				return new Entry(icon, label, sub, page, muted, null);
 			}
 
 			/** Eintrag, der beim Klick etwas tut statt aufzuklappen. */
-			public static Entry action(@Nullable ItemStack icon, Text label,
+			public static Entry action(@Nullable ItemStack icon, Component label,
 			                           Runnable onClick) {
 				return new Entry(icon, label, null, null, false, onClick);
 			}
 
 			/** Zweizeiliger Eintrag, der beim Klick etwas tut. */
-			public static Entry action(@Nullable ItemStack icon, Text label,
-			                           @Nullable Text sub, Runnable onClick) {
+			public static Entry action(@Nullable ItemStack icon, Component label,
+			                           @Nullable Component sub, Runnable onClick) {
 				return new Entry(icon, label, sub, null, false, onClick);
 			}
 		}
@@ -485,11 +485,11 @@ public final class SettingsPage {
 		private final String modId;
 		private final List<Section> sections = new ArrayList<>();
 		private final Map<Row, Reset> resets = new IdentityHashMap<>();
-		private Text currentTitle;
+		private Component currentTitle;
 		private List<Row> currentRows;
 		private Runnable save;
 		private IntSupplier refresh;
-		private Supplier<net.minecraft.entity.LivingEntity> preview;
+		private Supplier<net.minecraft.world.entity.LivingEntity> preview;
 		private boolean previewPlayer;
 		private String previewName;
 
@@ -500,7 +500,7 @@ public final class SettingsPage {
 		/** Beginnt einen Abschnitt. Der vorige wird abgeschlossen. */
 		public Builder section(String id) {
 			flush();
-			this.currentTitle = Text.translatable(modId + ".group." + id);
+			this.currentTitle = Component.translatable(modId + ".group." + id);
 			this.currentRows = new ArrayList<>();
 			return this;
 		}
@@ -519,9 +519,9 @@ public final class SettingsPage {
 		 */
 		public Builder choice(String id, String[] values, IntSupplier getter, IntConsumer setter,
 		                      int standard) {
-			List<Text> names = new ArrayList<>(values.length);
+			List<Component> names = new ArrayList<>(values.length);
 			for (String v : values) {
-				names.add(Text.translatable(modId + ".option." + id + "." + v));
+				names.add(Component.translatable(modId + ".option." + id + "." + v));
 			}
 			Choice c = new Choice(label(id), description(id), List.copyOf(names), getter, setter);
 			resets.put(c, new Reset(() -> setter.accept(standard), () -> getter.getAsInt() == standard));
@@ -694,7 +694,7 @@ public final class SettingsPage {
 		 * Hub die Vorschau weg, damit die Einstellungen Platz haben.
 		 * Seit LumiLib 2.1.0.
 		 */
-		public Builder preview(Supplier<net.minecraft.entity.LivingEntity> entity) {
+		public Builder preview(Supplier<net.minecraft.world.entity.LivingEntity> entity) {
 			this.preview = entity;
 			this.previewPlayer = false;
 			this.previewName = null;
@@ -708,7 +708,7 @@ public final class SettingsPage {
 		 * Seit LumiLib 2.1.0.
 		 */
 		public Builder previewPlayer() {
-			preview(() -> net.minecraft.client.MinecraftClient.getInstance().player);
+			preview(() -> net.minecraft.client.Minecraft.getInstance().player);
 			this.previewPlayer = true;
 			return this;
 		}
@@ -726,11 +726,11 @@ public final class SettingsPage {
 		 */
 		public Builder previewPlayer(String name) {
 			preview(() -> {
-				net.minecraft.client.MinecraftClient client = net.minecraft.client.MinecraftClient.getInstance();
-				if (client.world == null || name == null) {
+				net.minecraft.client.Minecraft client = net.minecraft.client.Minecraft.getInstance();
+				if (client.level == null || name == null) {
 					return null;
 				}
-				for (net.minecraft.entity.player.PlayerEntity p : client.world.getPlayers()) {
+				for (net.minecraft.world.entity.player.Player p : client.level.players()) {
 					if (p.getGameProfile().name().equalsIgnoreCase(name)) {
 						return p;
 					}
@@ -754,8 +754,8 @@ public final class SettingsPage {
 			currentRows = null;
 		}
 
-		private Text label(String id) {
-			return Text.translatable(modId + ".option." + id);
+		private Component label(String id) {
+			return Component.translatable(modId + ".option." + id);
 		}
 
 		/**
@@ -766,9 +766,9 @@ public final class SettingsPage {
 		 * heraus, den wir hineingegeben haben, existiert die Uebersetzung
 		 * nicht. Das braucht keine zusaetzliche Abfrage und gilt seit jeher.
 		 */
-		private @Nullable Text description(String id) {
+		private @Nullable Component description(String id) {
 			String key = modId + ".option." + id + ".desc";
-			Text t = Text.translatable(key);
+			Component t = Component.translatable(key);
 			return key.equals(t.getString()) ? null : t;
 		}
 	}

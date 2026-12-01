@@ -1,12 +1,12 @@
 package com.lumitier.lumilib.client.gpu;
 
+import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.GpuTexture;
 import com.mojang.blaze3d.textures.GpuTextureView;
 import com.mojang.blaze3d.textures.TextureFormat;
+import net.minecraft.client.Minecraft;
 import com.lumitier.lumilib.LumiLib;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.Framebuffer;
 
 /**
  * Eine Kopie des Bildschirms, wie er VOR der Oberflaeche aussah.
@@ -58,9 +58,9 @@ public final class Backdrop {
 			return false;
 		}
 		try {
-			Framebuffer fb = MinecraftClient.getInstance().getFramebuffer();
-			int fw = fb.textureWidth;
-			int fh = fb.textureHeight;
+			RenderTarget fb = Minecraft.getInstance().getMainRenderTarget();
+			int fw = fb.width;
+			int fh = fb.height;
 			if (fw <= 0 || fh <= 0) {
 				return false;
 			}
@@ -75,7 +75,7 @@ public final class Backdrop {
 				height = fh;
 			}
 			RenderSystem.getDevice().createCommandEncoder()
-				.copyTextureToTexture(fb.getColorAttachment(), texture,
+				.copyTextureToTexture(fb.getColorTexture(), texture,
 					0, 0, 0, 0, 0, fw, fh);
 			return true;
 		} catch (Throwable t) {

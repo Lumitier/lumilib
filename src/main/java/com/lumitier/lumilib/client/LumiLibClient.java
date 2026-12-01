@@ -4,15 +4,19 @@ import com.lumitier.lumilib.LumiLib;
 import com.lumitier.lumilib.api.LumiLibApi;
 import com.lumitier.lumilib.api.LumiMod;
 import com.lumitier.lumilib.api.SettingsPage;
-import net.fabricmc.api.ClientModInitializer;
-import net.fabricmc.loader.api.FabricLoader;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.option.KeyBinding;
-import net.minecraft.client.util.InputUtil;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
+import com.mojang.blaze3d.platform.InputConstants;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
+import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
+import net.neoforged.neoforge.common.NeoForge;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import org.lwjgl.glfw.GLFW;
 
 /**
@@ -25,16 +29,16 @@ import org.lwjgl.glfw.GLFW;
  * Das ist der Grund, warum LumiLib - anders als die einzelnen Mods - Fabric
  * API wirklich braucht und nicht nur zum Bauen.
  */
-public class LumiLibClient implements ClientModInitializer {
+@Mod(value = LumiLib.MOD_ID, dist = Dist.CLIENT)
+public class LumiLibClient {
 
 	/** Kategorie, damit die Taste in den Steuerungen gruppiert steht. */
-	public static final KeyBinding.Category CATEGORY =
-		KeyBinding.Category.create(Identifier.of(LumiLib.MOD_ID, "main"));
+	public static final KeyMapping.Category CATEGORY =
+		new KeyMapping.Category(Identifier.fromNamespaceAndPath(LumiLib.MOD_ID, "main"));
 
-	public static KeyBinding openHub;
+	public static KeyMapping openHub;
 
-	@Override
-	public void onInitializeClient() {
+	public LumiLibClient(IEventBus modBus, ModContainer container) {
 		LumiLib.load();
 
 		// Palette setzen, BEVOR irgendetwas zeichnet. Danach waere der
@@ -43,7 +47,7 @@ public class LumiLibClient implements ClientModInitializer {
 
 		// Empfang fuer LumiLibControlPlugin. Kostet nichts, solange kein
 		// Server das Plugin hat - dann kommt einfach nie ein Paket.
-		ServerRules.init();
+		ServerRules.init(modBus);
 
 		// Klang im Verzeichnis anmelden, bevor ihn jemand abspielen will.
 		HubSound.init();
@@ -51,11 +55,20 @@ public class LumiLibClient implements ClientModInitializer {
 		// Knopf im Haupt- und Pausemenue.
 		MenuButtons.init();
 
-		openHub = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+		openHub = new KeyMapping(
 			"key.lumilib.open_hub",
-			InputUtil.Type.KEYSYM,
+			InputConstants.Type.KEYSYM,
 			GLFW.GLFW_KEY_L,
-			CATEGORY));
+			CATEGORY);
+		modBus.addListener((RegisterKeyMappingsEvent e) -> {
+			e.registerCategory(CATEGORY);
+			e.register(openHub);
+		});
+
+		// "Konfigurieren" in NeoForges Mod-Liste oeffnet den Hub - wie der
+		// Eintrag in Mod Menu auf Fabric.
+		container.registerExtensionPoint(IConfigScreenFactory.class,
+			(IConfigScreenFactory) (mod, parent) -> new LumiHubScreen(parent));
 
 		// AM ANFANG DES TICKS, nicht am Ende.
 		//
@@ -69,7 +82,8 @@ public class LumiLibClient implements ClientModInitializer {
 		// auf derselben Taste den Druck weg. An den Einstellungen des
 		// Spielers aendert sich nichts - wer die Fortschritte auf L haben
 		// will, legt LumiLib auf eine andere Taste.
-		ClientTickEvents.START_CLIENT_TICK.register(client -> {
+		NeoForge.EVENT_BUS.addListener((ClientTickEvent.Pre event) -> {
+			Minecraft client = Minecraft.getInstance();
 			// VOR den Abbruchbedingungen weiter unten: Die Spielmusik
 			// soll stumm sein, solange der Hub zu sehen ist, und danach
 			// wieder laufen. Haengte das an den Methoden des Fensters,
@@ -81,15 +95,15 @@ public class LumiLibClient implements ClientModInitializer {
 			// while statt if: wurde die Taste in einem Tick mehrfach
 			// gedrueckt, leert die Schleife den Puffer sauber.
 			boolean open = false;
-			while (openHub.wasPressed()) {
+			while (openHub.consumeClick()) {
 				open = true;
 			}
-			if (!open || client.currentScreen != null) {
+			if (!open || client.screen != null) {
 				return;
 			}
-			for (KeyBinding other : client.options.allKeys) {
-				if (other != openHub && other.equals(openHub)) {
-					while (other.wasPressed()) {
+			for (KeyMapping other : client.options.keyMappings) {
+				if (other != openHub && other.same(openHub)) {
+					while (other.consumeClick()) {
 						// nur leeren
 					}
 				}
@@ -102,9 +116,9 @@ public class LumiLibClient implements ClientModInitializer {
 		// ein Fehler, auch wenn er korrekt ist.
 		LumiLibApi.register(new LumiMod(
 			LumiLib.MOD_ID,
-			Text.translatable("lumilib.title"),
+			Component.translatable("lumilib.title"),
 			LumiLib.version(),
-			Text.translatable("lumilib.summary"),
+			Component.translatable("lumilib.summary"),
 			// null, und zwar bewusst: Der Hub liest das Icon jetzt aus dem
 			// Jar - dieselbe icon.png, die auch Mod Menu und Modrinth
 			// zeigen. Damit laeuft LumiLib durch denselben Weg wie jede
@@ -172,7 +186,7 @@ public class LumiLibClient implements ClientModInitializer {
 						LumiLib.cfg.guiScale = v;
 						// Sofort umsetzen, nicht erst beim naechsten Oeffnen -
 						// sonst klickt man und sieht nichts passieren.
-						if (MinecraftClient.getInstance().currentScreen instanceof ScaledScreen s) {
+						if (Minecraft.getInstance().screen instanceof ScaledScreen s) {
 							s.rescale();
 						}
 					}, 2)
@@ -188,9 +202,8 @@ public class LumiLibClient implements ClientModInitializer {
 
 		// Die Zeile entsteht gar nicht erst, wenn Mod Menu fehlt. Ein
 		// Knopf, der nichts tun kann, ist schlimmer als keiner.
-		if (FabricLoader.getInstance().isModLoaded("modmenu")) {
-			b.section("tools").action("open_mod_menu", LumiLibClient::openModMenu);
-		}
+		// NeoForge: Statt Mod Menu fuehrt der Knopf zu NeoForges Mod-Liste.
+		b.section("tools").action("open_mod_menu", LumiLibClient::openModMenu);
 		return b.save(LumiLib::save).build();
 	}
 
@@ -218,7 +231,7 @@ public class LumiLibClient implements ClientModInitializer {
 	 * ohne Mod Menu gibt es die Zeile ohnehin nicht.
 	 */
 	private static void openModMenu() {
-		MinecraftClient mc = MinecraftClient.getInstance();
-		mc.setScreen(ModMenuUpdates.screen(mc.currentScreen));
+		Minecraft mc = Minecraft.getInstance();
+		mc.setScreen(ModMenuUpdates.screen(mc.screen));
 	}
 }

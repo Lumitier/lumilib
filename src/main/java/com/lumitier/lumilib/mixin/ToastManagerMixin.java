@@ -1,8 +1,6 @@
 package com.lumitier.lumilib.mixin;
 
 import com.lumitier.lumilib.client.ServerToast;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.toast.ToastManager;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -11,6 +9,8 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.BitSet;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.toasts.ToastManager;
 
 /**
  * Haengt LumiLibs Server-Hinweise an Minecrafts Toast-Zeichnung.
@@ -33,10 +33,10 @@ public abstract class ToastManagerMixin {
 
 	@Shadow
 	@Final
-	private BitSet occupiedSpaces;
+	private BitSet occupiedSlots;
 
-	@Inject(method = "draw(Lnet/minecraft/client/gui/DrawContext;)V", at = @At("TAIL"))
-	private void lumilib$drawServerNotices(DrawContext ctx, CallbackInfo ci) {
-		ServerToast.draw(ctx, this.occupiedSpaces.length());
+	@Inject(method = "render(Lnet/minecraft/client/gui/GuiGraphics;)V", at = @At("TAIL"))
+	private void lumilib$drawServerNotices(GuiGraphics ctx, CallbackInfo ci) {
+		ServerToast.draw(ctx, this.occupiedSlots.length());
 	}
 }

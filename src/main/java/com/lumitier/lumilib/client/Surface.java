@@ -1,11 +1,10 @@
 package com.lumitier.lumilib.client;
 
-import net.minecraft.client.gl.RenderPipelines;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.util.Identifier;
-
 import com.lumitier.lumilib.client.gpu.Sdf;
 import com.lumitier.lumilib.client.gpu.SdfIcons;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.resources.Identifier;
 
 import static com.lumitier.lumilib.LumiLib.MOD_ID;
 
@@ -36,25 +35,25 @@ public final class Surface {
 	private Surface() {}
 
 	// GUI-Sprites werden ohne "textures/gui/sprites/" und ohne ".png" angesprochen.
-	private static final Identifier LG     = Identifier.of(MOD_ID, "surface_lg");
-	private static final Identifier MD     = Identifier.of(MOD_ID, "surface_md");
-	private static final Identifier SM     = Identifier.of(MOD_ID, "surface_sm");
-	private static final Identifier SHADOW_LG = Identifier.of(MOD_ID, "shadow_lg");
-	private static final Identifier SHADOW_SM = Identifier.of(MOD_ID, "shadow_sm");
-	private static final Identifier RIM_LG = Identifier.of(MOD_ID, "rim_lg");
-	private static final Identifier RIM_MD = Identifier.of(MOD_ID, "rim_md");
-	private static final Identifier BEVEL_LG = Identifier.of(MOD_ID, "bevel_lg");
-	private static final Identifier BEVEL_MD = Identifier.of(MOD_ID, "bevel_md");
-	private static final Identifier INNER_LG = Identifier.of(MOD_ID, "inner_lg");
-	private static final Identifier INNER_MD = Identifier.of(MOD_ID, "inner_md");
-	private static final Identifier GLARE_LG = Identifier.of(MOD_ID, "glare_lg");
-	private static final Identifier GLARE_MD = Identifier.of(MOD_ID, "glare_md");
+	private static final Identifier LG     = Identifier.fromNamespaceAndPath(MOD_ID, "surface_lg");
+	private static final Identifier MD     = Identifier.fromNamespaceAndPath(MOD_ID, "surface_md");
+	private static final Identifier SM     = Identifier.fromNamespaceAndPath(MOD_ID, "surface_sm");
+	private static final Identifier SHADOW_LG = Identifier.fromNamespaceAndPath(MOD_ID, "shadow_lg");
+	private static final Identifier SHADOW_SM = Identifier.fromNamespaceAndPath(MOD_ID, "shadow_sm");
+	private static final Identifier RIM_LG = Identifier.fromNamespaceAndPath(MOD_ID, "rim_lg");
+	private static final Identifier RIM_MD = Identifier.fromNamespaceAndPath(MOD_ID, "rim_md");
+	private static final Identifier BEVEL_LG = Identifier.fromNamespaceAndPath(MOD_ID, "bevel_lg");
+	private static final Identifier BEVEL_MD = Identifier.fromNamespaceAndPath(MOD_ID, "bevel_md");
+	private static final Identifier INNER_LG = Identifier.fromNamespaceAndPath(MOD_ID, "inner_lg");
+	private static final Identifier INNER_MD = Identifier.fromNamespaceAndPath(MOD_ID, "inner_md");
+	private static final Identifier GLARE_LG = Identifier.fromNamespaceAndPath(MOD_ID, "glare_lg");
+	private static final Identifier GLARE_MD = Identifier.fromNamespaceAndPath(MOD_ID, "glare_md");
 
-	private static void sprite(DrawContext ctx, Identifier id, int x, int y, int w, int h, int argb) {
+	private static void sprite(GuiGraphics ctx, Identifier id, int x, int y, int w, int h, int argb) {
 		if (w <= 0 || h <= 0) {
 			return;
 		}
-		ctx.drawGuiTexture(RenderPipelines.GUI_TEXTURED, id, x, y, w, h, argb);
+		ctx.blitSprite(RenderPipelines.GUI_TEXTURED, id, x, y, w, h, argb);
 	}
 
 	/**
@@ -80,13 +79,13 @@ public final class Surface {
 	 * @return false, wenn keine Bildschirmkopie da ist; dann faellt der
 	 *         Aufrufer auf glassPanel zurueck
 	 */
-	public static boolean refractPanel(DrawContext ctx, int x, int y, int w, int h,
+	public static boolean refractPanel(GuiGraphics ctx, int x, int y, int w, int h,
 	                                   int argb) {
 		// Eigene, duennere Toenung - siehe Theme.GLASS_TINT.
 		return Sdf.glass(ctx, x, y, w, h, 9, Theme.GLASS_TINT);
 	}
 
-	public static boolean glassPanel(DrawContext ctx, int x, int y, int w, int h, int argb) {
+	public static boolean glassPanel(GuiGraphics ctx, int x, int y, int w, int h, int argb) {
 		return Sdf.roundedRect(ctx, Sdf.Style.PANEL, x, y, w, h, 9, argb);
 	}
 
@@ -102,22 +101,22 @@ public final class Surface {
 	 *
 	 * @return false, wenn der Shaderweg nicht geht
 	 */
-	public static boolean glassCard(DrawContext ctx, int x, int y, int w, int h, int argb) {
+	public static boolean glassCard(GuiGraphics ctx, int x, int y, int w, int h, int argb) {
 		return Sdf.roundedRect(ctx, Sdf.Style.CARD, x, y, w, h, 6, argb);
 	}
 
 	/** Grosse Flaeche, grosser Radius - nur die Fuellung, als Sprite. */
-	public static void panel(DrawContext ctx, int x, int y, int w, int h, int argb) {
+	public static void panel(GuiGraphics ctx, int x, int y, int w, int h, int argb) {
 		sprite(ctx, LG, x, y, w, h, argb);
 	}
 
 	/** Mittlere Flaeche - Sidebar und Karten. */
-	public static void card(DrawContext ctx, int x, int y, int w, int h, int argb) {
+	public static void card(GuiGraphics ctx, int x, int y, int w, int h, int argb) {
 		sprite(ctx, MD, x, y, w, h, argb);
 	}
 
 	/** Kleine Flaeche - Zeilen, Hover, Pillen. */
-	public static void row(DrawContext ctx, int x, int y, int w, int h, int argb) {
+	public static void row(GuiGraphics ctx, int x, int y, int w, int h, int argb) {
 		sprite(ctx, SM, x, y, w, h, argb);
 	}
 
@@ -125,7 +124,7 @@ public final class Surface {
 	 * Lichtkante des Fensters. Oben hell, unten zurueckgenommen - das
 	 * Gefaelle entsteht durch zwei Durchgaenge, nicht durch die Textur.
 	 */
-	public static void rimPanel(DrawContext ctx, int x, int y, int w, int h, int argb) {
+	public static void rimPanel(GuiGraphics ctx, int x, int y, int w, int h, int argb) {
 		splitTone(ctx, RIM_LG, x, y, w, h, argb, dim(argb, 0.45F));
 	}
 
@@ -136,7 +135,7 @@ public final class Surface {
 	}
 
 	/** Lichtkante einer Karte. */
-	public static void rimCard(DrawContext ctx, int x, int y, int w, int h, int argb) {
+	public static void rimCard(GuiGraphics ctx, int x, int y, int w, int h, int argb) {
 		splitTone(ctx, RIM_MD, x, y, w, h, argb, dim(argb, 0.45F));
 	}
 
@@ -147,14 +146,14 @@ public final class Surface {
 	 * offsetY nach unten geschoben - Licht faellt von oben, also liegt der
 	 * Schatten unterhalb. Vor der Flaeche zeichnen, nicht danach.
 	 */
-	public static void shadowPanel(DrawContext ctx, int x, int y, int w, int h,
+	public static void shadowPanel(GuiGraphics ctx, int x, int y, int w, int h,
 	                               int spread, int offsetY, int argb) {
 		sprite(ctx, SHADOW_LG, x - spread, y - spread + offsetY,
 			w + spread * 2, h + spread * 2, argb);
 	}
 
 	/** Schlagschatten unter einer Karte. */
-	public static void shadowCard(DrawContext ctx, int x, int y, int w, int h,
+	public static void shadowCard(GuiGraphics ctx, int x, int y, int w, int h,
 	                              int spread, int offsetY, int argb) {
 		sprite(ctx, SHADOW_SM, x - spread, y - spread + offsetY,
 			w + spread * 2, h + spread * 2, argb);
@@ -174,13 +173,13 @@ public final class Surface {
 	 * Fase des Fensters: helle Bahn innen an der Oberkante, dunkle an der
 	 * Unterkante. Genau dieses Gefaelle liest das Auge als Materialdicke.
 	 */
-	public static void bevelPanel(DrawContext ctx, int x, int y, int w, int h,
+	public static void bevelPanel(GuiGraphics ctx, int x, int y, int w, int h,
 	                              int lightArgb, int darkArgb) {
 		splitTone(ctx, BEVEL_LG, x, y, w, h, lightArgb, darkArgb);
 	}
 
 	/** Fase einer Karte. */
-	public static void bevelCard(DrawContext ctx, int x, int y, int w, int h,
+	public static void bevelCard(GuiGraphics ctx, int x, int y, int w, int h,
 	                             int lightArgb, int darkArgb) {
 		splitTone(ctx, BEVEL_MD, x, y, w, h, lightArgb, darkArgb);
 	}
@@ -202,7 +201,7 @@ public final class Surface {
 	 * Beschnitte verschachteln sich korrekt: ScissorStack.push verschneidet
 	 * mit dem vorherigen Rechteck, der Kartenbeschnitt bleibt also erhalten.
 	 */
-	private static void splitTone(DrawContext ctx, Identifier id,
+	private static void splitTone(GuiGraphics ctx, Identifier id,
 	                              int x, int y, int w, int h,
 	                              int topArgb, int bottomArgb) {
 		int mid = y + h / 2;
@@ -216,11 +215,11 @@ public final class Surface {
 	}
 
 	/** Dunkler Saum ganz innen - setzt die Flaeche vom Hintergrund ab. */
-	public static void innerPanel(DrawContext ctx, int x, int y, int w, int h, int argb) {
+	public static void innerPanel(GuiGraphics ctx, int x, int y, int w, int h, int argb) {
 		sprite(ctx, INNER_LG, x, y, w, h, argb);
 	}
 
-	public static void innerCard(DrawContext ctx, int x, int y, int w, int h, int argb) {
+	public static void innerCard(GuiGraphics ctx, int x, int y, int w, int h, int argb) {
 		sprite(ctx, INNER_MD, x, y, w, h, argb);
 	}
 
@@ -242,7 +241,7 @@ public final class Surface {
 	 * lumilib:search wird "search". Damit mussten die Aufrufstellen
 	 * nicht angefasst werden.
 	 */
-	public static void icon(DrawContext ctx, Identifier id, int x, int y, int size, int argb) {
+	public static void icon(GuiGraphics ctx, Identifier id, int x, int y, int size, int argb) {
 		if (id.getNamespace().equals(MOD_ID)
 			&& SdfIcons.draw(ctx, id.getPath(), x, y, size, argb)) {
 			return;
@@ -251,16 +250,16 @@ public final class Surface {
 	}
 
 	/** Duenner Umriss fuer Eingabefelder. */
-	public static void rowOutline(DrawContext ctx, int x, int y, int w, int h, int argb) {
+	public static void rowOutline(GuiGraphics ctx, int x, int y, int w, int h, int argb) {
 		sprite(ctx, SM, x, y, w, h, argb);
 	}
 
 	/** Diagonale Glanzbahn - eine Scheibe spiegelt, eine Farbflaeche nicht. */
-	public static void glarePanel(DrawContext ctx, int x, int y, int w, int h, int argb) {
+	public static void glarePanel(GuiGraphics ctx, int x, int y, int w, int h, int argb) {
 		sprite(ctx, GLARE_LG, x, y, w, h, argb);
 	}
 
-	public static void glareCard(DrawContext ctx, int x, int y, int w, int h, int argb) {
+	public static void glareCard(GuiGraphics ctx, int x, int y, int w, int h, int argb) {
 		sprite(ctx, GLARE_MD, x, y, w, h, argb);
 	}
 }

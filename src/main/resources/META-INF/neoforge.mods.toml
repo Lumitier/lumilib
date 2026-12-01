@@ -1,0 +1,41 @@
+modLoader = "javafml"
+loaderVersion = "[1,)"
+license = "Apache-2.0"
+issueTrackerURL = "https://github.com/Lumitier/lumilib/issues"
+
+[[mods]]
+modId = "lumilib"
+version = "${version}"
+displayName = "LumiLib"
+displayURL = "https://modrinth.com/mod/lumilib-lumitier"
+logoFile = "assets/lumilib/icon.png"
+authors = "Lumitier"
+description = '''Shared foundation for Lumitier's client-side mods: a single hub screen for all of them, shared config and options building blocks, and an opt-in way for servers to switch features off.'''
+
+[[mixins]]
+config = "lumilib.mixins.json"
+
+# Oeffnet GuiGraphics.guiRenderState (auf Fabric: lumilib.classtweaker).
+[[accessTransformers]]
+file = "META-INF/accesstransformer.cfg"
+
+[[dependencies.lumilib]]
+modId = "neoforge"
+type = "required"
+versionRange = "[21.11,)"
+ordering = "NONE"
+side = "CLIENT"
+
+[[dependencies.lumilib]]
+modId = "minecraft"
+type = "required"
+versionRange = "[1.21.11,1.21.12)"
+ordering = "NONE"
+side = "CLIENT"
+
+[[dependencies.lumilib]]
+modId = "yet_another_config_lib_v3"
+type = "optional"
+versionRange = "[3,)"
+ordering = "NONE"
+side = "CLIENT"

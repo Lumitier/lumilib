@@ -1,10 +1,10 @@
 package com.lumitier.lumilib.client.gpu;
 
 import com.mojang.blaze3d.pipeline.RenderPipeline;
-import net.minecraft.client.gui.ScreenRect;
-import net.minecraft.client.gui.render.state.SimpleGuiElementRenderState;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.texture.TextureSetup;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
+import net.minecraft.client.gui.render.TextureSetup;
+import net.minecraft.client.gui.render.state.GuiElementRenderState;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix3x2fc;
 
@@ -29,12 +29,12 @@ public record GlassState(
 	int h,
 	int radius,
 	int argb,
-	@Nullable ScreenRect scissorArea,
-	ScreenRect bounds
-) implements SimpleGuiElementRenderState {
+	@Nullable ScreenRectangle scissorArea,
+	ScreenRectangle bounds
+) implements GuiElementRenderState {
 
 	@Override
-	public void setupVertices(VertexConsumer vc) {
+	public void buildVertices(VertexConsumer vc) {
 		int rr = Math.min(Math.max(radius, 0), RoundedRectState.MAX_RADIUS);
 		int hh = Math.min(Math.max(h, 0), RoundedRectState.MAX_HEIGHT);
 		int packed = (rr << 10) | hh;
@@ -50,9 +50,9 @@ public record GlassState(
 
 	private void emit(VertexConsumer vc, int sx, int sy,
 	                  float lx, float ly, int packed) {
-		vc.vertex(pose, sx, sy)
-			.texture(lx, ly)
-			.color(argb)
-			.light(w, packed);
+		vc.addVertexWith2DPose(pose, sx, sy)
+			.setUv(lx, ly)
+			.setColor(argb)
+			.setUv2(w, packed);
 	}
 }
