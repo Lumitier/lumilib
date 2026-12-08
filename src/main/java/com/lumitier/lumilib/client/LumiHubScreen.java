@@ -1327,10 +1327,13 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		// Sortierung rechts - zuerst messen, damit die Reiter davor enden.
 		String sortLabel = Text.translatable(SORT_KEYS[sortMode]).getString();
 		int sw = Ui.widthSmall(this.textRenderer, sortLabel) + 20;
+		// Neben dem Suchfeld in der Kopfzeile - so bekommen die Reiter die
+		// ganze Breite.
+		int fieldW = Math.min(Metrics.SEARCH_W, Math.max(80, cw / 3));
 		this.sortW = sw;
-		this.sortH = h - 6;
-		this.sortX = cx + cw - sw;
-		this.sortY = y + 2;
+		this.sortH = Metrics.SEARCH_H;
+		this.sortX = cx + cw - fieldW - 6 - sw;
+		this.sortY = cy + (Metrics.TITLE_H - Metrics.SEARCH_H) / 2;
 		boolean overSort = Draw.inside(mouseX, mouseY, sortX, sortY, sortW, sortH);
 		Draw.roundedRect(ctx, sortX, sortY, sortW, sortH, 5, overSort ? Theme.CARD_HOVER : Theme.CARD);
 		Ui.drawCenteredIn(ctx, this.textRenderer, Ui.small(sortLabel), sortX + 8, sortY, sortH,
@@ -1343,7 +1346,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		ctx.fill(ax, ay + 1, ax + 1, ay + 2, Theme.TEXT_FAINT);
 		ctx.fill(ax + 1, ay, ax + 2, ay + 1, Theme.TEXT_FAINT);
 
-		int limit = sortX - 6;
+		int limit = cx + cw;
 		for (String id : ids) {
 			int n = 0;
 			for (HubEntry e : this.visible) {
