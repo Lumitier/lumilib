@@ -1,0 +1,47 @@
+# Test version (pre-release) from a design/... branch.
+#
+# On every push to design/**: build the jar and publish it as a GitHub
+# pre-release "v<mod_version>" (e.g. v2.4.0-beta.1). A newer push replaces it.
+# Full releases still only come from main (release.yml).
+
+name: Pre-release
+
+on:
+  push:
+    branches: ['design/**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: prerelease-${{ github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: |
+            21
+            25
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 9.8.2
+      - name: Build
+        run: gradle build --no-daemon -Porg.gradle.java.installations.fromEnv=JAVA_HOME_21_X64,JAVA_HOME_25_X64
+      - name: Publish pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          jar=$(ls build/libs/*.jar | grep -vE -- '-(sources|dev|javadoc|slim)\.jar$' | head -1)
+          v=$(grep -E '^mod_version=' gradle.properties | cut -d= -f2 | tr -d '[:space:]\r')
+          tag="v$v"
+          if [ -f RELEASE_NOTES.md ]; then cp RELEASE_NOTES.md notes.md; else echo "Test version from \`${{ github.ref_name }}\`." > notes.md; fi
+          printf '\nCommit: %s\n' "$GITHUB_SHA" >> notes.md
+          gh release delete "$tag" --cleanup-tag -y 2>/dev/null || true
+          gh release create "$tag" "$jar" --target "$GITHUB_SHA" --title "LumiLib $v (test version)" --notes-file notes.md --prerelease
