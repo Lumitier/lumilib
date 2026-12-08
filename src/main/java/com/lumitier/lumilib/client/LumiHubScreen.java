@@ -1172,6 +1172,17 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 	// Verhaeltnisse bei jeder Aufloesung und GUI-Groesse.
 	// ==================================================================
 
+	/**
+	 * Feiner zeichnen als die anderen LumiLib-Fenster: Bei 1080p kommen 1,2
+	 * statt 2 Bildschirmpixel auf einen eigenen. Die Uebersicht rechnet mit
+	 * k ohnehin von der Fensterbreite aus; die Einstellungsseiten bekommen
+	 * dadurch dieselben Proportionen wie die Kacheln daneben.
+	 */
+	@Override
+	protected float densityFactor() {
+		return 0.6F;
+	}
+
 	private static final float REF_W = 1487.0F;
 	private static final float REF_H = 756.0F;
 	/** Umrechnung Entwurfspixel -> logische Pixel. */

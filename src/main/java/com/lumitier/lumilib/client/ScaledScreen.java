@@ -65,6 +65,11 @@ public abstract class ScaledScreen extends Screen {
 	}
 
 	/** Faktor von eigenen auf Minecrafts GUI-Pixel. 1 heisst: wie GUI 2 auf 1080p. */
+	/** Faktor auf die Pixeldichte; kleiner = mehr eigene Pixel, feinere Oberflaeche. */
+	protected float densityFactor() {
+		return 1.0F;
+	}
+
 	public float uiScale() {
 		return scale;
 	}
@@ -114,6 +119,10 @@ public abstract class ScaledScreen extends Screen {
 			}
 			target = Math.max(1.0F, target);
 		}
+
+		// Dichte je Bildschirm: Das LumiLib-Menue zeichnet feiner (mehr
+		// eigene Pixel), damit Einstellungsseiten zur Launcher-Ansicht passen.
+		target = Math.max(1.0F, target * densityFactor());
 
 		int gui = Math.max(1, win.getScaleFactor());
 		this.scale = target / gui;
