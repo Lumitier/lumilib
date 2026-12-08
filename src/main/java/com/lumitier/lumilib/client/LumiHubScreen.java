@@ -1225,9 +1225,15 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		return true;
 	}
 
-	private void outline(DrawContext ctx, int x, int y, int w, int h, int r, int argb) {
-		Draw.roundedOutline(ctx, x, y, w, h, r, argb);
+	/** Umrandung ohne Treppen: aussen die Randfarbe, innen die Flaeche (deckend). */
+	private void outline(DrawContext ctx, int x, int y, int w, int h, int r, int argb, int inside, float width) {
+		rrect(ctx, x, y, w, h, r, argb);
+		int b = Math.max(1, Math.round(width));
+		rrect(ctx, x + b, y + b, w - 2 * b, h - 2 * b, Math.max(0, r - b), inside);
 	}
+
+	private static final int OC_BG = 0xFF1C2029;
+	private static final int OC_SIDE_BG = 0xFF161A20;
 
 	/** Fenster, Seitenleiste und Inhaltsbereich nach dem Entwurf. */
 	private void layoutLauncher() {
@@ -1266,7 +1272,6 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		Surface.shadowPanel(ctx, px, py, pw, ph, Theme.SHADOW_SPREAD, Theme.SHADOW_OFFSET, Theme.SHADOW);
 		Sdf.glass(ctx, px, py, pw, ph, r, Theme.GLASS_TINT);
 		rrect(ctx, px, py, pw, ph, r, OC_PANEL);
-		outline(ctx, px, py, pw, ph, r, 0x0FFFFFFF);
 
 		// Seitenleiste: links rund wie das Fenster, rechts gerade
 		rrect(ctx, sx, sy, sw + r, sh, r, OC_SIDEBAR);
@@ -1314,7 +1319,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		int kh = s(20);
 		int kx = x + w - s(14) - kw;
 		int ky = y + (s(42) - kh) / 2;
-		outline(ctx, kx, ky, kw, kh, s(8), 0x2EFFFFFF);
+		outline(ctx, kx, ky, kw, kh, s(8), 0xFF3A3F48, OC_SIDE_BG, k);
 		txtMid(ctx, kbd, kx + 7 * k, ky + kh / 2.0F, kpx, 0xFF7C8594, false);
 		y += s(42);
 
@@ -1549,10 +1554,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		this.sortX = headerRight() - sortW0;
 		this.sortY = by;
 		boolean overSort = Draw.inside(mouseX, mouseY, sortX, sortY, sortW, sortH);
-		if (overSort) {
-			rrect(ctx, sortX, sortY, sortW, sortH, s(8), 0x0FFFFFFF);
-		}
-		outline(ctx, sortX, sortY, sortW, sortH, s(8), 0x1FFFFFFF);
+		outline(ctx, sortX, sortY, sortW, sortH, s(8), 0xFF363B45, overSort ? 0xFF252A33 : OC_BG, k);
 		icon(ctx, "sort", sortX + 12 * k, headMid() - 8 * k, 16 * k, 0xFFC7CDD8);
 		txtMid(ctx, sortLabel, sortX + 37 * k, headMid(), spx, 0xFFC7CDD8, false);
 		icon(ctx, "open", sortX + sortW - 12 * k - 15 * k, headMid() - 7.5F * k, 15 * k, 0xFFC7CDD8);
@@ -1562,11 +1564,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		this.filterX = sortX - s(22) - filterW;
 		this.filterY = by;
 		boolean focused = this.search.focused();
-		rrect(ctx, filterX, filterY, filterW, filterH, s(8), 0x05FFFFFF);
-		outline(ctx, filterX, filterY, filterW, filterH, s(8), focused ? 0xFF5C78FF : OC_ACCENT);
-		if (k >= 0.7F) {
-			outline(ctx, filterX + 1, filterY + 1, filterW - 2, filterH - 2, s(8) - 1, focused ? 0x885C78FF : 0x553354FF);
-		}
+		outline(ctx, filterX, filterY, filterW, filterH, s(8), focused ? 0xFF5C78FF : OC_ACCENT, 0xFF1E232C, 1.5F * k);
 		icon(ctx, "filter", filterX + 12 * k, headMid() - 8 * k, 16 * k, 0xFF7D8696);
 		String q = this.search.text();
 		float fpx = 14.5F * k;
@@ -1721,10 +1719,9 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		pose.pushMatrix();
 		pose.translate(0.0F, -hover * 1.5F);
 		Surface.shadowCard(ctx, x, y, w, h, s(10), s(6), 0x40000000);
-		rrect(ctx, x, y, w, h, r, Anim.mix(0x10FFFFFF, 0x18FFFFFF, hover));
-		// Lichtverlauf: oben etwas heller
-		rrect(ctx, x, y, w, h / 2, r, 0x08FFFFFF);
-		outline(ctx, x, y, w, h, r, 0x12FFFFFF);
+		// Rand als zweite, eine Spur hellere Flaeche darunter - glatter als eine Linie.
+		rrect(ctx, x, y, w, h, r, 0x16FFFFFF);
+		rrect(ctx, x + 1, y + 1, w - 2, h - 2, r - 1, Anim.mix(0xFF262B35, 0xFF2C323D, hover));
 
 		boolean missing = mod.state() == HubEntry.State.MISSING;
 		int bar = s(38);

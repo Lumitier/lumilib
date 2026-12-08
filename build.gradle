@@ -115,7 +115,7 @@ jar {
 	// Dasselbe gilt fuer die Schrift Geist unter der SIL Open Font
 	// License. Die stand bisher auch nur im Projektordner.
 	from("LICENSE-sounds.txt")
-	from("LICENSE-Geist.txt")
+	from("LICENSE-Poppins.txt")
 }
 
 // ---------------------------------------------------------------------
