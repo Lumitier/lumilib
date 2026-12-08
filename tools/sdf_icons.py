@@ -93,6 +93,7 @@ ICONS = {
     "bell": "bell",
     "refresh": "refresh-cw",
     "external": "external-link",
+    "star_fill": "star-fill",
 }
 
 

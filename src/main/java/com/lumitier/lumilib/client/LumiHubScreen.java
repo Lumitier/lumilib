@@ -200,12 +200,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		// ZUERST: legt width/height auf die eigene Groesse (siehe
 		// ScaledScreen). Alles darunter rechnet damit.
 		super.init();
-		this.pw = Math.max(280, (int) (this.width * Metrics.PANEL_W));
-		this.ph = Math.max(180, (int) (this.height * Metrics.PANEL_H));
-		// Seitenleiste buendig am linken Rand, Inhalt mit Luft daneben -
-		// der Aufbau, den man aus Launcher-Menues wie OneClient kennt.
-		this.px = (this.width - this.pw) / 2;
-		this.py = (this.height - this.ph) / 2;
+		layoutLauncher();
 
 		// Die Klangschleife startet nicht mehr hier, sondern in
 		// HubSound.updateMusic - fuer jedes LumiLib-Fenster gleich.
@@ -219,36 +214,9 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 			this.openedAt = Anim.now();
 		}
 
-		int pad = Metrics.PAD;
-		this.sw = Math.max(116, (int) (this.pw * Metrics.SIDEBAR_W));
-		this.sx = this.px;
-		this.sy = this.py;
-		this.sh = this.ph;
-
-		this.cx = this.sx + this.sw + pad + 6;
-		this.cy = this.py + pad;
-		this.cw = this.px + this.pw - pad - 4 - this.cx;
-		this.ch = this.ph - pad * 2;
-
-		// Spaltenzahl: moeglichst drei, bei zu schmalem Fenster weniger.
-		this.cols = Metrics.CARD_COLS;
-		while (cols > 1
-			&& (cw - Metrics.CARD_GAP * (cols - 1)) / cols < Metrics.CARD_MIN_W) {
-			cols--;
-		}
-		this.colW = (cw - Metrics.CARD_GAP * (cols - 1)) / cols;
-
-
-		this.tileCols = Metrics.TILE_MAX_COLS;
-		while (tileCols > 1
-			&& (cw - Metrics.TILE_GAP * (tileCols - 1)) / tileCols < Metrics.TILE_MIN_W) {
-			tileCols--;
-		}
-		this.tileW = (cw - Metrics.TILE_GAP * (tileCols - 1)) / tileCols;
-		this.tileH = Math.round(this.tileW * Metrics.TILE_RATIO);
-
-		this.listTop = cy + Metrics.TITLE_H + 8;
-		this.listBottom = cy + ch;
+		// Spalten fuer die alten Karten (Updates-Seite) aus dem neuen Inhaltsbereich.
+		this.cols = 3;
+		this.colW = (cw - Metrics.CARD_GAP * 2) / 3;
 		this.scroll = 0;
 	}
 
@@ -374,34 +342,6 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		} finally {
 			pose.popMatrix();
 		}
-	}
-
-	private void renderPanel(DrawContext ctx, int mouseX, int mouseY) {
-
-		Surface.shadowPanel(ctx, px, py, pw, ph,
-			Theme.SHADOW_SPREAD, Theme.SHADOW_OFFSET, Theme.SHADOW);
-		// Ein Aufruf statt vier. Schlaegt der Shaderweg fehl, bleibt es
-		// bei den vier Sprites wie bisher - gleiches Bild, nur unschaerfer
-		// an den Ecken.
-		// Erst Glas mit Brechung, dann Glas ohne, dann die Sprites.
-		// Jede Stufe faengt die vorige auf - der Hub bleibt sichtbar,
-		// auch wenn die Grafikkarte beim Kopieren nicht mitspielt.
-		if (!Surface.refractPanel(ctx, px, py, pw, ph, Theme.PANEL)
-			&& !Surface.glassPanel(ctx, px, py, pw, ph, Theme.PANEL)) {
-			Surface.panel(ctx, px, py, pw, ph, Theme.PANEL);
-			Surface.innerPanel(ctx, px, py, pw, ph, Theme.INNER);
-			Surface.bevelPanel(ctx, px, py, pw, ph, Theme.BEVEL_LIGHT, Theme.BEVEL_DARK);
-			Surface.rimPanel(ctx, px, py, pw, ph, Theme.RIM);
-		}
-
-		// Seitenleiste: buendig, links rund wie das Fenster, rechts gerade.
-		Draw.roundedRect(ctx, sx, sy, sw, sh, 12, Theme.SIDEBAR);
-		ctx.fill(sx + sw - 12, sy, sx + sw, sy + sh, Theme.SIDEBAR);
-		Draw.vLine(ctx, sx + sw, sy, sh, Theme.DIVIDER);
-
-		renderNav(ctx, mouseX, mouseY);
-		renderContent(ctx, mouseX, mouseY);
-		// Kein super.render - das erledigt ScaledScreen nach diesem Aufruf.
 	}
 
 	/**
@@ -1219,277 +1159,240 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		return null;
 	}
 
-	private void renderOverview(DrawContext ctx, int mouseX, int mouseY) {
-		// Ueberschrift in der GROSSEN Staffel - ohne Groessenunterschied
-		// liest sich nichts als Hierarchie.
-		Text heading = Text.translatable("lumilib.nav.mods");
-		// cy+10, nicht cy+4: im Entwurf liegt die Tinte der Ueberschrift bei
-		// 63,5 (logisch), der alte Wert ergab 57. Die Suchpille bleibt bei
-		// cy+4 - im Entwurf gemessen 57,5, die sitzt also bereits richtig.
-		// Ueberschrift und Pille sind dort bewusst NICHT auf einer Linie.
-		int headY = cy + 6;
-		Ui.drawTop(ctx, this.textRenderer, Ui.titleOf(heading), titleX(), headY,
-			Ui.TOP_TITLE, Theme.TEXT);
-
-
-		// Suchfeld, buendig an der rechten Inhaltskante. Zeichnet sich
-		// selbst - Lupe, Beschriftung und Schreibmarke - und merkt sich
-		// dabei seine Lage fuer Klicks.
-		int fieldW = Math.min(Metrics.SEARCH_W, Math.max(80, cw / 3));
-		int fx = headerRight() - fieldW;
-		int fy = cy + (Metrics.TITLE_H - Metrics.SEARCH_H) / 2;
-		this.search.render(ctx, this.textRenderer, fx, fy,
-			fieldW, Metrics.SEARCH_H, mouseX, mouseY);
-		// Filterfeld mit Rand im Akzent, kraeftiger bei Fokus.
-		Draw.roundedOutline(ctx, fx, fy, fieldW, Metrics.SEARCH_H, Metrics.SEARCH_H / 2,
-			this.search.focused() ? Theme.TOGGLE_ON : (Theme.TOGGLE_ON & 0x00FFFFFF) | 0x88000000);
-
-		renderTabs(ctx, mouseX, mouseY);
-
-		int top = gridTop();
-		int rowStep = tileH + Metrics.TILE_GAP;
-		int rows = (cards.size() + tileCols - 1) / tileCols;
-		this.contentHeight = rows * rowStep;
-		int listH = listBottom - top;
-		int maxScroll = Math.max(0, contentHeight - listH);
-		if (scroll > maxScroll) {
-			scroll = maxScroll;
-		}
-
-		if (cards.isEmpty()) {
-			Text empty = Text.translatable("favorites".equals(tab)
-				? "lumilib.tabs.empty_favorites" : "lumilib.tabs.empty");
-			Ui.drawTop(ctx, this.textRenderer, Ui.text(Ui.fit(this.textRenderer, empty.getString(), cw)),
-				cx, top + 10, Ui.TOP_BODY, Theme.TEXT_MUTED);
-			return;
-		}
-
-		ctx.enableScissor(cx, top, cx + cw, listBottom);
-		Sdf.clip(new ScreenRect(cx, top, cw, listBottom - top));
-		for (int i = 0; i < cards.size(); i++) {
-			int bx = cx + (i % tileCols) * (tileW + Metrics.TILE_GAP);
-			int by = top + (i / tileCols) * rowStep - scroll;
-			if (by + tileH < top || by > listBottom) {
-				continue;
-			}
-			boolean hover = Draw.inside(mouseX, mouseY, bx, by, tileW, tileH)
-				&& mouseY >= top && mouseY < listBottom;
-			float amt = hover ? 1.0F : 0.0F;
-			if (i < this.cardHover.length) {
-				this.cardHover[i] = Anim.approach(this.cardHover[i], amt,
-					this.frameDt, Anim.HOVER_MS);
-				amt = this.cardHover[i];
-			}
-			drawTile(ctx, cards.get(i), bx, by, tileW, amt, mouseX, mouseY);
-		}
-		Sdf.clip(null);
-		ctx.disableScissor();
-	}
-
 	// ------------------------------------------------------------------
 	// Seitenleiste und Kopfzeile im Launcher-Aufbau
 	// ------------------------------------------------------------------
 
-	/** Klickflaechen der Seitenleiste: x, y, w, h und was der Klick tut. */
+
+	// ==================================================================
+	// LAUNCHER-LAYOUT (Polyfrost/OneClient-Aufbau, eigene Umsetzung)
+	//
+	// Alle Masse stammen aus einem Entwurf mit 1487 x 756 Pixeln und
+	// werden mit k = Fensterbreite / 1487 umgerechnet. So stimmen die
+	// Verhaeltnisse bei jeder Aufloesung und GUI-Groesse.
+	// ==================================================================
+
+	private static final float REF_W = 1487.0F;
+	private static final float REF_H = 756.0F;
+	/** Umrechnung Entwurfspixel -> logische Pixel. */
+	private float k = 1.0F;
+	private int s(float v) {
+		return Math.round(v * k);
+	}
+
+	private static final int OC_ACCENT = 0xFF3354FF;
+	private static final int OC_LOGO = 0xFF2F52FF;
+	private static final int OC_PANEL = 0xEB1B1F27;
+	private static final int OC_SIDEBAR = 0xF014191F;
+	private static final int OC_LINE = 0x12FFFFFF;
+	private static final int OC_TEXT = 0xFFE6E9F2;
+	private static final int OC_ROW = 0xFFC9CFDB;
+	private static final int OC_ICON = 0xFFB6BDCA;
+	private static final int OC_MUTED = 0xFF9AA2B0;
+	private static final int OC_FAINT = 0xFF6E7685;
+	private static final int OC_STAR = 0xFFFFD21F;
+
+	/** Text mit sichtbarer Oberkante bei top, in beliebiger Groesse. */
+	private void txt(DrawContext ctx, String str, float x, float top, float px, int argb, boolean bold) {
+		if (!com.lumitier.lumilib.client.gpu.SdfText.drawTop(ctx, str, x, top, px, argb, bold)) {
+			ctx.drawText(this.textRenderer, str, Math.round(x), Math.round(top), argb, false);
+		}
+	}
+
+	private float txtW(String str, float px, boolean bold) {
+		float w = com.lumitier.lumilib.client.gpu.SdfText.width(str, px, bold);
+		return w >= 0.0F ? w : this.textRenderer.getWidth(str);
+	}
+
+	private float capH(float px, boolean bold) {
+		com.lumitier.lumilib.client.gpu.SdfFont f = com.lumitier.lumilib.client.gpu.SdfText.font(bold);
+		return f == null ? 7.0F : f.capHeight(px);
+	}
+
+	/** Text senkrecht mittig auf centerY. */
+	private void txtMid(DrawContext ctx, String str, float x, float centerY, float px, int argb, boolean bold) {
+		txt(ctx, str, x, centerY - capH(px, bold) / 2.0F, px, argb, bold);
+	}
+
+	private void icon(DrawContext ctx, String name, float x, float y, float size, int argb) {
+		com.lumitier.lumilib.client.gpu.SdfIcons.draw(ctx, name, x, y, size, argb);
+	}
+
+	private boolean rrect(DrawContext ctx, int x, int y, int w, int h, int r, int argb) {
+		if (!Sdf.roundedRect(ctx, Sdf.Style.FLAT, x, y, w, h, r, argb)) {
+			Draw.roundedRect(ctx, x, y, w, h, r, argb);
+		}
+		return true;
+	}
+
+	private void outline(DrawContext ctx, int x, int y, int w, int h, int r, int argb) {
+		Draw.roundedOutline(ctx, x, y, w, h, r, argb);
+	}
+
+	/** Fenster, Seitenleiste und Inhaltsbereich nach dem Entwurf. */
+	private void layoutLauncher() {
+		float pwF = this.width * 0.775F;
+		float phF = pwF * (REF_H / REF_W);
+		if (phF > this.height * 0.92F) {
+			phF = this.height * 0.92F;
+			pwF = phF * (REF_W / REF_H);
+		}
+		this.pw = Math.round(pwF);
+		this.ph = Math.round(phF);
+		this.px = (this.width - this.pw) / 2;
+		this.py = (this.height - this.ph) / 2;
+		this.k = this.pw / REF_W;
+
+		this.sx = this.px;
+		this.sy = this.py;
+		this.sw = s(290);
+		this.sh = this.ph;
+
+		this.cx = this.sx + this.sw + s(26);
+		this.cy = this.py + s(26);
+		this.cw = this.px + this.pw - s(26) - this.cx;
+		this.ch = this.ph - s(26);
+
+		this.tileCols = 4;
+		this.tileW = (this.cw - s(21) * 3) / 4;
+		this.tileH = s(146);
+
+		this.listTop = cy + s(48) + s(14);
+		this.listBottom = py + ph - s(10);
+	}
+
+	private void renderPanel(DrawContext ctx, int mouseX, int mouseY) {
+		int r = s(22);
+		Surface.shadowPanel(ctx, px, py, pw, ph, Theme.SHADOW_SPREAD, Theme.SHADOW_OFFSET, Theme.SHADOW);
+		Sdf.glass(ctx, px, py, pw, ph, r, Theme.GLASS_TINT);
+		rrect(ctx, px, py, pw, ph, r, OC_PANEL);
+		outline(ctx, px, py, pw, ph, r, 0x0FFFFFFF);
+
+		// Seitenleiste: links rund wie das Fenster, rechts gerade
+		rrect(ctx, sx, sy, sw + r, sh, r, OC_SIDEBAR);
+		ctx.fill(sx + sw, sy + 1, sx + sw + r, sy + sh - 1, OC_PANEL);
+		ctx.fill(sx + sw, sy + 1, sx + sw + 1, sy + sh - 1, 0x0AFFFFFF);
+
+		renderNav(ctx, mouseX, mouseY);
+		renderContent(ctx, mouseX, mouseY);
+	}
+
+	// ------------------------------------------------------------------
+	// Seitenleiste
+	// ------------------------------------------------------------------
+
 	private record NavHit(int x, int y, int w, int h, String action) {}
 	private final List<NavHit> navHits = new ArrayList<>();
-	/** Zuletzt verlassene Mod-Seite - fuer den Vorwaerts-Pfeil. */
-	private String forwardId;
-	private static final int NAV_ROW = 22;
-	private static final int HEAD_BTN = 16;
 
-	/** Linke Kante des Seitentitels: hinter Zurueck- und Vorwaerts-Pfeil. */
-	private int titleX() {
-		return cx + HEAD_BTN * 2 + 14;
-	}
-
-	/** Rechte Kante fuer Felder der Kopfzeile: vor dem Schliessen-X. */
-	private int headerRight() {
-		return cx + cw - HEAD_BTN - 8;
-	}
-
-	private boolean canBack() {
-		return selectedId != null || showUpdates;
-	}
-
-	private boolean canForward() {
-		return selectedId == null && !showUpdates && forwardId != null;
-	}
-
-	/** Zurueck, Vorwaerts links neben dem Titel, Schliessen ganz rechts. */
-	private void renderHeaderNav(DrawContext ctx, int mouseX, int mouseY) {
-		int y = cy + (Metrics.TITLE_H - HEAD_BTN) / 2;
-		headButton(ctx, "back", cx, y, canBack(), mouseX, mouseY);
-		headButton(ctx, "forward", cx + HEAD_BTN + 6, y, canForward(), mouseX, mouseY);
-		headButton(ctx, "close", cx + cw - HEAD_BTN, y, true, mouseX, mouseY);
-	}
-
-	private void headButton(DrawContext ctx, String icon, int x, int y, boolean on, int mouseX, int mouseY) {
-		boolean over = on && Draw.inside(mouseX, mouseY, x, y, HEAD_BTN, HEAD_BTN);
-		if (over) {
-			Draw.roundedRect(ctx, x - 2, y - 2, HEAD_BTN + 4, HEAD_BTN + 4, 5, Theme.CARD_HOVER);
-		}
-		int pad = 3;
-		Surface.icon(ctx, Identifier.of(LumiLib.MOD_ID, icon), x + pad, y + pad, HEAD_BTN - pad * 2,
-			!on ? Theme.TEXT_FAINT : over ? Theme.TEXT : Theme.TEXT_MUTED);
-	}
-
-	private boolean clickHeaderNav(double mx, double my) {
-		int y = cy + (Metrics.TITLE_H - HEAD_BTN) / 2;
-		if (Draw.inside(mx, my, cx - 2, y - 2, HEAD_BTN + 4, HEAD_BTN + 4) && canBack()) {
-			if (SettingsList.inSubPage()) {
-				SettingsList.back();
-			} else {
-				forwardId = showUpdates ? "#updates" : selectedId;
-				selectedId = null;
-				showUpdates = false;
-			}
-			scroll = 0;
-			return true;
-		}
-		if (Draw.inside(mx, my, cx + HEAD_BTN + 4, y - 2, HEAD_BTN + 4, HEAD_BTN + 4) && canForward()) {
-			if ("#updates".equals(forwardId)) {
-				showUpdates = true;
-				updatesFetchedAt = 0L;
-			} else {
-				selectedId = forwardId;
-			}
-			forwardId = null;
-			scroll = 0;
-			return true;
-		}
-		if (Draw.inside(mx, my, cx + cw - HEAD_BTN - 2, y - 2, HEAD_BTN + 4, HEAD_BTN + 4)) {
-			close();
-			return true;
-		}
-		return false;
-	}
-
-	private static boolean ctrlDown() {
-		long w = net.minecraft.client.MinecraftClient.getInstance().getWindow().getHandle();
-		return org.lwjgl.glfw.GLFW.glfwGetKey(w, org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_CONTROL) == org.lwjgl.glfw.GLFW.GLFW_PRESS
-			|| org.lwjgl.glfw.GLFW.glfwGetKey(w, org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT_CONTROL) == org.lwjgl.glfw.GLFW.GLFW_PRESS
-			|| org.lwjgl.glfw.GLFW.glfwGetKey(w, org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_SUPER) == org.lwjgl.glfw.GLFW.GLFW_PRESS;
-	}
-
-	/** Wortmarke mit Sperrung - Buchstabe fuer Buchstabe, damit sie wie ein Logo steht. */
-	private void drawWordmark(DrawContext ctx, int x, int y) {
-		String word = "LUMILIB";
-		int cxw = x;
-		for (int i = 0; i < word.length(); i++) {
-			String ch = String.valueOf(word.charAt(i));
-			Ui.drawTop(ctx, this.textRenderer, Ui.head(ch), cxw, y, Ui.TOP_HEAD, Theme.TOGGLE_ON);
-			cxw += Ui.widthHead(this.textRenderer, ch) + 2;
-		}
-	}
-
-	/**
-	 * Seitenleiste: Wortmarke, Suche, dann Abschnitte mit Seiten - nicht mehr
-	 * die Liste aller Mods (die stehen als Kacheln rechts). Unten das Konto.
-	 */
 	private void renderNav(DrawContext ctx, int mouseX, int mouseY) {
 		this.navHits.clear();
-		int x = sx + 12;
-		int w = sw - 24;
-		int y = sy + 16;
+		int x = sx + s(22);
+		int w = sw - s(44);
 
-		drawWordmark(ctx, x + 4, y);
-		y += 30;
-
-		// Suche mit Tastenkuerzel
-		boolean overSearch = Draw.inside(mouseX, mouseY, x, y, w, NAV_ROW);
-		if (overSearch) {
-			Draw.roundedRect(ctx, x, y, w, NAV_ROW, 6, Theme.CARD_HOVER);
+		// Wortmarke, mittig, gesperrt
+		String word = "LUMILIB";
+		float lpx = 27 * k;
+		float spacing = 2.4F * k;
+		float ww = 0;
+		for (int i = 0; i < word.length(); i++) {
+			ww += txtW(String.valueOf(word.charAt(i)), lpx, true) + (i < word.length() - 1 ? spacing : 0);
 		}
-		Surface.icon(ctx, Identifier.of(LumiLib.MOD_ID, "search"), x + 7, y + (NAV_ROW - 10) / 2, 10, Theme.TEXT_MUTED);
-		Ui.drawCenteredIn(ctx, this.textRenderer, Ui.text(Text.translatable("lumilib.search").getString()),
-			x + 24, y, NAV_ROW, Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY, Theme.TEXT_MUTED);
+		float lx = sx + (sw - ww) / 2.0F;
+		float ly = sy + 34 * k + (40 * k - capH(lpx, true)) / 2.0F;
+		for (int i = 0; i < word.length(); i++) {
+			String ch = String.valueOf(word.charAt(i));
+			txt(ctx, ch, lx, ly, lpx, OC_LOGO, true);
+			lx += txtW(ch, lpx, true) + spacing;
+		}
+
+		int y = sy + s(108);
+		// Suche
+		navRowOC(ctx, x, y, w, "search", Text.translatable("lumilib.search").getString(), false, 0, "search", mouseX, mouseY);
 		String kbd = "Ctrl K";
-		int kw = Ui.widthSmall(this.textRenderer, kbd) + 8;
-		int kx = x + w - kw - 4;
-		// Nur, wenn es neben "Suchen" Platz hat - sonst ueberlappt es.
-		if (kx > x + 24 + Ui.width(this.textRenderer, Text.translatable("lumilib.search").getString()) + 6) {
-			Draw.roundedOutline(ctx, kx, y + 5, kw, NAV_ROW - 10, 4, Theme.DIVIDER);
-			Ui.drawCenteredIn(ctx, this.textRenderer, Ui.small(kbd), kx + 4, y + 5, NAV_ROW - 10,
-				Ui.SMALL_H, Ui.SMALL_D, Ui.TOP_SMALL, Theme.TEXT_FAINT);
-		}
-		this.navHits.add(new NavHit(x, y, w, NAV_ROW, "search"));
-		y += NAV_ROW + 12;
+		float kpx = 11.5F * k;
+		int kw = Math.round(txtW(kbd, kpx, false) + 14 * k);
+		int kh = s(20);
+		int kx = x + w - s(14) - kw;
+		int ky = y + (s(42) - kh) / 2;
+		outline(ctx, kx, ky, kw, kh, s(8), 0x2EFFFFFF);
+		txtMid(ctx, kbd, kx + 7 * k, ky + kh / 2.0F, kpx, 0xFF7C8594, false);
+		y += s(42);
 
-		// Abschnitt: Mods & Einstellungen
-		y = navSection(ctx, x, y, "lumilib.nav.section_mods");
+		y = navSectionOC(ctx, x, y + s(22), w, "lumilib.nav.section_mods");
 		boolean overview = selectedId == null && !showUpdates;
-		y = navRow(ctx, x, y, w, "sliders", "lumilib.nav.mods", overview && !"favorites".equals(tab), 0, "mods", mouseX, mouseY);
-		y = navRow(ctx, x, y, w, "star", "lumilib.nav.favorites", overview && "favorites".equals(tab),
-			LumiLib.cfg.pinned.size(), "favorites", mouseX, mouseY);
+		y = navRowOC(ctx, x, y, w, "sliders", Text.translatable("lumilib.nav.mods").getString(),
+			overview && !"favorites".equals(tab), 0, "mods", mouseX, mouseY);
+		y = navRowOC(ctx, x, y, w, "star", Text.translatable("lumilib.nav.favorites").getString(),
+			overview && "favorites".equals(tab), 0, "favorites", mouseX, mouseY);
 		if (FabricLoader.getInstance().isModLoaded("modmenu")) {
-			y = navRow(ctx, x, y, w, "download", "lumilib.nav.updates", showUpdates, updateCount(), "updates", mouseX, mouseY);
+			y = navRowOC(ctx, x, y, w, "download", Text.translatable("lumilib.nav.updates").getString(),
+				showUpdates, updateCount(), "updates", mouseX, mouseY);
 		}
-		y += 10;
-
-		// Abschnitt: LumiLib
-		y = navSection(ctx, x, y, "lumilib.nav.section_lumilib");
-		y = navRow(ctx, x, y, w, "settings", "lumilib.nav.settings", "lumilib".equals(selectedId), 0, "settings", mouseX, mouseY);
-		y = navRow(ctx, x, y, w, "globe", "lumilib.nav.website", false, 0, "website", mouseX, mouseY);
+		y = navSectionOC(ctx, x, y + s(22), w, "lumilib.nav.section_lumilib");
+		y = navRowOC(ctx, x, y, w, "settings", Text.translatable("lumilib.nav.settings").getString(),
+			"lumilib".equals(selectedId), 0, "settings", mouseX, mouseY);
+		navRowOC(ctx, x, y, w, "globe", Text.translatable("lumilib.nav.website").getString(),
+			false, 0, "website", mouseX, mouseY);
 
 		// Konto unten
-		int fh = 34;
-		int fy = sy + sh - fh - 8;
-		Draw.hLine(ctx, x, fy - 6, w, Theme.DIVIDER);
-		int head = 18;
-		int mid = fy + fh / 2;
+		int fy = sy + sh - s(18) - s(34);
+		ctx.fill(x, fy - s(14), x + w, fy - s(14) + 1, 0x0FFFFFFF);
+		int av = s(34);
+		int ax = x + s(8);
 		if (LumiLib.cfg.showSession) {
-			PlayerSkinDrawer.draw(ctx, sessionSkin(), x + 2, mid - head / 2, head);
+			PlayerSkinDrawer.draw(ctx, sessionSkin(), ax, fy, av);
 		} else {
 			Identifier loaderTex = LoaderIcon.get();
 			if (loaderTex != null) {
-				ctx.drawTexture(RenderPipelines.GUI_TEXTURED, loaderTex, x + 2, mid - head / 2, 0.0F, 0.0F,
-					head, head, head, head);
+				ctx.drawTexture(RenderPipelines.GUI_TEXTURED, loaderTex, ax, fy, 0.0F, 0.0F, av, av, av, av);
 			}
 		}
-		int tx = x + head + 10;
-		int infoX = x + w - 12;
 		String name = LumiLib.cfg.showSession ? LumiLib.sessionName() : "LumiLib " + LumiLib.version();
-		int blockH = Ui.advance(Ui.BODY_H, Ui.BODY_D, 2) + Ui.SMALL_H;
-		int tTop = mid - blockH / 2;
-		Ui.drawTop(ctx, this.textRenderer, Ui.bold(Ui.fitBold(this.textRenderer, name, infoX - tx - 6)),
-			tx, tTop, Ui.TOP_BODY, Theme.TEXT);
-		Ui.drawTop(ctx, this.textRenderer, Ui.small("Fabric " + LumiLib.minecraftVersion()),
-			tx, tTop + Ui.advance(Ui.BODY_H, Ui.BODY_D, 2), Ui.TOP_SMALL, Theme.TEXT_FAINT);
-		boolean overInfo = Draw.inside(mouseX, mouseY, infoX - 2, mid - 7, 14, 14);
-		Surface.icon(ctx, Identifier.of(LumiLib.MOD_ID, "info"), infoX, mid - 5, 10,
-			overInfo ? Theme.TEXT : Theme.TEXT_FAINT);
-		this.navHits.add(new NavHit(infoX - 2, mid - 7, 14, 14, "info"));
+		float tx = ax + av + 12 * k;
+		txt(ctx, name, tx, fy + 4 * k, 15 * k, OC_TEXT, false);
+		txt(ctx, "Fabric " + LumiLib.minecraftVersion(), tx, fy + 22 * k, 12 * k, 0xFF8A93A1, false);
+		int isz = s(19);
+		int ix = x + w - s(8) - isz;
+		int iy = fy + (av - isz) / 2;
+		boolean overInfo = Draw.inside(mouseX, mouseY, ix - 3, iy - 3, isz + 6, isz + 6);
+		icon(ctx, "info", ix, iy, isz, overInfo ? OC_TEXT : OC_MUTED);
+		this.navHits.add(new NavHit(ix - 3, iy - 3, isz + 6, isz + 6, "info"));
 	}
 
-	private int navSection(DrawContext ctx, int x, int y, String key) {
+	private int navSectionOC(DrawContext ctx, int x, int y, int w, String key) {
 		String label = Text.translatable(key).getString().toUpperCase(Locale.ROOT);
-		Ui.drawTop(ctx, this.textRenderer, Ui.small(label), x + 4, y, Ui.TOP_SMALL, Theme.TEXT_FAINT);
-		return y + Ui.SMALL_H + 8;
+		float px = 11.5F * k;
+		txt(ctx, label, x + 6 * k, y, px, 0xFF8D95A3, false);
+		float c = capH(px, false);
+		icon(ctx, "open", x + w - s(6) - s(14), y + c / 2.0F - 7 * k, 14 * k, 0xFF6C7480);
+		return y + Math.round(c) + s(16);
 	}
 
-	private int navRow(DrawContext ctx, int x, int y, int w, String icon, String key, boolean selected,
-	                   int count, String action, int mouseX, int mouseY) {
-		boolean over = Draw.inside(mouseX, mouseY, x, y, w, NAV_ROW);
+	private int navRowOC(DrawContext ctx, int x, int y, int w, String iconName, String label, boolean selected,
+	                     int count, String action, int mouseX, int mouseY) {
+		int h = s(42);
+		boolean over = Draw.inside(mouseX, mouseY, x, y, w, h);
 		if (selected) {
-			Draw.roundedRect(ctx, x, y, w, NAV_ROW, 6, Theme.TOGGLE_ON);
+			Surface.shadowCard(ctx, x, y + 2, w, h, 6, 3, 0x553354FF);
+			rrect(ctx, x, y, w, h, s(9), OC_ACCENT);
 		} else if (over) {
-			Draw.roundedRect(ctx, x, y, w, NAV_ROW, 6, Theme.CARD_HOVER);
+			rrect(ctx, x, y, w, h, s(9), 0x0FFFFFFF);
 		}
-		int fg = selected ? 0xFFFFFFFF : over ? Theme.TEXT : Theme.TEXT_MUTED;
-		Surface.icon(ctx, Identifier.of(LumiLib.MOD_ID, icon), x + 7, y + (NAV_ROW - 11) / 2, 11, fg);
-		Ui.drawCenteredIn(ctx, this.textRenderer, Ui.text(Text.translatable(key).getString()),
-			x + 25, y, NAV_ROW, Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY, fg);
+		int fg = selected ? 0xFFFFFFFF : over ? OC_TEXT : OC_ROW;
+		float is = 19 * k;
+		icon(ctx, iconName, x + 14 * k, y + (h - is) / 2.0F, is, selected ? 0xFFFFFFFF : over ? OC_TEXT : OC_ICON);
+		txtMid(ctx, label, x + 50 * k, y + h / 2.0F, 15.5F * k, fg, false);
 		if (count > 0) {
 			String c = Integer.toString(count);
-			int cw0 = Ui.widthSmall(this.textRenderer, c) + 10;
-			int bx = x + w - cw0 - 5;
-			Draw.roundedRect(ctx, bx, y + 5, cw0, NAV_ROW - 10, 6, selected ? 0x33FFFFFF : Theme.ACCENT_SOFT);
-			Ui.drawCenteredIn(ctx, this.textRenderer, Ui.small(c), bx + 5, y + 5, NAV_ROW - 10,
-				Ui.SMALL_H, Ui.SMALL_D, Ui.TOP_SMALL, selected ? 0xFFFFFFFF : Theme.TEXT);
+			float cpx = 11.5F * k;
+			int cw0 = Math.round(txtW(c, cpx, false) + 14 * k);
+			int ch0 = s(20);
+			int bx = x + w - s(12) - cw0;
+			rrect(ctx, bx, y + (h - ch0) / 2, cw0, ch0, ch0 / 2, selected ? 0x33FFFFFF : 0x333354FF);
+			txtMid(ctx, c, bx + 7 * k, y + h / 2.0F, cpx, 0xFFFFFFFF, false);
 		}
-		this.navHits.add(new NavHit(x, y, w, NAV_ROW, action));
-		return y + NAV_ROW + 3;
+		this.navHits.add(new NavHit(x, y, w, h, action));
+		return y + h;
 	}
 
 	private boolean clickNav(double mx, double my) {
@@ -1536,9 +1439,339 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		return false;
 	}
 
-	/** Oberkante der Kacheln: unter der Reiterzeile. */
+	// ------------------------------------------------------------------
+	// Kopfzeile
+	// ------------------------------------------------------------------
+
+	/** Zuletzt verlassene Seite - fuer den Vorwaerts-Pfeil. */
+	private String forwardId;
+	private int filterX, filterY, filterW, filterH;
+
+	private int titleX() {
+		return cx + s(20) + s(22) + s(20) + s(18);
+	}
+
+	private int headerRight() {
+		return cx + cw - s(20) - s(22);
+	}
+
+	private boolean canBack() {
+		return selectedId != null || showUpdates;
+	}
+
+	private boolean canForward() {
+		return selectedId == null && !showUpdates && forwardId != null;
+	}
+
+	private float headMid() {
+		return cy + 24 * k;
+	}
+
+	private void renderHeaderNav(DrawContext ctx, int mouseX, int mouseY) {
+		float sz = 20 * k;
+		float y = headMid() - sz / 2.0F;
+		headIcon(ctx, "back", cx, y, sz, canBack(), mouseX, mouseY);
+		headIcon(ctx, "forward", cx + 42 * k, y, sz, canForward(), mouseX, mouseY);
+		headIcon(ctx, "close", cx + cw - sz, y, sz, true, mouseX, mouseY);
+	}
+
+	private void headIcon(DrawContext ctx, String name, float x, float y, float sz, boolean on, int mouseX, int mouseY) {
+		boolean over = on && Draw.inside(mouseX, mouseY, Math.round(x) - 4, Math.round(y) - 4, Math.round(sz) + 8, Math.round(sz) + 8);
+		if (over) {
+			rrect(ctx, Math.round(x) - 5, Math.round(y) - 5, Math.round(sz) + 10, Math.round(sz) + 10, s(8), 0x14FFFFFF);
+		}
+		icon(ctx, name, x, y, sz, !on ? 0xFF4A515E : over ? OC_TEXT : 0xFF8F97A6);
+	}
+
+	private boolean clickHeaderNav(double mx, double my) {
+		int sz = s(20);
+		int y = Math.round(headMid() - sz / 2.0F);
+		if (Draw.inside(mx, my, cx - 5, y - 5, sz + 10, sz + 10) && canBack()) {
+			if (SettingsList.inSubPage()) {
+				SettingsList.back();
+			} else {
+				forwardId = showUpdates ? "#updates" : selectedId;
+				selectedId = null;
+				showUpdates = false;
+			}
+			scroll = 0;
+			return true;
+		}
+		int fx = cx + s(42);
+		if (Draw.inside(mx, my, fx - 5, y - 5, sz + 10, sz + 10) && canForward()) {
+			if ("#updates".equals(forwardId)) {
+				showUpdates = true;
+				updatesFetchedAt = 0L;
+			} else {
+				selectedId = forwardId;
+			}
+			forwardId = null;
+			scroll = 0;
+			return true;
+		}
+		if (Draw.inside(mx, my, cx + cw - sz - 5, y - 5, sz + 10, sz + 10)) {
+			close();
+			return true;
+		}
+		return false;
+	}
+
+	private static boolean ctrlDown() {
+		long w = net.minecraft.client.MinecraftClient.getInstance().getWindow().getHandle();
+		return org.lwjgl.glfw.GLFW.glfwGetKey(w, org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_CONTROL) == org.lwjgl.glfw.GLFW.GLFW_PRESS
+			|| org.lwjgl.glfw.GLFW.glfwGetKey(w, org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT_CONTROL) == org.lwjgl.glfw.GLFW.GLFW_PRESS
+			|| org.lwjgl.glfw.GLFW.glfwGetKey(w, org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_SUPER) == org.lwjgl.glfw.GLFW.GLFW_PRESS;
+	}
+
+	// ------------------------------------------------------------------
+	// Uebersicht: Titel, Filter, Sortierung, Reiter, Kacheln
+	// ------------------------------------------------------------------
+
+	private record TileHit(int x, int y, int w, int h, String id) {}
+	private final List<TileHit> tileHits = new ArrayList<>();
+
 	private int gridTop() {
-		return listTop + Metrics.TABS_H + 8;
+		return cy + s(48) + s(20) + s(37) + s(21);
+	}
+
+	private void renderOverview(DrawContext ctx, int mouseX, int mouseY) {
+		// Titel
+		txtMid(ctx, Text.translatable("lumilib.nav.mods").getString(), titleX(), headMid(), 26 * k, OC_TEXT, false);
+
+		// Sortierung (rechts) und Filterfeld davor - wie im Entwurf: Filter, dann Sortierung, dann X
+		String sortLabel = Text.translatable(SORT_KEYS[sortMode]).getString();
+		float spx = 14 * k;
+		int sortW0 = Math.round(12 * k + 16 * k + 9 * k + txtW(sortLabel, spx, false) + 9 * k + 15 * k + 12 * k);
+		int bh = s(36);
+		int by = Math.round(headMid() - bh / 2.0F);
+		this.sortW = sortW0;
+		this.sortH = bh;
+		this.sortX = headerRight() - sortW0;
+		this.sortY = by;
+		boolean overSort = Draw.inside(mouseX, mouseY, sortX, sortY, sortW, sortH);
+		if (overSort) {
+			rrect(ctx, sortX, sortY, sortW, sortH, s(8), 0x0FFFFFFF);
+		}
+		outline(ctx, sortX, sortY, sortW, sortH, s(8), 0x1FFFFFFF);
+		icon(ctx, "sort", sortX + 12 * k, headMid() - 8 * k, 16 * k, 0xFFC7CDD8);
+		txtMid(ctx, sortLabel, sortX + 37 * k, headMid(), spx, 0xFFC7CDD8, false);
+		icon(ctx, "open", sortX + sortW - 12 * k - 15 * k, headMid() - 7.5F * k, 15 * k, 0xFFC7CDD8);
+
+		this.filterW = s(252);
+		this.filterH = bh;
+		this.filterX = sortX - s(22) - filterW;
+		this.filterY = by;
+		boolean focused = this.search.focused();
+		rrect(ctx, filterX, filterY, filterW, filterH, s(8), 0x05FFFFFF);
+		outline(ctx, filterX, filterY, filterW, filterH, s(8), focused ? 0xFF5C78FF : OC_ACCENT);
+		if (k >= 0.7F) {
+			outline(ctx, filterX + 1, filterY + 1, filterW - 2, filterH - 2, s(8) - 1, focused ? 0x885C78FF : 0x553354FF);
+		}
+		icon(ctx, "filter", filterX + 12 * k, headMid() - 8 * k, 16 * k, 0xFF7D8696);
+		String q = this.search.text();
+		float fpx = 14.5F * k;
+		float qx = filterX + 38 * k;
+		if (q.isEmpty() && !focused) {
+			txtMid(ctx, Text.translatable("lumilib.nav.filter").getString(), qx, headMid(), fpx, 0xFF7D8696, false);
+		} else {
+			txtMid(ctx, q, qx, headMid(), fpx, OC_TEXT, false);
+			if (focused && (System.currentTimeMillis() / 530L) % 2L == 0L) {
+				float cxp = qx + txtW(q, fpx, false) + 1;
+				ctx.fill(Math.round(cxp), Math.round(headMid() - 8 * k), Math.round(cxp) + 1, Math.round(headMid() + 8 * k), OC_TEXT);
+			}
+		}
+
+		renderTabs(ctx, mouseX, mouseY);
+
+		// Kacheln
+		this.tileHits.clear();
+		int top = gridTop();
+		int gapX = s(21);
+		int gapY = s(22);
+		int rows = (cards.size() + tileCols - 1) / tileCols;
+		this.contentHeight = rows * (tileH + gapY);
+		int maxScroll = Math.max(0, contentHeight - (listBottom - top));
+		if (scroll > maxScroll) {
+			scroll = maxScroll;
+		}
+		if (cards.isEmpty()) {
+			String empty = Text.translatable("favorites".equals(tab) ? "lumilib.tabs.empty_favorites" : "lumilib.tabs.empty").getString();
+			txt(ctx, empty, cx, top + 10 * k, 15 * k, OC_MUTED, false);
+			return;
+		}
+		ctx.enableScissor(cx - 8, top - 6, cx + cw + 8, listBottom);
+		Sdf.clip(new ScreenRect(cx - 8, top - 6, cw + 16, listBottom - top + 6));
+		for (int i = 0; i < cards.size(); i++) {
+			int bx = cx + (i % tileCols) * (tileW + gapX);
+			int by0 = top + (i / tileCols) * (tileH + gapY) - scroll;
+			if (by0 + tileH < top || by0 > listBottom) {
+				continue;
+			}
+			boolean hover = Draw.inside(mouseX, mouseY, bx, by0, tileW, tileH) && mouseY >= top && mouseY < listBottom;
+			float amt = hover ? 1.0F : 0.0F;
+			if (i < this.cardHover.length) {
+				this.cardHover[i] = Anim.approach(this.cardHover[i], amt, this.frameDt, Anim.HOVER_MS);
+				amt = this.cardHover[i];
+			}
+			drawTile(ctx, cards.get(i), bx, by0, tileW, amt, mouseX, mouseY);
+			this.tileHits.add(new TileHit(bx, by0, tileW, tileH, cards.get(i).id()));
+		}
+		Sdf.clip(null);
+		ctx.disableScissor();
+	}
+
+	private void renderTabs(DrawContext ctx, int mouseX, int mouseY) {
+		this.tabHits.clear();
+		this.tabIds.clear();
+		List<String> ids = new ArrayList<>();
+		ids.add("all");
+		ids.add("favorites");
+		ids.addAll(com.lumitier.lumilib.api.LumiCatalog.CATEGORIES);
+
+		int y = cy + s(48) + s(20);
+		int h = s(37);
+		float x = cx;
+		float tpx = 15 * k;
+		float cpx = 11.5F * k;
+		for (String id : ids) {
+			int n = 0;
+			for (HubEntry e : this.visible) {
+				if (inTab(e, id)) {
+					n++;
+				}
+			}
+			if (n == 0 && !"all".equals(id) && !"favorites".equals(id)) {
+				continue;
+			}
+			String label = Text.translatable("lumilib.tabs." + id).getString();
+			String count = Integer.toString(n);
+			boolean on = id.equals(tab);
+			float lw = txtW(label, tpx, false);
+			float cwid = txtW(count, cpx, false);
+			float w = 13 * k + lw + 8 * k + cwid + 13 * k;
+			if (x + w > cx + cw) {
+				break;
+			}
+			boolean over = Draw.inside(mouseX, mouseY, Math.round(x), y, Math.round(w), h);
+			float mid = y + 9 * k + capH(tpx, false) / 2.0F + 2 * k;
+			txtMid(ctx, label, x + 13 * k, mid, tpx, on || over ? 0xFFFFFFFF : OC_MUTED, false);
+			txt(ctx, count, x + 13 * k + lw + 8 * k, mid + capH(tpx, false) / 2.0F - capH(cpx, false), cpx,
+				on ? 0xFFB4BBC8 : OC_FAINT, false);
+			if (on) {
+				ctx.fill(Math.round(x), y + h - s(2), Math.round(x + w), y + h, OC_ACCENT);
+			}
+			this.tabHits.add(new int[] { Math.round(x), y, Math.round(w), h });
+			this.tabIds.add(id);
+			x += w + 6 * k;
+		}
+		ctx.fill(cx, y + h, cx + cw, y + h + 1, OC_LINE);
+	}
+
+	private boolean clickTabs(double mx, double my) {
+		for (int i = 0; i < tabHits.size(); i++) {
+			int[] r = tabHits.get(i);
+			if (Draw.inside(mx, my, r[0], r[1], r[2], r[3])) {
+				tab = tabIds.get(i);
+				this.scroll = 0;
+				this.cards = tabbed(this.visible);
+				return true;
+			}
+		}
+		if (Draw.inside(mx, my, sortX, sortY, sortW, sortH)) {
+			sortMode = (sortMode + 1) % SORT_KEYS.length;
+			this.cards = tabbed(this.visible);
+			return true;
+		}
+		if (Draw.inside(mx, my, filterX, filterY, filterW, filterH)) {
+			this.search.setFocused(true);
+			return true;
+		}
+		return false;
+	}
+
+	/** Klick auf eine Kachel: Stern merkt, sonst Seite der Mod oeffnen. */
+	private boolean clickTiles(double mx, double my) {
+		for (TileHit t : this.tileHits) {
+			if (!Draw.inside(mx, my, t.x(), t.y(), t.w(), t.h()) || my < gridTop() || my >= listBottom) {
+				continue;
+			}
+			if (Draw.inside(mx, my, t.x(), t.y(), s(36), s(36))) {
+				togglePin(t.id());
+				this.visible = filtered();
+				this.cards = tabbed(this.visible);
+				return true;
+			}
+			selectedId = t.id();
+			showUpdates = false;
+			scroll = 0;
+			return true;
+		}
+		return false;
+	}
+
+	/**
+	 * Kachel: helle Glaskarte, Symbol mittig, Name auf dem Akzent-Balken.
+	 * Punkt oben rechts (blau leuchtend = an LumiLib angebunden), Stern oben
+	 * links fuer Favoriten. Fehlende Mods mit grauem Balken.
+	 */
+	private void drawTile(DrawContext ctx, HubEntry mod, int x, int y, int w, float hover, int mouseX, int mouseY) {
+		int h = this.tileH;
+		int r = s(14);
+		var pose = ctx.getMatrices();
+		pose.pushMatrix();
+		pose.translate(0.0F, -hover * 1.5F);
+		Surface.shadowCard(ctx, x, y, w, h, s(10), s(6), 0x40000000);
+		rrect(ctx, x, y, w, h, r, Anim.mix(0x10FFFFFF, 0x18FFFFFF, hover));
+		// Lichtverlauf: oben etwas heller
+		rrect(ctx, x, y, w, h / 2, r, 0x08FFFFFF);
+		outline(ctx, x, y, w, h, r, 0x12FFFFFF);
+
+		boolean missing = mod.state() == HubEntry.State.MISSING;
+		int bar = s(38);
+		int artH = h - bar;
+		int isz = s(51);
+		drawModIcon(ctx, mod, x + (w - isz) / 2, y + (artH - isz) / 2, isz);
+
+		int barColor = missing ? 0xFF303440 : OC_ACCENT;
+		rrect(ctx, x, y + h - bar, w, bar, r, barColor);
+		ctx.fill(x, y + h - bar, x + w, y + h - bar + r, barColor);
+		String name = mod.name().getString();
+		float npx = 14.5F * k;
+		while (txtW(name, npx, false) > w - 16 * k && name.length() > 3) {
+			name = name.substring(0, name.length() - 2) + "…";
+			if (name.endsWith("……")) {
+				name = name.substring(0, name.length() - 1);
+			}
+		}
+		float nw = txtW(name, npx, false);
+		txtMid(ctx, name, x + (w - nw) / 2.0F, y + h - bar / 2.0F, npx, missing ? OC_MUTED : 0xFFFFFFFF, false);
+
+		// Punkt oben rechts, mit Schein wenn angebunden
+		boolean on = mod.state() == HubEntry.State.REGISTERED;
+		int dcx = x + w - s(18);
+		int dcy = y + s(18);
+		if (on) {
+			Draw.dot(ctx, dcx, dcy, Math.max(3, s(9)), 0x302F52FF);
+			Draw.dot(ctx, dcx, dcy, Math.max(2, s(6)), 0x602F52FF);
+		}
+		Draw.dot(ctx, dcx, dcy, Math.max(2, s(4)), on ? 0xFF2F52FF : 0xFF4D525E);
+
+		// Stern oben links
+		boolean pinned = LumiLib.cfg.pinned.contains(mod.id());
+		if (pinned || hover > 0.5F) {
+			float ssz = 16 * k;
+			float stx = x + 11 * k;
+			float sty = y + 10 * k;
+			if (pinned) {
+				Draw.dot(ctx, Math.round(stx + ssz / 2), Math.round(sty + ssz / 2), Math.max(3, s(11)), 0x22FFD21F);
+			}
+			boolean overStar = Draw.inside(mouseX, mouseY, x, y, s(36), s(36));
+			icon(ctx, "star", stx, sty, ssz, pinned ? OC_STAR : overStar ? OC_TEXT : 0xFF6E7685);
+			if (pinned) {
+				icon(ctx, "star_fill", stx, sty, ssz, OC_STAR);
+			}
+		}
+		pose.popMatrix();
 	}
 
 	/** Reiter, Sortierung - und die gefilterte, sortierte Kachelliste. */
@@ -1563,148 +1796,6 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 			case "favorites" -> LumiLib.cfg.pinned.contains(e.id());
 			default -> t.equals(com.lumitier.lumilib.api.LumiCatalog.category(e.id()));
 		};
-	}
-
-	/**
-	 * Die Reiterzeile: Alle, Favoriten, dann jede Kategorie mit mindestens
-	 * einer Mod - je mit Anzahl. Rechts die Sortierung, ein Klick schaltet
-	 * weiter. Der offene Reiter ist hell und unterstrichen, im Akzent.
-	 */
-	private void renderTabs(DrawContext ctx, int mouseX, int mouseY) {
-		this.tabHits.clear();
-		this.tabIds.clear();
-		List<String> ids = new ArrayList<>();
-		ids.add("all");
-		ids.add("favorites");
-		ids.addAll(com.lumitier.lumilib.api.LumiCatalog.CATEGORIES);
-
-		int y = listTop;
-		int h = Metrics.TABS_H;
-		int x = cx;
-
-		// Sortierung in der Kopfzeile, links neben dem Filterfeld:
-		// Symbol, Beschriftung, Pfeil - umrandet wie ein Auswahlfeld.
-		String sortLabel = Text.translatable(SORT_KEYS[sortMode]).getString();
-		int sw = 10 + 10 + 6 + Ui.widthSmall(this.textRenderer, sortLabel) + 6 + 8 + 8;
-		int fieldW = Math.min(Metrics.SEARCH_W, Math.max(80, cw / 3));
-		this.sortW = sw;
-		this.sortH = Metrics.SEARCH_H;
-		this.sortX = headerRight() - fieldW - 8 - sw;
-		this.sortY = cy + (Metrics.TITLE_H - Metrics.SEARCH_H) / 2;
-		boolean overSort = Draw.inside(mouseX, mouseY, sortX, sortY, sortW, sortH);
-		if (overSort) {
-			Draw.roundedRect(ctx, sortX, sortY, sortW, sortH, sortH / 2, Theme.CARD_HOVER);
-		}
-		Draw.roundedOutline(ctx, sortX, sortY, sortW, sortH, sortH / 2, Theme.DIVIDER);
-		int fg = overSort ? Theme.TEXT : Theme.TEXT_MUTED;
-		Surface.icon(ctx, Identifier.of(LumiLib.MOD_ID, "sort"), sortX + 9, sortY + (sortH - 10) / 2, 10, fg);
-		Ui.drawCenteredIn(ctx, this.textRenderer, Ui.small(sortLabel), sortX + 25, sortY, sortH,
-			Ui.SMALL_H, Ui.SMALL_D, Ui.TOP_SMALL, fg);
-		Surface.icon(ctx, Identifier.of(LumiLib.MOD_ID, "open"), sortX + sw - 17, sortY + (sortH - 8) / 2, 8, Theme.TEXT_FAINT);
-
-		// Reiter: Beschriftung, dahinter leise die Anzahl. Der offene ist
-		// hell und im Akzent unterstrichen.
-		for (String id : ids) {
-			int n = 0;
-			for (HubEntry e : this.visible) {
-				if (inTab(e, id)) {
-					n++;
-				}
-			}
-			if (n == 0 && !"all".equals(id) && !"favorites".equals(id)) {
-				continue;
-			}
-			String label = Text.translatable("lumilib.tabs." + id).getString();
-			String count = Integer.toString(n);
-			boolean on = id.equals(tab);
-			int lw = Ui.width(this.textRenderer, label);
-			int cwid = Ui.widthSmall(this.textRenderer, count);
-			int w = 6 + lw + 5 + cwid + 6;
-			if (x + w > cx + cw) {
-				break;
-			}
-			boolean over = Draw.inside(mouseX, mouseY, x, y, w, h);
-			Ui.drawCenteredIn(ctx, this.textRenderer, Ui.text(label), x + 6, y, h - 3,
-				Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY, on || over ? Theme.TEXT : Theme.TEXT_MUTED);
-			Ui.drawCenteredIn(ctx, this.textRenderer, Ui.small(count), x + 6 + lw + 5, y + 1, h - 3,
-				Ui.SMALL_H, Ui.SMALL_D, Ui.TOP_SMALL, Theme.TEXT_FAINT);
-			if (on) {
-				ctx.fill(x, y + h - 2, x + w, y + h, Theme.TOGGLE_ON);
-			}
-			this.tabHits.add(new int[] { x, y, w, h });
-			this.tabIds.add(id);
-			x += w + 8;
-		}
-		Draw.hLine(ctx, cx, y + h, cw, Theme.DIVIDER);
-	}
-
-	/** Klick in Reiter oder Sortierung? Dann umschalten und true. */
-	private boolean clickTabs(double mx, double my) {
-		for (int i = 0; i < tabHits.size(); i++) {
-			int[] r = tabHits.get(i);
-			if (Draw.inside(mx, my, r[0], r[1], r[2], r[3])) {
-				tab = tabIds.get(i);
-				this.scroll = 0;
-				this.cards = tabbed(this.visible);
-				return true;
-			}
-		}
-		if (Draw.inside(mx, my, sortX, sortY, sortW, sortH)) {
-			sortMode = (sortMode + 1) % SORT_KEYS.length;
-			this.cards = tabbed(this.visible);
-			return true;
-		}
-		return false;
-	}
-
-	/**
-	 * Eine Kachel: Symbol mittig auf der Karte, darunter der Name auf dem
-	 * Akzent-Balken. Oben links der Stern (Favorit), oben rechts ein Punkt:
-	 * blau = ueber LumiLib angebunden, grau = nur installiert. Fehlende Mods
-	 * bekommen einen grauen Balken.
-	 */
-	private void drawTile(DrawContext ctx, HubEntry mod, int x, int y, int w, float hover,
-	                      int mouseX, int mouseY) {
-		int h = this.tileH;
-		int r = 7;
-		var pose = ctx.getMatrices();
-		pose.pushMatrix();
-		pose.translate(0.0F, -hover);
-		Surface.shadowCard(ctx, x, y, w, h, 3, 2 + Math.round(hover), Theme.SHADOW_CARD);
-		// Eine Stufe heller als die Flaeche dahinter, unter der Maus noch eine.
-		int fill = Anim.mix(Theme.CARD_HOVER, Anim.mix(Theme.CARD_HOVER, 0xFFFFFFFF, 0.06F), hover);
-		if (!Surface.glassCard(ctx, x, y, w, h, fill)) {
-			Draw.roundedRect(ctx, x, y, w, h, r, fill);
-		}
-		Draw.roundedOutline(ctx, x, y, w, h, r, Theme.RIM_CARD);
-
-		boolean missing = mod.state() == HubEntry.State.MISSING;
-		int bar = Math.max(16, Math.round(h * Metrics.TILE_BAR_RATIO));
-		int artH = h - bar;
-		int isz = Math.max(22, Math.min(40, Math.round(artH * 0.52F)));
-		drawModIcon(ctx, mod, x + (w - isz) / 2, y + (artH - isz) / 2 + 1, isz);
-
-		// Balken: unten, untere Ecken rund wie die Karte, oben gerade.
-		int barColor = missing ? Theme.CARD_HOVER : Theme.TOGGLE_ON;
-		Draw.roundedRect(ctx, x, y + h - bar, w, bar, r, barColor);
-		ctx.fill(x, y + h - bar, x + w, y + h - bar + r, barColor);
-		String name = Ui.fit(this.textRenderer, mod.name().getString(), w - 12);
-		int nw = Ui.width(this.textRenderer, name);
-		Ui.drawCenteredIn(ctx, this.textRenderer, Ui.text(name), x + (w - nw) / 2, y + h - bar, bar,
-			Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY, missing ? Theme.TEXT_MUTED : 0xFFFFFFFF);
-
-		// Zustandspunkt oben rechts
-		int dot = mod.state() == HubEntry.State.REGISTERED ? Theme.TOGGLE_ON : Theme.TEXT_FAINT;
-		Draw.dot(ctx, x + w - 9, y + 9, 2, dot);
-
-		// Stern oben links: Favorit immer, sonst nur unter der Maus
-		boolean pinned = LumiLib.cfg.pinned.contains(mod.id());
-		if (pinned || hover > 0.5F) {
-			boolean overStar = Draw.inside(mouseX, mouseY, x + 4, y + 4, STAR + 4, STAR + 4);
-			Surface.icon(ctx, Identifier.of(LumiLib.MOD_ID, "star"), x + 6, y + 6, STAR - 2,
-				pinned ? 0xFFF5C542 : overStar ? Theme.TEXT : Theme.TEXT_FAINT);
-		}
-		pose.popMatrix();
 	}
 
 
@@ -2351,10 +2442,9 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		}
 
 		// Suchfeld zuerst - es liegt rechts und ueberschneidet nichts.
-		if (selectedId == null && !showUpdates && this.search.mouseClicked(mx, my)) {
-			return true;
+		if (!(selectedId == null && !showUpdates && Draw.inside(mx, my, filterX, filterY, filterW, filterH))) {
+			this.search.setFocused(false);
 		}
-		this.search.setFocused(false);
 
 		// Kopfzeile der Mod-Seite: Zuruecksetzen und Suchfeld.
 		if (selectedId != null) {
@@ -2461,26 +2551,8 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		if (selectedId == null && !showUpdates && clickTabs(mx, my)) {
 			return true;
 		}
-		int top = gridTop();
-		if (selectedId == null && !showUpdates && my >= top && my < listBottom) {
-			for (int i = 0; i < cards.size(); i++) {
-				int bx = cx + (i % tileCols) * (tileW + Metrics.TILE_GAP);
-				int by = top + (i / tileCols) * (tileH + Metrics.TILE_GAP) - scroll;
-				if (Draw.inside(mx, my, bx, by, tileW, tileH)) {
-					HubEntry e = cards.get(i);
-					// Stern oben links: merken statt oeffnen
-					if (Draw.inside(mx, my, bx + 4, by + 4, STAR + 4, STAR + 4)) {
-						togglePin(e.id());
-						this.visible = filtered();
-						this.cards = tabbed(this.visible);
-						return true;
-					}
-					selectedId = e.id();
-					showUpdates = false;
-					scroll = 0;
-					return true;
-				}
-			}
+		if (selectedId == null && !showUpdates && clickTiles(mx, my)) {
+			return true;
 		}
 		return false;
 	}
@@ -2488,7 +2560,8 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 	@Override
 	protected boolean scaledMouseScrolled(double mouseX, double mouseY, double horizontal, double vertical) {
 		if (mouseX >= cx) {
-			int maxScroll = Math.max(0, contentHeight - (listBottom - listTop));
+			int viewTop = (selectedId == null && !showUpdates) ? gridTop() : listTop;
+			int maxScroll = Math.max(0, contentHeight - (listBottom - viewTop));
 			scroll = Math.max(0, Math.min(maxScroll, scroll - (int) (vertical * 18)));
 			return true;
 		}

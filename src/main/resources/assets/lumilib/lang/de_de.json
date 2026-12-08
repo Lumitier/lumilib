@@ -121,5 +121,6 @@
   "lumilib.nav.favorites": "Favoriten",
   "lumilib.nav.updates": "Updates",
   "lumilib.nav.settings": "Einstellungen",
-  "lumilib.nav.website": "Website"
+  "lumilib.nav.website": "Website",
+  "lumilib.nav.filter": "Mods filtern"
 }
