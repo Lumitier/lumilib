@@ -105,6 +105,30 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 	private List<HubEntry> visible = List.of();
 
 	// ------------------------------------------------------------------
+	// Kacheln der Uebersicht: Reiter, Sortierung (wie OneClient)
+	// ------------------------------------------------------------------
+
+	/**
+	 * Offener Reiter und Sortierung. STATISCH: gilt fuer die ganze
+	 * Spielsitzung - wer "Optik" gewaehlt hat, findet beim naechsten
+	 * Oeffnen wieder "Optik" vor.
+	 */
+	private static String tab = "all";
+	private static int sortMode;
+	private static final String[] SORT_KEYS = {
+		"lumilib.sort.recommended", "lumilib.sort.az", "lumilib.sort.za"
+	};
+	/** Was in der Uebersicht steht: Suche + Reiter + Sortierung. */
+	private List<HubEntry> cards = List.of();
+	private int tileCols, tileW;
+	/** Klickflaechen der Reiter: x, y, w, h - in derselben Reihenfolge wie tabIds. */
+	private final List<int[]> tabHits = new ArrayList<>();
+	private final List<String> tabIds = new ArrayList<>();
+	private int sortX, sortY, sortW, sortH;
+	/** Klickflaeche des Sterns je Kachel (nur bei Mausberuehrung sichtbar). */
+	private static final int STAR = 14;
+
+	// ------------------------------------------------------------------
 	// Bewegung (siehe Anim)
 	// ------------------------------------------------------------------
 
@@ -213,6 +237,13 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		this.colW = (cw - Metrics.CARD_GAP * (cols - 1)) / cols;
 
 
+		this.tileCols = Metrics.TILE_MAX_COLS;
+		while (tileCols > 1
+			&& (cw - Metrics.CARD_GAP * (tileCols - 1)) / tileCols < Metrics.TILE_MIN_W) {
+			tileCols--;
+		}
+		this.tileW = (cw - Metrics.CARD_GAP * (tileCols - 1)) / tileCols;
+
 		this.listTop = cy + Metrics.TITLE_H + 6;
 		this.listBottom = cy + ch;
 		this.scroll = 0;
@@ -306,6 +337,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		}
 
 		this.visible = filtered();
+		this.cards = tabbed(this.visible);
 		this.lastMouseY = mouseY;
 		updateDrag(mouseX);
 		updateRowDrag(mouseY);
@@ -1204,34 +1236,231 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 			cy + (Metrics.TITLE_H - Metrics.SEARCH_H) / 2,
 			fieldW, Metrics.SEARCH_H, mouseX, mouseY);
 
-		int rows = (visible.size() + cols - 1) / cols;
-		this.contentHeight = rows * (Metrics.CARD_H + Metrics.CARD_GAP);
-		int listH = listBottom - listTop;
+		renderTabs(ctx, mouseX, mouseY);
+
+		int top = gridTop();
+		int rowStep = Metrics.TILE_H + Metrics.CARD_GAP;
+		int rows = (cards.size() + tileCols - 1) / tileCols;
+		this.contentHeight = rows * rowStep;
+		int listH = listBottom - top;
 		int maxScroll = Math.max(0, contentHeight - listH);
 		if (scroll > maxScroll) {
 			scroll = maxScroll;
 		}
 
-		ctx.enableScissor(cx, listTop, cx + cw, listBottom);
-		Sdf.clip(new ScreenRect(cx, listTop, cw, listBottom - listTop));
-		for (int i = 0; i < visible.size(); i++) {
-			int bx = cx + (i % cols) * (colW + Metrics.CARD_GAP);
-			int by = listTop + (i / cols) * (Metrics.CARD_H + Metrics.CARD_GAP) - scroll;
-			if (by + Metrics.CARD_H < listTop || by > listBottom) {
+		if (cards.isEmpty()) {
+			Text empty = Text.translatable("favorites".equals(tab)
+				? "lumilib.tabs.empty_favorites" : "lumilib.tabs.empty");
+			Ui.drawTop(ctx, this.textRenderer, Ui.text(Ui.fit(this.textRenderer, empty.getString(), cw)),
+				cx, top + 10, Ui.TOP_BODY, Theme.TEXT_MUTED);
+			return;
+		}
+
+		ctx.enableScissor(cx, top, cx + cw, listBottom);
+		Sdf.clip(new ScreenRect(cx, top, cw, listBottom - top));
+		for (int i = 0; i < cards.size(); i++) {
+			int bx = cx + (i % tileCols) * (tileW + Metrics.CARD_GAP);
+			int by = top + (i / tileCols) * rowStep - scroll;
+			if (by + Metrics.TILE_H < top || by > listBottom) {
 				continue;
 			}
-			boolean hover = Draw.inside(mouseX, mouseY, bx, by, colW, Metrics.CARD_H)
-				&& mouseY >= listTop && mouseY < listBottom;
+			boolean hover = Draw.inside(mouseX, mouseY, bx, by, tileW, Metrics.TILE_H)
+				&& mouseY >= top && mouseY < listBottom;
 			float amt = hover ? 1.0F : 0.0F;
 			if (i < this.cardHover.length) {
 				this.cardHover[i] = Anim.approach(this.cardHover[i], amt,
 					this.frameDt, Anim.HOVER_MS);
 				amt = this.cardHover[i];
 			}
-			drawCard(ctx, visible.get(i), bx, by, colW, amt);
+			drawTile(ctx, cards.get(i), bx, by, tileW, amt, mouseX, mouseY);
 		}
 		Sdf.clip(null);
 		ctx.disableScissor();
+	}
+
+	/** Oberkante der Kacheln: unter der Reiterzeile. */
+	private int gridTop() {
+		return listTop + Metrics.TABS_H + 8;
+	}
+
+	/** Reiter, Sortierung - und die gefilterte, sortierte Kachelliste. */
+	private List<HubEntry> tabbed(List<HubEntry> in) {
+		List<HubEntry> out = new ArrayList<>();
+		for (HubEntry e : in) {
+			if (inTab(e, tab)) {
+				out.add(e);
+			}
+		}
+		if (sortMode == 1) {
+			out.sort((x, y) -> x.name().getString().compareToIgnoreCase(y.name().getString()));
+		} else if (sortMode == 2) {
+			out.sort((x, y) -> y.name().getString().compareToIgnoreCase(x.name().getString()));
+		}
+		return out;
+	}
+
+	private static boolean inTab(HubEntry e, String t) {
+		return switch (t) {
+			case "all" -> true;
+			case "favorites" -> LumiLib.cfg.pinned.contains(e.id());
+			default -> t.equals(com.lumitier.lumilib.api.LumiCatalog.category(e.id()));
+		};
+	}
+
+	/**
+	 * Die Reiterzeile: Alle, Favoriten, dann jede Kategorie mit mindestens
+	 * einer Mod - je mit Anzahl. Rechts die Sortierung, ein Klick schaltet
+	 * weiter. Der offene Reiter ist hell und unterstrichen, im Akzent.
+	 */
+	private void renderTabs(DrawContext ctx, int mouseX, int mouseY) {
+		this.tabHits.clear();
+		this.tabIds.clear();
+		List<String> ids = new ArrayList<>();
+		ids.add("all");
+		ids.add("favorites");
+		ids.addAll(com.lumitier.lumilib.api.LumiCatalog.CATEGORIES);
+
+		int y = listTop;
+		int h = Metrics.TABS_H;
+		int x = cx;
+
+		// Sortierung rechts - zuerst messen, damit die Reiter davor enden.
+		String sortLabel = Text.translatable(SORT_KEYS[sortMode]).getString();
+		int sw = Ui.widthSmall(this.textRenderer, sortLabel) + 22;
+		this.sortW = sw;
+		this.sortH = h - 6;
+		this.sortX = cx + cw - sw;
+		this.sortY = y + 2;
+		boolean overSort = Draw.inside(mouseX, mouseY, sortX, sortY, sortW, sortH);
+		Draw.roundedRect(ctx, sortX, sortY, sortW, sortH, 5, overSort ? Theme.CARD_HOVER : Theme.CARD);
+		Ui.drawCenteredIn(ctx, this.textRenderer, Ui.small(sortLabel), sortX + 8, sortY, sortH,
+			Ui.SMALL_H, Ui.SMALL_D, Ui.TOP_SMALL, overSort ? Theme.TEXT : Theme.TEXT_MUTED);
+		// Kleiner Pfeil: zwei Striche als Winkel
+		int ax = sortX + sw - 10, ay = sortY + sortH / 2 - 1;
+		ctx.fill(ax - 3, ay, ax - 2, ay + 1, Theme.TEXT_FAINT);
+		ctx.fill(ax - 2, ay + 1, ax - 1, ay + 2, Theme.TEXT_FAINT);
+		ctx.fill(ax - 1, ay + 2, ax, ay + 3, Theme.TEXT_FAINT);
+		ctx.fill(ax, ay + 1, ax + 1, ay + 2, Theme.TEXT_FAINT);
+		ctx.fill(ax + 1, ay, ax + 2, ay + 1, Theme.TEXT_FAINT);
+
+		int limit = sortX - 10;
+		for (String id : ids) {
+			int n = 0;
+			for (HubEntry e : this.visible) {
+				if (inTab(e, id)) {
+					n++;
+				}
+			}
+			// Leere Kategorien weglassen; Alle und Favoriten bleiben immer.
+			if (n == 0 && !"all".equals(id) && !"favorites".equals(id)) {
+				continue;
+			}
+			String label = Text.translatable("lumilib.tabs." + id).getString();
+			String count = Integer.toString(n);
+			boolean on = id.equals(tab);
+			int lw = on ? Ui.widthBold(this.textRenderer, label) : Ui.width(this.textRenderer, label);
+			int cwid = Ui.widthSmall(this.textRenderer, count) + 8;
+			int w = 6 + lw + 5 + cwid + 6;
+			if (x + w > limit) {
+				break;
+			}
+			boolean over = Draw.inside(mouseX, mouseY, x, y, w, h);
+			int color = on ? Theme.TEXT : over ? Theme.TEXT : Theme.TEXT_MUTED;
+			Ui.drawCenteredIn(ctx, this.textRenderer, on ? Ui.bold(label) : Ui.text(label), x + 6, y, h - 2,
+				Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY, color);
+			// Anzahl als kleine Pille
+			int pxl = x + 6 + lw + 5;
+			int ph = 12;
+			int py0 = y + (h - 2 - ph) / 2;
+			Draw.roundedRect(ctx, pxl, py0, cwid, ph, 6, on ? Theme.ACCENT_SOFT : Theme.CARD);
+			Ui.drawCenteredIn(ctx, this.textRenderer, Ui.small(count), pxl + 4, py0, ph,
+				Ui.SMALL_H, Ui.SMALL_D, Ui.TOP_SMALL, on ? Theme.TEXT : Theme.TEXT_FAINT);
+			if (on) {
+				Draw.roundedRect(ctx, x + 4, y + h - 2, w - 8, 2, 1, Theme.TOGGLE_ON);
+			}
+			this.tabHits.add(new int[] { x, y, w, h });
+			this.tabIds.add(id);
+			x += w + 4;
+		}
+		Draw.hLine(ctx, cx, y + h, cw, Theme.DIVIDER);
+	}
+
+	/** Klick in Reiter oder Sortierung? Dann umschalten und true. */
+	private boolean clickTabs(double mx, double my) {
+		for (int i = 0; i < tabHits.size(); i++) {
+			int[] r = tabHits.get(i);
+			if (Draw.inside(mx, my, r[0], r[1], r[2], r[3])) {
+				tab = tabIds.get(i);
+				this.scroll = 0;
+				this.cards = tabbed(this.visible);
+				return true;
+			}
+		}
+		if (Draw.inside(mx, my, sortX, sortY, sortW, sortH)) {
+			sortMode = (sortMode + 1) % SORT_KEYS.length;
+			this.cards = tabbed(this.visible);
+			return true;
+		}
+		return false;
+	}
+
+	/**
+	 * Eine Kachel wie im OneClient-Menue: Symbol mittig auf der Karte,
+	 * darunter der Name auf dem Akzent-Balken. Fehlende Mods blass, ohne
+	 * Balkenfarbe. Unter der Maus erscheint oben rechts der Stern zum
+	 * Merken (Favoriten = angepinnte Mods der Seitenleiste).
+	 */
+	private void drawTile(DrawContext ctx, HubEntry mod, int x, int y, int w, float hover,
+	                      int mouseX, int mouseY) {
+		int h = Metrics.TILE_H;
+		var pose = ctx.getMatrices();
+		pose.pushMatrix();
+		pose.translate(0.0F, -hover);
+		Surface.shadowCard(ctx, x, y, w, h, 3, 2 + Math.round(hover), Theme.SHADOW_CARD);
+		int fill = Anim.mix(Theme.CARD, Theme.CARD_HOVER, hover);
+		if (!Surface.glassCard(ctx, x, y, w, h, fill)) {
+			Surface.card(ctx, x, y, w, h, fill);
+			Surface.rimCard(ctx, x, y, w, h, Theme.RIM_CARD);
+		}
+
+		boolean missing = mod.state() == HubEntry.State.MISSING;
+		int bar = Metrics.TILE_BAR;
+		int artH = h - bar;
+		int isz = Metrics.TILE_ICON;
+		drawModIcon(ctx, mod, x + (w - isz) / 2, y + (artH - isz) / 2 + 1, isz);
+
+		// Balken: unten buendig, untere Ecken rund wie die Karte, oben gerade.
+		int barColor = missing ? Theme.CARD_HOVER : Theme.TOGGLE_ON;
+		Draw.roundedRect(ctx, x, y + h - bar, w, bar, 5, barColor);
+		ctx.fill(x, y + h - bar, x + w, y + h - bar + 5, barColor);
+		String name = Ui.fitBold(this.textRenderer, mod.name().getString(), w - 12);
+		int nw = Ui.widthBold(this.textRenderer, name);
+		Ui.drawCenteredIn(ctx, this.textRenderer, Ui.bold(name), x + (w - nw) / 2, y + h - bar, bar,
+			Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY, missing ? Theme.TEXT_MUTED : 0xFFFFFFFF);
+
+		// Stern: angepinnt immer, sonst nur unter der Maus
+		boolean pinned = LumiLib.cfg.pinned.contains(mod.id());
+		if (pinned || hover > 0.5F) {
+			int sx0 = x + w - STAR - 5, sy0 = y + 5;
+			boolean overStar = Draw.inside(mouseX, mouseY, sx0, sy0, STAR, STAR);
+			drawStar(ctx, sx0 + STAR / 2, sy0 + STAR / 2,
+				pinned ? 0xFFF5B544 : overStar ? Theme.TEXT : Theme.TEXT_FAINT);
+		}
+		pose.popMatrix();
+	}
+
+	/** Fuenfzackiger Stern aus Pixelzeilen - klein, ohne Textur. */
+	private static void drawStar(DrawContext ctx, int cxs, int cys, int argb) {
+		// 9x9-Raster, Zeile fuer Zeile: [Anfang, Ende] relativ zur Mitte
+		int[][] rows = { {0, 0}, {0, 0}, {-1, 1}, {-4, 4}, {-3, 3}, {-2, 2}, {-2, 2}, {-3, -1}, {-3, -3} };
+		int[][] rowsR = { null, null, null, null, null, null, null, {1, 3}, {3, 3} };
+		for (int i = 0; i < rows.length; i++) {
+			int yy = cys - 4 + i;
+			ctx.fill(cxs + rows[i][0], yy, cxs + rows[i][1] + 1, yy + 1, argb);
+			if (rowsR[i] != null) {
+				ctx.fill(cxs + rowsR[i][0], yy, cxs + rowsR[i][1] + 1, yy + 1, argb);
+			}
+		}
 	}
 
 	/**
@@ -1676,62 +1905,6 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		this.buttonAction = action;
 	}
 
-	private void drawCard(DrawContext ctx, HubEntry mod, int x, int y, int w, float hover) {
-		// Unter der Maus hebt sich die Karte um einen Pixel und ihr
-		// Schatten wird tiefer. Ein Pixel reicht: Mehr wirkt wie ein Knopf,
-		// der wegspringt.
-		var pose = ctx.getMatrices();
-		pose.pushMatrix();
-		pose.translate(0.0F, -hover);
-		Surface.shadowCard(ctx, x, y, w, Metrics.CARD_H, 3, 2 + Math.round(hover), Theme.SHADOW_CARD);
-
-		// Ein Aufruf statt vier. Die alte Folge hatte eine sichtbare Naht
-		// auf halber Hoehe - gemessen 21 Helligkeitsstufen Sprung.
-		int fill = Anim.mix(Theme.CARD, Theme.CARD_HOVER, hover);
-		if (!Surface.glassCard(ctx, x, y, w, Metrics.CARD_H, fill)) {
-			Surface.card(ctx, x, y, w, Metrics.CARD_H, fill);
-			Surface.innerCard(ctx, x, y, w, Metrics.CARD_H, Theme.INNER_CARD);
-			Surface.bevelCard(ctx, x, y, w, Metrics.CARD_H,
-				Theme.BEVEL_LIGHT_CARD, Theme.BEVEL_DARK_CARD);
-			Surface.rimCard(ctx, x, y, w, Metrics.CARD_H, Theme.RIM_CARD);
-		}
-
-		int p = Metrics.CARD_PAD;
-		int isz = Metrics.CARD_ICON;
-
-		// Icon MITTIG zum Block aus Name und Version, nicht oben buendig.
-		int blockH = Ui.advance(Ui.BODY_H, Ui.BODY_D, 2) + Ui.SMALL_H;
-		int rowH = Math.max(isz, blockH);
-		int mid = y + p + rowH / 2;
-
-		drawModIcon(ctx, mod, x + p, mid - isz / 2, isz);
-
-		int tx = x + p + isz + 9;
-		int tw = w - (tx - x) - p;
-		int nameTop = mid - blockH / 2;
-
-		Text name = Ui.bold(Ui.fitBold(this.textRenderer, mod.name().getString(), tw));
-		if (mod.version().isEmpty()) {
-			// Keine Version, also auch keine zweite Zeile - und dann gehoert
-			// der Name auf die Mitte des Symbols, sonst klebt er oben und
-			// darunter steht Leere. Vorher stand hier ein nacktes "v".
-			Ui.drawCenteredIn(ctx, this.textRenderer, name, tx,
-				mid - isz / 2, isz, Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY, Theme.TEXT);
-		} else {
-			Ui.drawTop(ctx, this.textRenderer, name, tx, nameTop,
-				Ui.TOP_BODY, Theme.TEXT);
-			Ui.drawTop(ctx, this.textRenderer,
-				Ui.small(Ui.fitSmall(this.textRenderer, "v" + mod.version(), tw)),
-				tx, nameTop + Ui.advance(Ui.BODY_H, Ui.BODY_D, 2),
-				Ui.TOP_SMALL, Theme.TEXT_FAINT);
-		}
-
-		Ui.drawTop(ctx, this.textRenderer,
-			Ui.text(Ui.fit(this.textRenderer, mod.description().getString(), w - p * 2)),
-			x + p, y + p + rowH + 6, Ui.TOP_BODY, Theme.TEXT_MUTED);
-		pose.popMatrix();
-	}
-
 	/**
 	 * Icon einer Mod.
 	 *
@@ -2082,12 +2255,24 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		// Karte in der Uebersicht: oeffnet die Seite der Mod, nicht mehr
 		// direkt deren eigenen Bildschirm. Der Weg dorthin fuehrt jetzt
 		// ueber LumiLib.
-		if (selectedId == null && !showUpdates && my >= listTop && my < listBottom) {
-			for (int i = 0; i < visible.size(); i++) {
-				int bx = cx + (i % cols) * (colW + Metrics.CARD_GAP);
-				int by = listTop + (i / cols) * (Metrics.CARD_H + Metrics.CARD_GAP) - scroll;
-				if (Draw.inside(mx, my, bx, by, colW, Metrics.CARD_H)) {
-					selectedId = visible.get(i).id();
+		if (selectedId == null && !showUpdates && clickTabs(mx, my)) {
+			return true;
+		}
+		int top = gridTop();
+		if (selectedId == null && !showUpdates && my >= top && my < listBottom) {
+			for (int i = 0; i < cards.size(); i++) {
+				int bx = cx + (i % tileCols) * (tileW + Metrics.CARD_GAP);
+				int by = top + (i / tileCols) * (Metrics.TILE_H + Metrics.CARD_GAP) - scroll;
+				if (Draw.inside(mx, my, bx, by, tileW, Metrics.TILE_H)) {
+					HubEntry e = cards.get(i);
+					// Stern oben rechts: merken statt oeffnen
+					if (Draw.inside(mx, my, bx + tileW - STAR - 5, by + 5, STAR, STAR)) {
+						togglePin(e.id());
+						this.visible = filtered();
+						this.cards = tabbed(this.visible);
+						return true;
+					}
+					selectedId = e.id();
 					showUpdates = false;
 					scroll = 0;
 					return true;

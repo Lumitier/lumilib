@@ -117,6 +117,16 @@ public final class Metrics {
 
 	// --- Kopfbereich des Inhalts ---------------------------------------
 	public static final int TITLE_H     = 26;
+
+	// Kacheln der Uebersicht, wie im OneClient-Menue: Symbol auf ruhiger
+	// Flaeche, darunter der Name auf dem Akzent-Balken.
+	public static final int TILE_H      = 84;
+	public static final int TILE_BAR    = 19;
+	public static final int TILE_ICON   = 32;
+	public static final int TILE_MIN_W  = 96;
+	public static final int TILE_MAX_COLS = 5;
+	/** Reiterzeile ueber den Kacheln (Alle, Favoriten, Kategorien). */
+	public static final int TABS_H      = 24;
 	public static final int SEARCH_H    = 20;
 	public static final int SEARCH_W    = 150;
 	public static final int SEARCH_ICON = 10;

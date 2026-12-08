@@ -102,5 +102,17 @@
   "lumilib.preview.armor.gold": "Gold",
   "lumilib.preview.armor.diamond": "Diamond",
   "lumilib.preview.armor.netherite": "Netherite",
-  "lumilib.preview.armor.turtle": "Turtle Shell"
+  "lumilib.preview.armor.turtle": "Turtle Shell",
+  "lumilib.tabs.all": "All",
+  "lumilib.tabs.favorites": "Favorites",
+  "lumilib.tabs.library": "Library",
+  "lumilib.tabs.visuals": "Visuals",
+  "lumilib.tabs.utility": "Utility",
+  "lumilib.tabs.server": "Server",
+  "lumilib.tabs.other": "Other",
+  "lumilib.tabs.empty": "No mods in this category match your search.",
+  "lumilib.tabs.empty_favorites": "No favorites yet. Hover a tile and click the star to keep it here.",
+  "lumilib.sort.recommended": "Recommended",
+  "lumilib.sort.az": "Name, A to Z",
+  "lumilib.sort.za": "Name, Z to A"
 }

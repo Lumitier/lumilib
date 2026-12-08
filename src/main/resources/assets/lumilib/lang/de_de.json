@@ -102,5 +102,17 @@
   "lumilib.preview.armor.gold": "Gold",
   "lumilib.preview.armor.diamond": "Diamant",
   "lumilib.preview.armor.netherite": "Netherit",
-  "lumilib.preview.armor.turtle": "Schildkrötenpanzer"
+  "lumilib.preview.armor.turtle": "Schildkrötenpanzer",
+  "lumilib.tabs.all": "Alle",
+  "lumilib.tabs.favorites": "Favoriten",
+  "lumilib.tabs.library": "Bibliothek",
+  "lumilib.tabs.visuals": "Optik",
+  "lumilib.tabs.utility": "Werkzeuge",
+  "lumilib.tabs.server": "Server",
+  "lumilib.tabs.other": "Andere",
+  "lumilib.tabs.empty": "Keine Mod in dieser Kategorie passt zur Suche.",
+  "lumilib.tabs.empty_favorites": "Noch keine Favoriten. Fahr über eine Kachel und klick auf den Stern, um sie hier zu sammeln.",
+  "lumilib.sort.recommended": "Empfohlen",
+  "lumilib.sort.az": "Name, A bis Z",
+  "lumilib.sort.za": "Name, Z bis A"
 }
