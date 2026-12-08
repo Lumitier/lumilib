@@ -114,5 +114,12 @@
   "lumilib.tabs.empty_favorites": "Noch keine Favoriten. Fahr über eine Kachel und klick auf den Stern, um sie hier zu sammeln.",
   "lumilib.sort.recommended": "Empfohlen",
   "lumilib.sort.az": "Name, A bis Z",
-  "lumilib.sort.za": "Name, Z bis A"
+  "lumilib.sort.za": "Name, Z bis A",
+  "lumilib.nav.section_mods": "Mods & Einstellungen",
+  "lumilib.nav.section_lumilib": "LumiLib",
+  "lumilib.nav.mods": "Mods",
+  "lumilib.nav.favorites": "Favoriten",
+  "lumilib.nav.updates": "Updates",
+  "lumilib.nav.settings": "Einstellungen",
+  "lumilib.nav.website": "Website"
 }

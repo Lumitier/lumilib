@@ -79,6 +79,20 @@ ICONS = {
     "down": "arrow-down",
     "grip": "grip-vertical",
     "dot": "circle-small",
+    # Seitenleiste und Kopfzeile im Stil des OneClient-Menues
+    "grid": "layout-grid",
+    "star": "star",
+    "heart": "heart",
+    "download": "download",
+    "globe": "globe",
+    "back": "arrow-left",
+    "forward": "arrow-right",
+    "filter": "filter",
+    "sort": "arrow-up-down",
+    "sliders": "sliders-horizontal",
+    "bell": "bell",
+    "refresh": "refresh-cw",
+    "external": "external-link",
 }
 
 

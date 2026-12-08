@@ -27,14 +27,14 @@ public final class Metrics {
 	private Metrics() {}
 
 	/** Anteil des Bildschirms, den das Fenster einnimmt. */
-	public static final float PANEL_W = 0.88F;
-	public static final float PANEL_H = 0.84F;
+	public static final float PANEL_W = 0.92F;
+	public static final float PANEL_H = 0.88F;
 
 	/** Innenabstand des Fensters. */
 	public static final int PAD = 10;
 
 	/** Sidebar-Breite als Anteil der Fensterbreite. */
-	public static final float SIDEBAR_W = 0.26F;
+	public static final float SIDEBAR_W = 0.22F;
 
 	// --- Sidebar -------------------------------------------------------
 	public static final int ROW_H       = 21;
@@ -120,13 +120,15 @@ public final class Metrics {
 
 	// Kacheln der Uebersicht, wie im OneClient-Menue: Symbol auf ruhiger
 	// Flaeche, darunter der Name auf dem Akzent-Balken.
-	public static final int TILE_H      = 84;
-	public static final int TILE_BAR    = 19;
-	public static final int TILE_ICON   = 32;
-	public static final int TILE_MIN_W  = 96;
-	public static final int TILE_MAX_COLS = 5;
+	/** Hoehe einer Kachel als Anteil ihrer Breite. */
+	public static final float TILE_RATIO = 0.56F;
+	/** Namensbalken als Anteil der Kachelhoehe. */
+	public static final float TILE_BAR_RATIO = 0.27F;
+	public static final int TILE_GAP    = 10;
+	public static final int TILE_MIN_W  = 92;
+	public static final int TILE_MAX_COLS = 4;
 	/** Reiterzeile ueber den Kacheln (Alle, Favoriten, Kategorien). */
-	public static final int TABS_H      = 24;
+	public static final int TABS_H      = 26;
 	public static final int SEARCH_H    = 20;
 	public static final int SEARCH_W    = 150;
 	public static final int SEARCH_ICON = 10;
