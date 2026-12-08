@@ -1326,7 +1326,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 
 		// Sortierung rechts - zuerst messen, damit die Reiter davor enden.
 		String sortLabel = Text.translatable(SORT_KEYS[sortMode]).getString();
-		int sw = Ui.widthSmall(this.textRenderer, sortLabel) + 22;
+		int sw = Ui.widthSmall(this.textRenderer, sortLabel) + 20;
 		this.sortW = sw;
 		this.sortH = h - 6;
 		this.sortX = cx + cw - sw;
@@ -1343,7 +1343,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		ctx.fill(ax, ay + 1, ax + 1, ay + 2, Theme.TEXT_FAINT);
 		ctx.fill(ax + 1, ay, ax + 2, ay + 1, Theme.TEXT_FAINT);
 
-		int limit = sortX - 10;
+		int limit = sortX - 6;
 		for (String id : ids) {
 			int n = 0;
 			for (HubEntry e : this.visible) {
@@ -1358,29 +1358,28 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 			String label = Text.translatable("lumilib.tabs." + id).getString();
 			String count = Integer.toString(n);
 			boolean on = id.equals(tab);
-			int lw = on ? Ui.widthBold(this.textRenderer, label) : Ui.width(this.textRenderer, label);
-			int cwid = Ui.widthSmall(this.textRenderer, count) + 8;
-			int w = 6 + lw + 5 + cwid + 6;
+			// Kleine Schrift: Sechs Reiter muessen auch bei GUI 2 neben die
+			// Sortierung passen. Die Anzahl steht leiser direkt dahinter.
+			int lw = Ui.widthSmall(this.textRenderer, label);
+			int cwid = Ui.widthSmall(this.textRenderer, count);
+			int w = 5 + lw + 4 + cwid + 5;
 			if (x + w > limit) {
 				break;
 			}
 			boolean over = Draw.inside(mouseX, mouseY, x, y, w, h);
-			int color = on ? Theme.TEXT : over ? Theme.TEXT : Theme.TEXT_MUTED;
-			Ui.drawCenteredIn(ctx, this.textRenderer, on ? Ui.bold(label) : Ui.text(label), x + 6, y, h - 2,
-				Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY, color);
-			// Anzahl als kleine Pille
-			int pxl = x + 6 + lw + 5;
-			int ph = 12;
-			int py0 = y + (h - 2 - ph) / 2;
-			Draw.roundedRect(ctx, pxl, py0, cwid, ph, 6, on ? Theme.ACCENT_SOFT : Theme.CARD);
-			Ui.drawCenteredIn(ctx, this.textRenderer, Ui.small(count), pxl + 4, py0, ph,
-				Ui.SMALL_H, Ui.SMALL_D, Ui.TOP_SMALL, on ? Theme.TEXT : Theme.TEXT_FAINT);
+			if (on || over) {
+				Draw.roundedRect(ctx, x, y + 3, w, h - 8, 5, on ? Theme.ACCENT_SOFT : Theme.CARD);
+			}
+			Ui.drawCenteredIn(ctx, this.textRenderer, Ui.small(label), x + 5, y + 3, h - 8,
+				Ui.SMALL_H, Ui.SMALL_D, Ui.TOP_SMALL, on || over ? Theme.TEXT : Theme.TEXT_MUTED);
+			Ui.drawCenteredIn(ctx, this.textRenderer, Ui.small(count), x + 5 + lw + 4, y + 3, h - 8,
+				Ui.SMALL_H, Ui.SMALL_D, Ui.TOP_SMALL, on ? Theme.TEXT_MUTED : Theme.TEXT_FAINT);
 			if (on) {
 				Draw.roundedRect(ctx, x + 4, y + h - 2, w - 8, 2, 1, Theme.TOGGLE_ON);
 			}
 			this.tabHits.add(new int[] { x, y, w, h });
 			this.tabIds.add(id);
-			x += w + 4;
+			x += w + 2;
 		}
 		Draw.hLine(ctx, cx, y + h, cw, Theme.DIVIDER);
 	}
