@@ -116,6 +116,7 @@ jar {
 	// License. Die stand bisher auch nur im Projektordner.
 	from("LICENSE-sounds.txt")
 	from("LICENSE-Poppins.txt")
+	from("LICENSE-Montserrat.txt")
 }
 
 // ---------------------------------------------------------------------

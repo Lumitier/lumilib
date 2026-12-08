@@ -1191,8 +1191,14 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		return Math.round(v * k);
 	}
 
-	private static final int OC_ACCENT = 0xFF3354FF;
-	private static final int OC_LOGO = 0xFF2F52FF;
+	/** Akzent aus den Einstellungen (Farbwaehler). */
+	private static int ocAccent() {
+		return Theme.TOGGLE_ON | 0xFF000000;
+	}
+
+	private static int withAlpha(int rgb, int a) {
+		return (a << 24) | (rgb & 0x00FFFFFF);
+	}
 	private static final int OC_PANEL = 0xEB1B1F27;
 	private static final int OC_SIDEBAR = 0xF014191F;
 	private static final int OC_LINE = 0x12FFFFFF;
@@ -1305,20 +1311,26 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		int x = sx + s(22);
 		int w = sw - s(44);
 
-		// Wortmarke, mittig, gesperrt
+		// Wortmarke in der Anzeigeschrift (breit, kraeftig), mittig, leicht gesperrt.
 		String word = "LUMILIB";
-		float lpx = 27 * k;
-		float spacing = 2.4F * k;
-		float ww = 0;
-		for (int i = 0; i < word.length(); i++) {
-			ww += txtW(String.valueOf(word.charAt(i)), lpx, true) + (i < word.length() - 1 ? spacing : 0);
-		}
-		float lx = sx + (sw - ww) / 2.0F;
-		float ly = sy + 34 * k + (40 * k - capH(lpx, true)) / 2.0F;
-		for (int i = 0; i < word.length(); i++) {
-			String ch = String.valueOf(word.charAt(i));
-			txt(ctx, ch, lx, ly, lpx, OC_LOGO, true);
-			lx += txtW(ch, lpx, true) + spacing;
+		com.lumitier.lumilib.client.gpu.SdfFont disp = com.lumitier.lumilib.client.gpu.SdfText.display();
+		float lpx = 26 * k;
+		float spacing = 1.6F * k;
+		if (disp != null) {
+			float ww = 0;
+			for (int i = 0; i < word.length(); i++) {
+				ww += disp.width(String.valueOf(word.charAt(i)), lpx) + (i < word.length() - 1 ? spacing : 0);
+			}
+			float lx = sx + (sw - ww) / 2.0F;
+			float ly = sy + 34 * k + (40 * k - disp.capHeight(lpx)) / 2.0F;
+			for (int i = 0; i < word.length(); i++) {
+				String ch = String.valueOf(word.charAt(i));
+				com.lumitier.lumilib.client.gpu.SdfText.drawTop(ctx, ch, lx, ly, lpx, ocAccent(), disp);
+				lx += disp.width(ch, lpx) + spacing;
+			}
+		} else {
+			float ww = txtW(word, lpx, true);
+			txt(ctx, word, sx + (sw - ww) / 2.0F, sy + 44 * k, lpx, ocAccent(), true);
 		}
 
 		int y = sy + s(108);
@@ -1389,8 +1401,8 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		int h = s(42);
 		boolean over = Draw.inside(mouseX, mouseY, x, y, w, h);
 		if (selected) {
-			Surface.shadowCard(ctx, x, y + 2, w, h, 6, 3, 0x553354FF);
-			rrect(ctx, x, y, w, h, s(9), OC_ACCENT);
+			Surface.shadowCard(ctx, x, y + 2, w, h, 6, 3, withAlpha(ocAccent(), 0x55));
+			rrect(ctx, x, y, w, h, s(9), ocAccent());
 		} else if (over) {
 			rrect(ctx, x, y, w, h, s(9), 0x0FFFFFFF);
 		}
@@ -1404,7 +1416,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 			int cw0 = Math.round(txtW(c, cpx, false) + 14 * k);
 			int ch0 = s(20);
 			int bx = x + w - s(12) - cw0;
-			rrect(ctx, bx, y + (h - ch0) / 2, cw0, ch0, ch0 / 2, selected ? 0x33FFFFFF : 0x333354FF);
+			rrect(ctx, bx, y + (h - ch0) / 2, cw0, ch0, ch0 / 2, selected ? 0x33FFFFFF : withAlpha(ocAccent(), 0x33));
 			txtMid(ctx, c, bx + 7 * k, y + h / 2.0F, cpx, 0xFFFFFFFF, false);
 		}
 		this.navHits.add(new NavHit(x, y, w, h, action));
@@ -1575,7 +1587,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		this.filterX = sortX - s(22) - filterW;
 		this.filterY = by;
 		boolean focused = this.search.focused();
-		outline(ctx, filterX, filterY, filterW, filterH, s(8), focused ? 0xFF5C78FF : OC_ACCENT, 0xFF1E232C, 1.5F * k);
+		outline(ctx, filterX, filterY, filterW, filterH, s(8), ocAccent(), 0xFF1E232C, 1.5F * k);
 		icon(ctx, "filter", filterX + 12 * k, headMid() - 8 * k, 16 * k, 0xFF7D8696);
 		String q = this.search.text();
 		float fpx = 14.5F * k;
@@ -1667,7 +1679,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 			txt(ctx, count, x + 13 * k + lw + 8 * k, mid + capH(tpx, false) / 2.0F - capH(cpx, false), cpx,
 				on ? 0xFFB4BBC8 : OC_FAINT, false);
 			if (on) {
-				ctx.fill(Math.round(x), y + h - s(2), Math.round(x + w), y + h, OC_ACCENT);
+				ctx.fill(Math.round(x), y + h - s(2), Math.round(x + w), y + h, ocAccent());
 			}
 			this.tabHits.add(new int[] { Math.round(x), y, Math.round(w), h });
 			this.tabIds.add(id);
@@ -1740,7 +1752,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		int isz = s(51);
 		drawModIcon(ctx, mod, x + (w - isz) / 2, y + (artH - isz) / 2, isz);
 
-		int barColor = missing ? 0xFF303440 : OC_ACCENT;
+		int barColor = missing ? 0xFF303440 : ocAccent();
 		rrect(ctx, x, y + h - bar, w, bar, r, barColor);
 		ctx.fill(x, y + h - bar, x + w, y + h - bar + r, barColor);
 		String name = mod.name().getString();
@@ -1759,10 +1771,10 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		int dcx = x + w - s(18);
 		int dcy = y + s(18);
 		if (on) {
-			Draw.dot(ctx, dcx, dcy, Math.max(3, s(9)), 0x302F52FF);
-			Draw.dot(ctx, dcx, dcy, Math.max(2, s(6)), 0x602F52FF);
+			Draw.dot(ctx, dcx, dcy, Math.max(3, s(9)), withAlpha(ocAccent(), 0x30));
+			Draw.dot(ctx, dcx, dcy, Math.max(2, s(6)), withAlpha(ocAccent(), 0x60));
 		}
-		Draw.dot(ctx, dcx, dcy, Math.max(2, s(4)), on ? 0xFF2F52FF : 0xFF4D525E);
+		Draw.dot(ctx, dcx, dcy, Math.max(2, s(4)), on ? ocAccent() : 0xFF4D525E);
 
 		// Stern oben links
 		boolean pinned = LumiLib.cfg.pinned.contains(mod.id());

@@ -40,7 +40,7 @@
   "lumilib.option.dark_theme": "Dunkles Thema",
   "lumilib.option.dark_theme.desc": "Die dunkle Palette. Aus holt das helle Glas zurück, mit dem LumiLib angefangen hat. Beim Umschalten werden die Shader einmal neu gebaut, das erste Bild danach kann stocken.",
   "lumilib.option.accent": "Akzentfarbe",
-  "lumilib.option.accent.desc": "Farbe der Schalter, Regler und des gewählten Eintrags - im LumiLib-Menü und in jeder Mod, die auf LumiLib aufbaut.",
+  "lumilib.option.accent.desc": "Farbe der Schalter, Regler, des gewählten Eintrags und der Kachelbalken - im LumiLib-Menü und in jeder Mod, die auf LumiLib aufbaut. Klick auf das Farbfeld, um jede beliebige Farbe zu wählen.",
   "lumilib.option.accent.standard": "Standard",
   "lumilib.option.accent.violet": "Violett",
   "lumilib.option.accent.pink": "Pink",

@@ -160,12 +160,14 @@ public class LumiLibClient implements ClientModInitializer {
 						LumiLib.cfg.darkTheme = v;
 						applyTheme();
 					}, true)
-				.choice("accent", Accent.keys(),
-					() -> LumiLib.cfg.accentPreset,
-					v -> {
-						LumiLib.cfg.accentPreset = v;
-						Accent.apply();
-					}, 0)
+				// Eigene Farbe ueber den Farbwaehler (Flaeche, Farbton, Hexwert).
+				// Deckkraft zaehlt beim Akzent nicht - er ist immer deckend.
+				.row(new SettingsPage.Colour(
+						net.minecraft.text.Text.translatable("lumilib.option.accent"),
+						net.minecraft.text.Text.translatable("lumilib.option.accent.desc"),
+						() -> 0xFF000000 | Accent.current(),
+						Accent::set),
+					Accent::reset, Accent::isDefault)
 				.choice("gui_scale", GUI_SCALES,
 					() -> Math.max(0, Math.min(4, LumiLib.cfg.guiScale)),
 					v -> {

@@ -14,7 +14,12 @@ Bundled font
       Licensed under the SIL Open Font License, Version 1.1 (LICENSE-Poppins.txt).
       https://openfontlicense.org
 
-  Latin subset, shipped in two weights (Regular, SemiBold). The font
+  Montserrat (ExtraBold, for the LumiLib wordmark)
+      Copyright 2011 The Montserrat Project Authors
+      https://github.com/JulietaUla/Montserrat
+      Licensed under the SIL Open Font License, Version 1.1 (LICENSE-Montserrat.txt).
+
+  Latin subsets, Poppins in two weights (Regular, SemiBold). The font
   files are unmodified apart from subsetting, and are not sold on their own.
 
 --------------------------------------------------------------------------

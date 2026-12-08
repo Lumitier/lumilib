@@ -40,7 +40,7 @@
   "lumilib.option.dark_theme": "Dark Theme",
   "lumilib.option.dark_theme.desc": "The dark palette. Off brings back the light glass LumiLib started with. Switching rebuilds the shaders once, so the first frame after may stutter.",
   "lumilib.option.accent": "Accent colour",
-  "lumilib.option.accent.desc": "Colour of switches, sliders and the selected entry - in the LumiLib menu and in every mod built on LumiLib.",
+  "lumilib.option.accent.desc": "Colour of switches, sliders, the selected entry and the tile bars - in the LumiLib menu and in every mod built on LumiLib. Click the swatch to pick any colour.",
   "lumilib.option.accent.standard": "Default",
   "lumilib.option.accent.violet": "Violet",
   "lumilib.option.accent.pink": "Pink",

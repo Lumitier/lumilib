@@ -42,6 +42,8 @@ public final class SdfText {
 	private static boolean broken;
 	private static SdfFont regular;
 	private static SdfFont bold;
+	/** Anzeigeschrift fuer Wortmarken (Montserrat ExtraBold), nur Grundzeichen. */
+	private static SdfFont display;
 	private static boolean fontsTried;
 
 	/**
@@ -95,12 +97,19 @@ public final class SdfText {
 		fontsTried = true;
 		regular = SdfFont.load("regular");
 		bold = SdfFont.load("bold");
+		display = SdfFont.load("display");
 	}
 
 	/** Der passende Schnitt, oder null wenn nicht ladbar. */
 	public static SdfFont font(boolean boldWeight) {
 		loadFonts();
 		return boldWeight ? bold : regular;
+	}
+
+	/** Die Anzeigeschrift fuer Wortmarken, oder null. */
+	public static SdfFont display() {
+		loadFonts();
+		return display;
 	}
 
 	/** True, wenn ueber das Abstandsfeld gezeichnet werden kann. */
@@ -123,11 +132,16 @@ public final class SdfText {
 	 */
 	public static boolean drawTop(DrawContext ctx, String s, float x, float top,
 	                              float px, int argb, boolean boldWeight) {
+		return drawTop(ctx, s, x, top, px, argb, font(boldWeight));
+	}
+
+	/** Wie oben, mit ausdruecklich gewaehlter Schrift. */
+	public static boolean drawTop(DrawContext ctx, String s, float x, float top,
+	                              float px, int argb, SdfFont f) {
 		if (s == null || s.isEmpty()) {
 			return true;
 		}
 		RenderPipeline p = pipeline();
-		SdfFont f = font(boldWeight);
 		if (p == null || f == null) {
 			return false;
 		}

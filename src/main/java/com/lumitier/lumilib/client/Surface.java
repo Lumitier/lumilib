@@ -103,7 +103,26 @@ public final class Surface {
 	 * @return false, wenn der Shaderweg nicht geht
 	 */
 	public static boolean glassCard(DrawContext ctx, int x, int y, int w, int h, int argb) {
-		return Sdf.roundedRect(ctx, Sdf.Style.CARD, x, y, w, h, 6, argb);
+		// Polyfrost-Stil: flache Karte mit feinem, hellerem Rand statt
+		// Glas mit Fase. Die Fuellung wird mit dem Fenstergrund verrechnet
+		// und DECKEND gezeichnet - sonst schiene der Rand durch.
+		int bg = Theme.isDark() ? 0xFF1C2029 : 0xFFF2F4F8;
+		int fill = over(argb, bg);
+		int border = Theme.isDark() ? 0xFF2C323C : 0xFFDCE0E8;
+		if (!Sdf.roundedRect(ctx, Sdf.Style.FLAT, x, y, w, h, 8, border)) {
+			return false;
+		}
+		Sdf.roundedRect(ctx, Sdf.Style.FLAT, x + 1, y + 1, w - 2, h - 2, 7, fill);
+		return true;
+	}
+
+	/** Farbe a ueber deckendem Grund b, Ergebnis deckend. */
+	static int over(int a, int b) {
+		float al = ((a >>> 24) & 0xFF) / 255.0F;
+		int r = Math.round(((a >> 16) & 0xFF) * al + ((b >> 16) & 0xFF) * (1 - al));
+		int g = Math.round(((a >> 8) & 0xFF) * al + ((b >> 8) & 0xFF) * (1 - al));
+		int bl = Math.round((a & 0xFF) * al + (b & 0xFF) * (1 - al));
+		return 0xFF000000 | (r << 16) | (g << 8) | bl;
 	}
 
 	/** Grosse Flaeche, grosser Radius - nur die Fuellung, als Sprite. */

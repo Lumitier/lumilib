@@ -122,7 +122,12 @@ public abstract class ScaledScreen extends Screen {
 
 		// Dichte je Bildschirm: Das LumiLib-Menue zeichnet feiner (mehr
 		// eigene Pixel), damit Einstellungsseiten zur Launcher-Ansicht passen.
-		target = Math.max(1.0F, target * densityFactor());
+		// GANZZAHLIG: Bei 1,2 Bildschirmpixeln je eigenem Pixel liegen Linien
+		// und Kanten zwischen zwei Pixeln und werden weich. Auf die naechste
+		// ganze Zahl gerundet bleibt alles scharf.
+		if (densityFactor() != 1.0F) {
+			target = Math.max(1.0F, Math.round(target * densityFactor()));
+		}
 
 		int gui = Math.max(1, win.getScaleFactor());
 		this.scale = target / gui;

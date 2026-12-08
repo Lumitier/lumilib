@@ -67,6 +67,10 @@ public final class Theme {
 
 	private static Variant variant = Variant.DARK;
 
+	public static boolean isDark() {
+		return variant == Variant.DARK;
+	}
+
 	public static Variant variant() {
 		return variant;
 	}

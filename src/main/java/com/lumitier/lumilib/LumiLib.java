@@ -117,6 +117,11 @@ public final class LumiLib {
 
 		/** Akzentfarbe: Index in client.Accent.PRESETS, 0 = Standard der Palette. */
 		public int accentPreset = 0;
+		/**
+		 * Akzentfarbe aus dem Farbwaehler (0xRRGGBB). -1 = noch nie gesetzt:
+		 * dann gilt das alte Preset (Umstieg von 2.3) bzw. das LumiLib-Blau.
+		 */
+		public int accentColor = -1;
 
 		/**
 		 * GUI-Stufe fuer alle Bildschirme von LumiLib, unabhaengig von der
