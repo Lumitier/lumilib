@@ -1083,7 +1083,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 			}
 		}
 
-		int headY = cy + 10;
+		int headY = cy + 6;
 		Ui.drawTop(ctx, this.textRenderer,
 			Ui.titleOf(Text.translatable("lumilib.updates.title")), titleX(), headY,
 			Ui.TOP_TITLE, Theme.TEXT);
@@ -1227,7 +1227,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		// 63,5 (logisch), der alte Wert ergab 57. Die Suchpille bleibt bei
 		// cy+4 - im Entwurf gemessen 57,5, die sitzt also bereits richtig.
 		// Ueberschrift und Pille sind dort bewusst NICHT auf einer Linie.
-		int headY = cy + 10;
+		int headY = cy + 6;
 		Ui.drawTop(ctx, this.textRenderer, Ui.titleOf(heading), titleX(), headY,
 			Ui.TOP_TITLE, Theme.TEXT);
 
@@ -1407,9 +1407,12 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		String kbd = "Ctrl K";
 		int kw = Ui.widthSmall(this.textRenderer, kbd) + 8;
 		int kx = x + w - kw - 4;
-		Draw.roundedOutline(ctx, kx, y + 5, kw, NAV_ROW - 10, 4, Theme.DIVIDER);
-		Ui.drawCenteredIn(ctx, this.textRenderer, Ui.small(kbd), kx + 4, y + 5, NAV_ROW - 10,
-			Ui.SMALL_H, Ui.SMALL_D, Ui.TOP_SMALL, Theme.TEXT_FAINT);
+		// Nur, wenn es neben "Suchen" Platz hat - sonst ueberlappt es.
+		if (kx > x + 24 + Ui.width(this.textRenderer, Text.translatable("lumilib.search").getString()) + 6) {
+			Draw.roundedOutline(ctx, kx, y + 5, kw, NAV_ROW - 10, 4, Theme.DIVIDER);
+			Ui.drawCenteredIn(ctx, this.textRenderer, Ui.small(kbd), kx + 4, y + 5, NAV_ROW - 10,
+				Ui.SMALL_H, Ui.SMALL_D, Ui.TOP_SMALL, Theme.TEXT_FAINT);
+		}
 		this.navHits.add(new NavHit(x, y, w, NAV_ROW, "search"));
 		y += NAV_ROW + 12;
 
@@ -1719,7 +1722,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 	 * vollstaendig.
 	 */
 	private void renderModPage(DrawContext ctx, HubEntry mod, int mouseX, int mouseY) {
-		int headY = cy + 10;
+		int headY = cy + 6;
 		Ui.drawTop(ctx, this.textRenderer, Ui.titleOf(mod.name()), titleX(), headY,
 			Ui.TOP_TITLE, Theme.TEXT);
 
