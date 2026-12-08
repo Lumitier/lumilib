@@ -66,7 +66,12 @@ final class ColourPopup {
 	private static final int R = 2;
 
 	static final int W = PAD * 2 + PREVIEW_W + GAP + AREA_W;
-	static final int H = PAD * 2 + AREA_H + GAP + BAR_H + BAR_GAP + BAR_H;
+	private static final int H_FULL = PAD * 2 + AREA_H + GAP + BAR_H + BAR_GAP + BAR_H;
+	private static final int H_OPAQUE = PAD * 2 + AREA_H + GAP + BAR_H;
+
+	/** Ohne Deckkraftbalken, wenn die Farbe immer deckend ist (Akzent). */
+	private static boolean opaque;
+	private static int H = H_FULL;
 
 	// ------------------------------------------------------------------
 	// Zustand
@@ -104,7 +109,9 @@ final class ColourPopup {
 		dragPart = 0;
 
 		int argb = c.getter().getAsInt();
-		alpha = (argb >>> 24) & 0xFF;
+		opaque = SettingsPage.Colour.isOpaque(c);
+		H = opaque ? H_OPAQUE : H_FULL;
+		alpha = opaque ? 0xFF : (argb >>> 24) & 0xFF;
 		float[] hsv = toHsv(argb);
 		hue = hsv[0];
 		sat = hsv[1];
@@ -173,7 +180,9 @@ final class ColourPopup {
 		y += AREA_H + GAP;
 		drawHue(ctx, x, y);
 		y += BAR_H + BAR_GAP;
-		drawAlpha(ctx, x, y);
+		if (!opaque) {
+			drawAlpha(ctx, x, y);
+		}
 	}
 
 	/** Die Vorschau - die gewaehlte Farbe ueber dem Karomuster. */
@@ -358,7 +367,7 @@ final class ColourPopup {
 			return true;
 		}
 		y += BAR_H + BAR_GAP;
-		if (Draw.inside(mx, my, x, y - 3, bw, BAR_H + 6)) {
+		if (!opaque && Draw.inside(mx, my, x, y - 3, bw, BAR_H + 6)) {
 			dragPart = 3;
 			applyDrag(mx, my);
 			return true;

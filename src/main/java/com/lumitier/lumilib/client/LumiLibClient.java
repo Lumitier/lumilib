@@ -166,7 +166,7 @@ public class LumiLibClient implements ClientModInitializer {
 						net.minecraft.text.Text.translatable("lumilib.option.accent"),
 						net.minecraft.text.Text.translatable("lumilib.option.accent.desc"),
 						() -> 0xFF000000 | Accent.current(),
-						Accent::set),
+						Accent::set).opaque(),
 					Accent::reset, Accent::isDefault)
 				.choice("gui_scale", GUI_SCALES,
 					() -> Math.max(0, Math.min(4, LumiLib.cfg.guiScale)),

@@ -787,7 +787,9 @@ final class SettingsList {
 		Draw.roundedRect(ctx, sx, sy, sw, sh, 3, argb);
 		Draw.roundedOutline(ctx, sx, sy, sw, sh, 3, Theme.FIELD_EDGE);
 
-		String hex = String.format("#%08X", argb);
+		String hex = (argb >>> 24) == 0xFF
+			? String.format("#%06X", argb & 0xFFFFFF)
+			: String.format("#%08X", argb);
 		Ui.drawCenteredIn(ctx, tr, Ui.small(hex),
 			sx - 6 - Ui.widthSmall(tr, hex), y, h,
 			Ui.SMALL_H, Ui.SMALL_D, Ui.TOP_SMALL, Theme.TEXT_FAINT);
