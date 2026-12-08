@@ -1671,7 +1671,8 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		pose.pushMatrix();
 		pose.translate(0.0F, -hover);
 		Surface.shadowCard(ctx, x, y, w, h, 3, 2 + Math.round(hover), Theme.SHADOW_CARD);
-		int fill = Anim.mix(Theme.CARD, Theme.CARD_HOVER, hover);
+		// Eine Stufe heller als die Flaeche dahinter, unter der Maus noch eine.
+		int fill = Anim.mix(Theme.CARD_HOVER, Anim.mix(Theme.CARD_HOVER, 0xFFFFFFFF, 0.06F), hover);
 		if (!Surface.glassCard(ctx, x, y, w, h, fill)) {
 			Draw.roundedRect(ctx, x, y, w, h, r, fill);
 		}
