@@ -1439,11 +1439,25 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 
 		this.navHits.clear();
 		this.sideTip = null;
+		this.pendingTip = null;
 		renderTopbar(ctx, mouseX, mouseY);
 		renderSide(ctx, mouseX, mouseY);
 		renderStatus(ctx, mouseX, mouseY);
 		renderContent(ctx, mouseX, mouseY);
 
+		// Hinweise liegen ueber allem - eigene Ebene, sonst schiebt sich die
+		// Schrift der Karten darunter ueber den Kasten.
+		if (this.pendingTip != null || this.sideTip != null) {
+			ctx.createNewRootLayer();
+		}
+		// Name unter dem Konto-Bild.
+		if (this.pendingTip != null) {
+			float tpx = 13 * k;
+			int tw = Math.round(txtW(this.pendingTip, tpx, false) + 20 * k);
+			int th = s(28);
+			outline(ctx, this.pendingTipX, this.pendingTipY, tw, th, s(7), C_FIELD_LINE, 0xFF22272F, 1);
+			txtMid(ctx, this.pendingTip, this.pendingTipX + 10 * k, this.pendingTipY + th / 2.0F, tpx, C_TEXT, false);
+		}
 		// Name neben der eingeklappten Leiste - zuletzt, damit nichts darueber liegt.
 		if (this.sideTip != null) {
 			float tpx = 13 * k;
@@ -1542,7 +1556,6 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 			}
 		}
 		if (Draw.inside(mouseX, mouseY, avx, avy, av, av)) {
-			this.sideTip = null;
 			String who = LumiLib.cfg.showSession ? LumiLib.sessionName() : "LumiLib " + LumiLib.version();
 			float tpx = 13 * k;
 			int tw = Math.round(txtW(who, tpx, false) + 20 * k);
@@ -1613,9 +1626,6 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 			txtMid(ctx, c, bx + 7 * k, mid, cpx, on ? 0xFFFFFFFF : 0xFFAAB1BD, false);
 		}
 		if (on) {
-			rrect(ctx, ix + s(12), py + topH - s(3), iw - s(24), s(6), s(3), ocAccent());
-			ctx.fill(ix + s(12), py + topH, ix + iw - s(12), py + topH + s(3), C_WIN);
-			ctx.fill(px + 1, py + topH, px + pw - 1, py + topH + 1, C_LINE);
 			ctx.fill(ix + s(12), py + topH - s(3), ix + iw - s(12), py + topH, ocAccent());
 		}
 		this.navHits.add(new NavHit(ix, py, iw, topH, action));
@@ -1836,7 +1846,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 
 	/** Mitte der Titelzeile einer Mod- oder Update-Seite. */
 	private float headMid() {
-		return cy + (6 + Ui.TITLE_H / 2.0F) * pageS;
+		return cy + (8 + Ui.TITLE_H / 2.0F) * pageS;
 	}
 
 	private void renderHeaderNav(DrawContext ctx, int mouseX, int mouseY) {
