@@ -1457,7 +1457,6 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 			drawTip(ctx, this.sideTip, px + sw + s(8), this.sideTipY, false);
 		}
 	}
-	}
 
 	/** Kleiner Hinweiskasten; rightAligned = x ist die rechte Kante, y die Oberkante, sonst y die Mitte. */
 	private void drawTip(DrawContext ctx, String label, int x, int y, boolean rightAligned) {
