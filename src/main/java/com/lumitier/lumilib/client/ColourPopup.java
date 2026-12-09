@@ -285,7 +285,7 @@ final class ColourPopup {
 			String v = on ? edit.toString() : values[i];
 			String shown = i == 0 ? "#" + v : v;
 			Text tv = Ui.text(shown);
-			int tw = tr.getWidth(tv);
+			int tw = Ui.width(tr, shown);
 			int tx = i == 0 ? f[0] + 7 : f[0] + (f[1] - tw) / 2;
 			Ui.drawTop(ctx, tr, tv, tx, fy + (FIELD_H - Ui.BODY_H) / 2, Ui.TOP_BODY, text);
 			if (on && (System.currentTimeMillis() / 530L) % 2L == 0L) {
@@ -293,7 +293,7 @@ final class ColourPopup {
 				ctx.fill(cx, fy + 5, cx + 1, fy + FIELD_H - 5, text);
 			}
 			Text lt = Ui.small(labels[i]);
-			int lx = i == 0 ? f[0] + 2 : f[0] + (f[1] - tr.getWidth(lt)) / 2;
+			int lx = i == 0 ? f[0] + 2 : f[0] + (f[1] - Ui.widthSmall(tr, labels[i])) / 2;
 			Ui.drawTop(ctx, tr, lt, lx, fy + FIELD_H + 4, Ui.TOP_SMALL, faint);
 		}
 
@@ -324,23 +324,23 @@ final class ColourPopup {
 		Draw.roundedRect(ctx, cancel[0], by, cancel[1], BTN_H, 6, overC ? (dark ? 0xFF262B34 : 0xFFE6E9EE) : field);
 		Draw.roundedOutline(ctx, cancel[0], by, cancel[1], BTN_H, 6, fieldLine);
 		Text ct = Ui.text(Text.translatable("lumilib.picker.cancel").getString());
-		Ui.drawTop(ctx, tr, ct, cancel[0] + (cancel[1] - tr.getWidth(ct)) / 2,
+		Ui.drawTop(ctx, tr, ct, cancel[0] + (cancel[1] - Ui.width(tr, ct.getString())) / 2,
 			by + (BTN_H - Ui.BODY_H) / 2, Ui.TOP_BODY, text);
 		int acc = Theme.TOGGLE_ON;
 		Draw.roundedRect(ctx, apply[0], by, apply[1], BTN_H, 6, overA ? Anim.mix(acc, 0xFFFFFFFF, 0.12F) : acc);
 		Text at = Ui.bold(Text.translatable("lumilib.picker.apply").getString());
-		Ui.drawTop(ctx, tr, at, apply[0] + (apply[1] - tr.getWidth(at)) / 2,
+		Ui.drawTop(ctx, tr, at, apply[0] + (apply[1] - Ui.widthBold(tr, at.getString())) / 2,
 			by + (BTN_H - Ui.BODY_H) / 2, Ui.TOP_BODY, 0xFFFFFFFF);
 	}
 
 	private static int[] applyButton(TextRenderer tr) {
-		int w = tr.getWidth(Ui.bold(Text.translatable("lumilib.picker.apply").getString())) + 26;
+		int w = Ui.widthBold(tr, Text.translatable("lumilib.picker.apply").getString()) + 26;
 		return new int[] { px + W - PAD - w, w };
 	}
 
 	private static int[] cancelButton(TextRenderer tr) {
 		int[] a = applyButton(tr);
-		int w = tr.getWidth(Ui.text(Text.translatable("lumilib.picker.cancel").getString())) + 26;
+		int w = Ui.width(tr, Text.translatable("lumilib.picker.cancel").getString()) + 26;
 		return new int[] { a[0] - 8 - w, w };
 	}
 

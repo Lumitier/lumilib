@@ -65,7 +65,12 @@ public class LumiLibClient implements ClientModInitializer {
 		// Je bekannter Mod eine eigene Taste, die direkt deren Seite im
 		// LumiLib-Menue oeffnet. Ab Werk unbelegt - der Spieler legt sie
 		// unter Steuerung selbst fest.
+		// Nur fuer installierte Mods - sonst stuenden unter Steuerung Tasten
+		// fuer Mods, die es gar nicht gibt.
 		for (com.lumitier.lumilib.api.LumiCatalog.Entry e : com.lumitier.lumilib.api.LumiCatalog.KNOWN) {
+			if (!net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded(e.modId())) {
+				continue;
+			}
 			MOD_KEYS.put(e.modId(), KeyBindingHelper.registerKeyBinding(new KeyBinding(
 				"key.lumilib.open." + e.modId(),
 				InputUtil.Type.KEYSYM,

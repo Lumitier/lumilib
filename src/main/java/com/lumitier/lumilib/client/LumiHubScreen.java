@@ -73,9 +73,9 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 	/** Fenster. */
 	private int px, py, pw, ph;
 	/** Sidebar-Karte. */
-	private int sx, sy, sw, sh;
+	private int sy, sw, sh;
 	/** Inhaltsbereich. */
-	private int cx, cy, cw, ch;
+	private int cx, cy, cw;
 	/** Kartenraster. */
 	private int cols, colW, listTop, listBottom;
 
@@ -92,10 +92,6 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 	/** Lage des Knopfs auf der Mod-Seite, fuer den Klick. */
 	private int settingsBtnX, settingsBtnY, settingsBtnW, settingsBtnH;
 	private boolean settingsBtnShown;
-
-	/** Lage der Update-Zeile - eine Quelle fuer Zeichnen und Klicken. */
-	private int updatesRowY;
-	private boolean updatesClickable;
 
 	private int scroll;
 	private int contentHeight;
@@ -124,8 +120,6 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 	private final List<int[]> tabHits = new ArrayList<>();
 	private final List<String> tabIds = new ArrayList<>();
 	private int sortX, sortY, sortW, sortH;
-	/** Klickflaeche des Sterns je Kachel (nur bei Mausberuehrung sichtbar). */
-	private static final int STAR = 14;
 
 	// ------------------------------------------------------------------
 	// Bewegung (siehe Anim)
@@ -141,19 +135,8 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 	/** Welche Seite rechts steht - wechselt sie, faehrt die neue herein. */
 	private String pageKey = "";
 	private long pageAt;
-	/**
-	 * Hover-Stand je Zeile und Karte, nach Position in der Liste.
-	 *
-	 * Nach POSITION und nicht nach Mod: Ein Array fester Groesse kostet
-	 * pro Bild nichts. Verschiebt sich die Liste, blendet eine Zeile eben
-	 * einmal kurz falsch - das ist bei Hover keinem Auge einen Map-Eintrag
-	 * pro Mod wert.
-	 */
-	private final float[] rowHover = new float[256];
 	private final float[] rowShift = new float[256];
 	private final float[] cardHover = new float[256];
-	private float allModsHover;
-	private float updatesHover;
 
 	// ------------------------------------------------------------------
 	// Ziehen in der Seitenleiste
@@ -177,13 +160,6 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 	private boolean showUpdates;
 	private List<ModMenuUpdates.Item> updateItems = List.of();
 	private long updatesFetchedAt;
-	/** Lage der Knoepfe der Update-Seite, fuer Klicks. */
-	private final int[] updBtnX = new int[64];
-	private final int[] updBtnY = new int[64];
-	private final int[] updBtnW = new int[64];
-	private int updBtnCount;
-	private int updMenuX, updMenuY, updMenuW;
-	private boolean updMenuShown;
 
 	public LumiHubScreen(Screen parent) {
 		super(Text.translatable("lumilib.hub.title"));
@@ -436,145 +412,9 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		return allModsDividerY() + 9;
 	}
 
-	/**
-	 * Eine Zeile der Navigation - Symbol, Beschriftung, Zustand.
-	 *
-	 * EINE Stelle fuer alle Zeilen, damit Auswahl und Mausberuehrung
-	 * ueberall gleich aussehen. Die Klickbereiche kommen aus denselben
-	 * Y-Werten, nicht aus einer zweiten Rechnung.
-	 */
-	private void drawNavRow(DrawContext ctx, int x, int y, int w,
-	                        int mouseX, int mouseY, boolean selected,
-	                        Identifier icon, HubEntry entry, String label,
-	                        boolean boldLabel, boolean dimmed, boolean header,
-	                        float hoverAmt) {
-		boolean hover = Draw.inside(mouseX, mouseY, x - 4, y, w + 8, Metrics.ROW_H);
-		if (selected) {
-			Surface.row(ctx, x - 4, y, w + 8, Metrics.ROW_H, Theme.ROW_SELECTED);
-			// Ein Hauch Akzent ueber der Auswahl - dieselbe Farbe wie die
-			// Schalter rechts.
-			Surface.row(ctx, x - 4, y, w + 8, Metrics.ROW_H, Theme.ACCENT_SOFT);
-		} else if (hoverAmt > 0.01F) {
-			// Blendet ein und aus statt umzuschalten. Faehrt man schnell
-			// ueber die Liste, zieht ein kurzer Schweif mit - so sieht man,
-			// wo die Maus war.
-			Surface.row(ctx, x - 4, y, w + 8, Metrics.ROW_H,
-				Anim.alpha(Theme.ROW_HOVER, hoverAmt));
-		}
-		// Symbol auf die SICHTBARE Mitte der Beschriftung, nicht auf die
-		// Mitte der Zeile.
-		int mid = y + Metrics.ROW_H / 2;
-		int isz = Metrics.ROW_ICON;
-
-		// REIHENFOLGE: erst der Text, dann das Symbol darauf.
-		//
-		// Der Text bekommt die Mitte der Zeile, gemessen am Versalblock -
-		// das ist die Schreiblinie, die ALLE Zeilen der Liste teilen.
-		// Das Symbol richtet sich danach, nicht umgekehrt.
-		int lineY = header
-			? mid
-			: Ui.lineCentreIn(y, Metrics.ROW_H, Ui.BODY_H, Ui.BODY_D,
-				Ui.TOP_BODY, boldLabel);
-
-		// Die Kachel auf die Mitte des VERSALBLOCKS - dann ragt sie oben
-		// und unten gleich weit ueber den Text hinaus. Ungleiche
-		// Ueberstaende sind das, was man als "sitzt zu hoch" oder "zu
-		// tief" liest.
-		//
-		// UND ZWAR MIT HALBEM PIXEL:
-		// Die richtige Stelle liegt bei 12,5 Pixeln Schrift auf einem
-		// halben Pixel. Ein ganzzahliges Runden hiesse hier, genau diesen
-		// halben Pixel danebenzuliegen - zu beiden Seiten gleich weit,
-		// deshalb half auch jedes Verschieben um eins nichts, es kippte
-		// nur die Richtung. Der Rest wird darum ueber die Matrix
-		// geschoben. Der Kasten wird ohnehin kantengeglaettet gezeichnet,
-		// das kostet also keine Schaerfe, die es vorher gab.
-		float iconYf = header
-			? mid - isz / 2.0F
-			: Ui.capBlockCentreOf(lineY, Ui.BODY_H, Ui.BODY_D,
-				Ui.TOP_BODY, boldLabel) - isz / 2.0F;
-		int iconY = (int) Math.floor(iconYf);
-		float iconFrac = iconYf - iconY;
-
-		if (entry != null || icon != null) {
-			var pose = ctx.getMatrices();
-			pose.pushMatrix();
-			pose.translate(0.0F, iconFrac);
-			if (entry != null) {
-				drawModIcon(ctx, entry, x, iconY, isz);
-			} else {
-				Surface.icon(ctx, icon, x, iconY, isz, Theme.TEXT_MUTED);
-			}
-			pose.popMatrix();
-		}
-		// Fehlende Mods ausgegraut - sie sind anklickbar, aber sichtbar
-		// nicht dasselbe wie die laufenden.
-		// Gewaehlte Zeile NICHT schwarz: Die helle Flaeche dahinter zeigt
-		// schon, was offen ist. Schwarz neben lauter Grau wirkte wie ein
-		// Fehler.
-		int textColour = dimmed ? Theme.TEXT_FAINT : Theme.TEXT_MUTED;
-
-		// Nur Mod-Zeilen lassen sich anpinnen. "All Mods" und der
-		// Aktualisierungs-Knopf sind Navigation, keine Mods.
-		boolean pinnable = entry != null;
-		boolean pinned = pinnable && LumiLib.cfg.pinned.contains(entry.id());
-
-		int room = w - isz - Metrics.ROW_ICON_GAP
-			- (pinnable ? Metrics.PIN_SLOT : 0);
-		String shown = boldLabel
-			? Ui.fitBold(this.textRenderer, label, room)
-			: Ui.fit(this.textRenderer, label, room);
-		Text drawn = boldLabel ? Ui.bold(shown) : Ui.text(shown);
-		int tx = x + isz + Metrics.ROW_ICON_GAP;
-
-		// ZWEI REGELN, UND DAS IST ABSICHT:
-		//
-		// Die Mod-Liste bekommt eine gemeinsame Schreiblinie. Wuerde dort
-		// jede Zeile nach ihrer eigenen Tinte gemittet, saesse "Perpetual
-		// Snow" wegen des p knapp zwei Pixel tiefer als "LumiLib" - in
-		// einer Liste untereinander sieht man das sofort.
-		//
-		// "All Mods" steht allein zwischen zwei Trennstrichen und muss mit
-		// nichts fluchten. Dort zaehlt nur, dass oben und unten gleich
-		// viel Luft bleibt - gemessen sass es sonst 0,98 Pixel zu hoch.
-		if (header) {
-			Ui.drawCenteredIn(ctx, this.textRenderer, drawn, tx,
-				y, Metrics.ROW_H, Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY, textColour);
-		} else {
-			Ui.drawCenteredLine(ctx, this.textRenderer, drawn, tx, lineY,
-				Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY, textColour);
-		}
-
-		// STECKNADEL.
-		//
-		// Angepinnt: immer sichtbar, sonst waere nicht zu erkennen, warum
-		// eine Mod oben steht. Nicht angepinnt: nur unter der Maus oder bei
-		// Auswahl - sonst haette jede Zeile ein Zeichen, das nichts sagt.
-		if (pinnable && (pinned || hover || selected)) {
-			int pxi = pinX(x, w);
-			boolean overPin = Draw.inside(mouseX, mouseY,
-				pxi - 3, y, Metrics.PIN + 6, Metrics.ROW_H);
-			// Auf einer ausgegrauten Zeile darf die Nadel nicht dunkler sein
-			// als der Mod-Name daneben - sonst zieht das Symbol den Blick
-			// auf eine Mod, die gar nicht installiert ist.
-			int pinColour = dimmed
-				? (overPin ? Theme.TEXT_MUTED : Theme.TEXT_FAINT)
-				: pinned
-					? (overPin ? Theme.TEXT_MUTED : Theme.TEXT)
-					: (overPin ? Theme.TEXT : Theme.TEXT_FAINT);
-			Surface.icon(ctx, Identifier.of(LumiLib.MOD_ID, "pin"),
-				pxi, mid - Metrics.PIN / 2, Metrics.PIN, pinColour);
-		}
-	}
-
 	// ------------------------------------------------------------------
 	// Ziehen in der Seitenleiste
 	// ------------------------------------------------------------------
-
-	/** Keine Zeile in der Hand - dann gilt Hover wie immer. */
-	private boolean rowPressFree() {
-		return !this.rowDragging;
-	}
 
 	/**
 	 * Wie viele Zeilen oben angepinnt sind.
@@ -723,16 +563,6 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		LumiLib.save();
 	}
 
-	/**
-	 * X der Stecknadel - EINE Quelle fuer Zeichnen und Klicken.
-	 *
-	 * Steht hier und nicht zweimal im Code, weil genau dort frueher schon
-	 * Zeichnung und Klickbereich auseinandergelaufen sind.
-	 */
-	private static int pinX(int x, int w) {
-		return x + w - Metrics.PIN;
-	}
-
 	/** Anpinnen oder loesen, sofort gespeichert. */
 	private void togglePin(String modId) {
 		if (!LumiLib.cfg.pinned.remove(modId)) {
@@ -750,211 +580,6 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		return sy + Metrics.PAD
 			+ sessionBlockHeight()
 			+ Metrics.ROW_H + 9;
-	}
-
-	private void renderSidebar(DrawContext ctx, int mouseX, int mouseY) {
-		int x = sx + Metrics.PAD;
-		int w = sw - Metrics.PAD * 2;
-		int y = sy + Metrics.PAD;
-
-		if (LumiLib.cfg.showSession) {
-			int h = Metrics.HEAD;
-			int tx0 = x + h + 8;
-
-			// GEMEINSAME MITTELLINIE fuer Kopf und Textblock. Feste Versaetze
-			// gehen nie auf, weil jede Schriftgroesse eine andere Zeilenhoehe
-			// hat - das war die Ursache fast aller Fehlstellungen im ersten
-			// Entwurf.
-			// Zeilenabstand MIT Unterlaenge - siehe Ui.BODY_D. Ohne sie lief
-			// die Statuszeile in das y von "Player314".
-			int blockH = Ui.advance(Ui.BODY_H, Ui.BODY_D, 2) + Ui.SMALL_H;
-			int rowH = Math.max(Metrics.ACCOUNT_H, Math.max(h, blockH));
-			int rowMid = y + rowH / 2;
-
-			PlayerSkinDrawer.draw(ctx, sessionSkin(), x, rowMid - h / 2, h);
-
-			// EINE Zeile, auf dieselbe Mittellinie wie der Kopf.
-			//
-			// Die Statuszeile ist raus. Sie hat nichts gezeigt, was man
-			// nicht ohnehin weiss - und zwei Zeilen neben einem 22 Pixel
-			// hohen Kopf wirken gedraengt. Mittig zu zentrieren geht nur
-			// bei einer Zeile sauber auf.
-			Ui.drawCenteredLine(ctx, this.textRenderer,
-				Ui.bold(Ui.fitBold(this.textRenderer, LumiLib.sessionName(), w - h - 8)),
-				tx0, rowMid, Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY, Theme.TEXT);
-
-			y += rowH + 10;
-			Draw.hLine(ctx, x, y, w, Theme.DIVIDER);
-			y += 9;
-		}
-
-		// UPDATE-ZEILE
-		//
-		// Vorher stand hier fest "Updates via Mod Menu" - eine Beschriftung
-		// ohne Funktion. Jetzt wird wirklich gezaehlt. Die Zahl kommt von
-		// Mod Menus eigener Pruefung, die beim Start ohnehin laeuft; eine
-		// zweite eigene Abfrage waere nur unnoetiger Netzverkehr.
-		int updates = updateCount();
-		this.updatesRowY = y;
-		// Klickbar, sobald Mod Menu da ist - auch ohne Updates. Dann sagt
-		// die Seite eben, dass alles aktuell ist. Vorher war die Zeile bei
-		// null tot, und man wusste nicht, ob ueberhaupt geprueft wurde.
-		this.updatesClickable = FabricLoader.getInstance().isModLoaded("modmenu");
-
-		boolean updHover = this.updatesClickable && this.rowPressFree()
-			&& mouseX >= x - 4 && mouseX < x + w + 4
-			&& mouseY >= y && mouseY < y + Metrics.ROW_H;
-		this.updatesHover = Anim.approach(this.updatesHover, updHover ? 1.0F : 0.0F,
-			this.frameDt, Anim.HOVER_MS);
-		if (this.showUpdates) {
-			Surface.row(ctx, x - 4, y, w + 8, Metrics.ROW_H, Theme.ROW_SELECTED);
-			Surface.row(ctx, x - 4, y, w + 8, Metrics.ROW_H, Theme.ACCENT_SOFT);
-		} else if (this.updatesHover > 0.01F) {
-			Surface.row(ctx, x - 4, y, w + 8, Metrics.ROW_H,
-				Anim.alpha(Theme.ROW_HOVER, this.updatesHover));
-		}
-
-		Text label;
-		int colour;
-		if (updates > 0) {
-			label = Text.translatable(updates == 1
-				? "lumilib.updates.one" : "lumilib.updates.many", updates);
-			colour = updHover ? Theme.TEXT : Theme.TEXT_MUTED;
-		} else {
-			label = Text.translatable("lumilib.updates.none");
-			colour = updHover ? Theme.TEXT_MUTED : Theme.TEXT_FAINT;
-		}
-		Ui.drawTop(ctx, this.textRenderer, Ui.of(label),
-			x, y + 3, Ui.TOP_BODY, this.showUpdates ? Theme.TEXT : colour);
-
-		if (updates > 0) {
-			// Punkt rechts aussen statt eines Pfeils - ein Pfeil sieht nach
-			// Aufklappen aus, hier wird aber ein anderer Bildschirm geoeffnet.
-			// Gerechnet statt als Bild: Draw.dot geht ueber dieselbe
-			// Abstandsfunktion wie die Flaechen. Ein 4 Pixel grosses PNG
-			// war bei GUI-Skalierung 3 ein Quadrat mit abgeschnittenen
-			// Ecken, kein Punkt.
-			// Mitte der Kleinbuchstaben, nicht der Versalhoehe - die Zeile
-			// besteht fast nur aus Kleinbuchstaben, daran misst das Auge.
-			Draw.dot(ctx, x + w - 3, y + 3 + Ui.BODY_H - 3, 2, Theme.OK);
-		}
-
-		y += Metrics.ROW_H + 4;
-		Draw.hLine(ctx, x, y, w, Theme.DIVIDER);
-
-		// ALL-MODS-KNOPF statt der frueheren Beschriftung "MODS".
-		//
-		// Vorher stand dort ein totes Woertchen. Jetzt ist es der Weg
-		// zurueck zur Uebersicht - und die Sidebar wird damit zu dem,
-		// was sie ohnehin aussah: eine Navigation.
-		y = allModsRowY();
-		boolean allHover = rowPressFree()
-			&& Draw.inside(mouseX, mouseY, x - 4, y, w + 8, Metrics.ROW_H);
-		this.allModsHover = Anim.approach(this.allModsHover, allHover ? 1.0F : 0.0F,
-			this.frameDt, Anim.HOVER_MS);
-		drawNavRow(ctx, x, y, w, mouseX, mouseY, selectedId == null && !showUpdates,
-			Identifier.of(LumiLib.MOD_ID, "loader"), null,
-			Text.translatable("lumilib.content.all_mods").getString(),
-			true, false, true, this.allModsHover);
-		Draw.hLine(ctx, x, allModsDividerY(), w, Theme.DIVIDER);
-
-		y = modRowsTop();
-		int limit = sidebarListBottom();
-		int top = y;
-
-		// ZIEHEN: Die gezogene Zeile haengt an der Maus, die anderen ihrer
-		// Gruppe ruecken zur Seite, wohin sie fallen wuerde. Gezeichnet
-		// wird sie zuletzt, damit sie ueber allem liegt.
-		int from = this.rowDragging ? this.pressIndex : -1;
-		int to = this.rowDragging ? dropIndex(mouseY) : -1;
-		HubEntry dragged = from >= 0 && from < visible.size() ? visible.get(from) : null;
-
-		int n = Math.min(visible.size(), this.rowHover.length);
-		for (int i = 0; i < n; i++) {
-			HubEntry e = visible.get(i);
-			if (y + Metrics.ROW_H > limit) {
-				break;
-			}
-			float shiftTarget = 0.0F;
-			if (dragged != null && i != from) {
-				if (from < to && i > from && i <= to) {
-					shiftTarget = -Metrics.ROW_H;
-				} else if (from > to && i < from && i >= to) {
-					shiftTarget = Metrics.ROW_H;
-				}
-			}
-			this.rowShift[i] = Anim.approach(this.rowShift[i], shiftTarget,
-				this.frameDt, Anim.SLIDE_MS);
-			int ry = y + Math.round(this.rowShift[i]);
-
-			boolean hover = dragged == null && rowPressFree()
-				&& Draw.inside(mouseX, mouseY, x - 4, y, w + 8, Metrics.ROW_H);
-			this.rowHover[i] = Anim.approach(this.rowHover[i], hover ? 1.0F : 0.0F,
-				this.frameDt, Anim.HOVER_MS);
-
-			if (i != from) {
-				drawNavRow(ctx, x, ry, w, mouseX, mouseY,
-					!showUpdates && e.id().equals(selectedId), null, e, e.name().getString(),
-					false, e.state() == HubEntry.State.MISSING, false, this.rowHover[i]);
-			}
-			y += Metrics.ROW_H;
-		}
-
-		if (dragged != null) {
-			int gy = dragRowY(mouseY, top, limit);
-			// Angehoben: Schatten darunter, Auswahlfarbe dahinter. So ist
-			// klar, welche Zeile man gerade in der Hand hat.
-			Surface.shadowCard(ctx, x - 4, gy, w + 8, Metrics.ROW_H, 4, 2, Theme.SHADOW_CARD);
-			drawNavRow(ctx, x, gy, w, -1, -1, true, null, dragged,
-				dragged.name().getString(), false,
-				dragged.state() == HubEntry.State.MISSING, false, 0.0F);
-		}
-
-		if (visible.isEmpty()) {
-			Ui.drawTop(ctx, this.textRenderer,
-				Ui.text(Ui.fit(this.textRenderer,
-					Text.translatable("lumilib.sidebar.empty").getString(), w)),
-				x, y + 4, Ui.TOP_BODY, Theme.TEXT_FAINT);
-		}
-
-		// FUSSBLOCK - gleicher Aufbau wie der Kontoblock oben: Symbol links,
-		// zwei Zeilen rechts. Dadurch rahmen beide Bloecke die Mod-Liste
-		// symmetrisch ein, statt dass unten eine einsame Zeile steht.
-		int blockH = Ui.advance(Ui.BODY_H, Ui.BODY_D, 2) + Ui.SMALL_H + Ui.SMALL_D;
-		int rowH = footerHeight();
-		int fy = sy + sh - Metrics.PAD - rowH;
-		// ZEHN, nicht neun. Der Kontoblock oben setzt seinen Trennstrich
-		// mit zehn Abstand; mit neun stand das Fussymbol 13 Pixel unter
-		// dem Strich, aber 14 ueber der Sidebar-Unterkante. Ein Pixel
-		// Unterschied - sichtbar genug, um zu stoeren.
-		Draw.hLine(ctx, x, fy - 10, w, Theme.DIVIDER);
-
-		int mid = fy + rowH / 2;
-		int iy = mid - Metrics.HEAD / 2;
-		Identifier loaderTex = LoaderIcon.get();
-		if (loaderTex != null) {
-			// Echtes Laderlogo, in Originalfarbe - nicht eingefaerbt,
-			// aber mit runden Ecken wie die Mod-Icons.
-			if (!Sdf.roundedTexture(ctx, loaderTex, x, iy,
-					Metrics.HEAD, Metrics.HEAD, 6, -1)) {
-				ctx.drawTexture(RenderPipelines.GUI_TEXTURED, loaderTex,
-					x, iy, 0.0F, 0.0F, Metrics.HEAD, Metrics.HEAD,
-					Metrics.HEAD, Metrics.HEAD);
-			}
-		} else {
-			Surface.icon(ctx, Identifier.of(LumiLib.MOD_ID, "loader"),
-				x, iy, Metrics.HEAD, Theme.TEXT_MUTED);
-		}
-
-		int tx = x + Metrics.HEAD + 8;
-		int tTop = mid - blockH / 2;
-		Ui.drawTop(ctx, this.textRenderer,
-			Ui.bold("Fabric " + LumiLib.minecraftVersion()),
-			tx, tTop, Ui.TOP_BODY, Theme.TEXT);
-		Ui.drawTop(ctx, this.textRenderer,
-			Ui.small("LumiLib " + LumiLib.version()),
-			tx, tTop + Ui.advance(Ui.BODY_H, Ui.BODY_D, 2),
-			Ui.TOP_SMALL, Theme.TEXT_FAINT);
 	}
 
 	private void renderContent(DrawContext ctx, int mouseX, int mouseY) {
@@ -1041,8 +666,6 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 	private void renderContentInner(DrawContext ctx, int mouseX, int mouseY) {
 		renderHeaderNav(ctx, mouseX, mouseY);
 		this.settingsBtnShown = false;
-		this.updMenuShown = false;
-		this.updBtnCount = 0;
 		if (this.showUpdates) {
 			this.search.setFocused(false);
 			this.pageSearch.setFocused(false);
@@ -1071,7 +694,6 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		}
 		renderOverview(ctx, mouseX, mouseY);
 	}
-
 
 	/** Die ausgewaehlte Mod, oder null fuer die Uebersicht. */
 	// ==================================================================
@@ -1108,7 +730,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 	private int pageButton(DrawContext ctx, String label, int right, int y, int h, boolean primary,
 	                       int mouseX, int mouseY, Runnable action) {
 		Text t = Ui.bold(label);
-		int w = this.textRenderer.getWidth(t) + 22;
+		int w = Ui.widthBold(this.textRenderer, label) + 22;
 		int x = right - w;
 		// Knoepfe im Kopf liegen ueber dem Rollfenster und zaehlen immer.
 		boolean inView = y < pTop || (mouseY >= pTop && mouseY < pBottom);
@@ -1324,8 +946,8 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 			// Alt -> neu, der Pfeil als Icon (die Schrift hat kein Pfeilzeichen).
 			Text bt = Ui.text(SettingsSnapshot.display(c.row(), c.before()));
 			Text at = Ui.bold(SettingsSnapshot.display(c.row(), c.after()));
-			int aw = this.textRenderer.getWidth(at);
-			int bwid = this.textRenderer.getWidth(bt);
+			int aw = Ui.widthBold(this.textRenderer, at.getString());
+			int bwid = Ui.width(this.textRenderer, bt.getString());
 			int cwid = bwid + 22 + aw;
 			Ui.drawCenteredLine(ctx, this.textRenderer, at, right - aw, y + rowH / 2, Ui.BODY_H, Ui.BODY_D,
 				Ui.TOP_BODY, Theme.TEXT);
@@ -1608,7 +1230,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 					Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY, Theme.TEXT);
 				String meta = "v" + last.version() + "  ·  " + day(last.date());
 				Text mt = Ui.small(meta);
-				int mw = this.textRenderer.getWidth(mt);
+				int mw = Ui.widthSmall(this.textRenderer, meta);
 				Ui.drawCenteredLine(ctx, this.textRenderer, mt, cx + cw - pad - 22 - mw, y + headH / 2, Ui.SMALL_H,
 					Ui.SMALL_D, Ui.TOP_SMALL, Theme.TEXT_FAINT);
 				icon(ctx, open ? "collapse" : "open", cx + cw - pad - 12, y + (headH - 12) / 2.0F, 12,
@@ -1738,7 +1360,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 
 			String ok = Text.translatable("lumilib.whatsnew.ok").getString();
 			Text ot = Ui.bold(ok);
-			this.wnBtnW = this.textRenderer.getWidth(ot) + 28;
+			this.wnBtnW = Ui.widthBold(this.textRenderer, ok) + 28;
 			this.wnBtnH = 24;
 			this.wnBtnX = wnX + w - 20 - wnBtnW;
 			this.wnBtnY = wnY + h - 16 - wnBtnH;
@@ -1831,7 +1453,6 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 	// ------------------------------------------------------------------
 	// Seitenleiste und Kopfzeile im Launcher-Aufbau
 	// ------------------------------------------------------------------
-
 
 	// ==================================================================
 	// AUFBAU "EIGENE LINIE"
@@ -2041,7 +1662,6 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		this.statusH = s(34);
 		int sideW = Math.round((SIDE_SHUT + (SIDE_OPEN - SIDE_SHUT) * Anim.easeOut(this.sideAnim)) * k);
 
-		this.sx = this.px;
 		this.sy = this.py + this.topH;
 		this.sw = sideW;
 		this.sh = this.ph - this.topH;
@@ -2050,7 +1670,6 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		this.cy = this.py + this.topH + s(22);
 		this.cw = this.px + this.pw - s(26) - this.cx;
 		this.statusY = this.py + this.ph - this.statusH;
-		this.ch = this.statusY - this.cy;
 
 		int gap = s(12);
 		this.tileCols = this.cw >= s(900) ? 3 : 2;
@@ -2136,7 +1755,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 	/** Kleiner Hinweiskasten; rightAligned = x ist die rechte Kante, y die Oberkante, sonst y die Mitte. */
 	private void drawTip(DrawContext ctx, String label, int x, int y, boolean rightAligned) {
 		Text t = Ui.text(label);
-		int tw = this.textRenderer.getWidth(t) + 20;
+		int tw = Ui.width(this.textRenderer, label) + 20;
 		int th = 24;
 		int bx = rightAligned ? x - tw : x;
 		int by = rightAligned ? y : y - th / 2;
@@ -2703,7 +2322,6 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		ctx.disableScissor();
 	}
 
-
 	/** Kategorien als Pillen, rechts die Sortierung. */
 	private void renderChips(DrawContext ctx, int mouseX, int mouseY) {
 		this.tabHits.clear();
@@ -2901,7 +2519,6 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 			default -> t.equals(com.lumitier.lumilib.api.LumiCatalog.category(e.id()));
 		};
 	}
-
 
 	/**
 	 * Die Seite EINER Mod.

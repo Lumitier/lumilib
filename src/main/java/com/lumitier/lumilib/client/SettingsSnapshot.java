@@ -99,7 +99,8 @@ public final class SettingsSnapshot {
 					return true;
 				}
 				if (r instanceof SettingsPage.Colour c) {
-					c.setter().accept((int) n.longValue());
+					int argb = (int) n.longValue();
+					c.setter().accept(SettingsPage.Colour.isOpaque(c) ? argb | 0xFF000000 : argb);
 					return true;
 				}
 				if (r instanceof SettingsPage.Choice c) {
@@ -243,7 +244,13 @@ public final class SettingsSnapshot {
 		try {
 			byte[] raw = Base64.getUrlDecoder().decode(c.substring(PREFIX.length()));
 			try (InflaterInputStream in = new InflaterInputStream(new ByteArrayInputStream(raw))) {
-				String json = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+				// Hoechstens 1 MB entpacken - ein Code aus der Zwischenablage darf
+				// den Speicher nicht fluten.
+				byte[] data = in.readNBytes(1 << 20);
+				if (in.read() != -1) {
+					return null;
+				}
+				String json = new String(data, StandardCharsets.UTF_8);
 				Map<String, Map<String, Object>> m = GSON.fromJson(json,
 					new TypeToken<Map<String, Map<String, Object>>>() {}.getType());
 				return m;
