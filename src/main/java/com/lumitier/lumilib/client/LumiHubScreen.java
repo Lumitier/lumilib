@@ -1708,7 +1708,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 			int bh = s(18);
 			rrect(ctx, Math.round(bx), Math.round(mid - bh / 2.0F), Math.round(cw0), bh, bh / 2,
 				on ? withAlpha(ocAccent(), 0x55) : P(0xFF232832));
-			txtMid(ctx, c, bx + 7 * k, mid, cpx, on ? 0xFFFFFFFF : P(0xFFAAB1BD), false);
+			txtMid(ctx, c, bx + 7 * k, mid, cpx, on ? (Theme.isDark() ? 0xFFFFFFFF : ocAccent()) : P(0xFFAAB1BD), false);
 		}
 		if (on) {
 			ctx.fill(ix + s(12), py + topH - s(3), ix + iw - s(12), py + topH, ocAccent());

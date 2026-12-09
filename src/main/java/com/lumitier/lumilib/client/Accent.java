@@ -36,7 +36,10 @@ public final class Accent {
 	}
 
 	public static void set(int argb) {
-		LumiLib.cfg.accentColor = argb & 0xFFFFFF;
+		// Die Grundfarbe nicht festschreiben - sonst bliebe beim Wechsel
+		// auf hell das dunkle Blau stehen statt des hellen.
+		int rgb = argb & 0xFFFFFF;
+		LumiLib.cfg.accentColor = rgb == (Theme.defaultAccent() & 0xFFFFFF) ? -1 : rgb;
 		apply();
 	}
 
