@@ -1,6 +1,5 @@
 package com.lumitier.lumilib.client;
 
-import com.lumitier.lumilib.client.gpu.SdfText;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.input.CharInput;

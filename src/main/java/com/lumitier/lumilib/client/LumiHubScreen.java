@@ -1,7 +1,6 @@
 package com.lumitier.lumilib.client;
 
 import com.lumitier.lumilib.LumiLib;
-import com.lumitier.lumilib.api.LumiLibApi;
 import com.lumitier.lumilib.api.SettingsPage;
 import com.lumitier.lumilib.api.LumiMod;
 import net.fabricmc.loader.api.FabricLoader;
