@@ -266,8 +266,6 @@ final class ColourPopup {
 		Draw.roundedRect(ctx, x, fy, 22, FIELD_H, 0, original);
 		Draw.roundedRect(ctx, x + 22, fy, 22, FIELD_H, 0, current());
 		Draw.roundedOutline(ctx, x, fy, 44, FIELD_H, 4, fieldLine);
-		Ui.drawTop(ctx, tr, Ui.small(Text.translatable("lumilib.picker.compare").getString()),
-			x, fy + FIELD_H + 4, Ui.TOP_SMALL, faint);
 
 		// Tippfelder
 		String[] labels = { "HEX", "R", "G", "B" };

@@ -846,6 +846,8 @@ final class SettingsList {
 		int knobX = tx + r + (int) Math.round(usable * s.fraction());
 		Draw.roundedRect(ctx, tx, ty, knobX - tx, Metrics.SLIDER_TRACK,
 			Metrics.SLIDER_TRACK / 2, Theme.TOGGLE_ON);
+		// Im hellen Modus ist der weisse Knopf auf hellem Grund sonst unsichtbar.
+		Draw.dot(ctx, knobX, y + h / 2 + 1, r + 1, Theme.isDark() ? 0x55000000 : 0x33000000);
 		Draw.dot(ctx, knobX, y + h / 2, r, Theme.TOGGLE_KNOB);
 
 		String value = format(s);

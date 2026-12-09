@@ -1737,7 +1737,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 
 		if (wide) {
 			txt(ctx, Text.translatable("lumilib.side.title").getString(), x + 8 * k, y, 12 * k,
-				Anim.alpha(C_MUTED, labelAlpha), false);
+				Anim.alpha(P(C_MUTED), labelAlpha), false);
 		}
 		y += s(26);
 
@@ -2178,7 +2178,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		int h = this.tileH;
 		int r = s(10);
 		outline(ctx, x, y, w, h, r,
-			Anim.mix(C_CARD_LINE, P(C_CARD_LINE_HOVER), hover), Anim.mix(C_CARD, P(C_CARD_HOVER), hover), 1);
+			Anim.mix(P(C_CARD_LINE), P(C_CARD_LINE_HOVER), hover), Anim.mix(P(C_CARD), P(C_CARD_HOVER), hover), 1);
 
 		boolean missing = mod.state() == HubEntry.State.MISSING;
 		int isz = s(54);
