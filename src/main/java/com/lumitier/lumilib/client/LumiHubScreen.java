@@ -1315,7 +1315,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		String word = "LUMILIB";
 		com.lumitier.lumilib.client.gpu.SdfFont disp = com.lumitier.lumilib.client.gpu.SdfText.display();
 		float lpx = 25 * k;
-		float spacing = 1.2F * k;
+		float spacing = 2.4F * k;
 		if (disp != null) {
 			float ww = 0;
 			for (int i = 0; i < word.length(); i++) {
@@ -1327,13 +1327,13 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 			// ergibt den weichen Schein um die Buchstaben wie beim Vorbild.
 			float[][] ring = new float[16][];
 			for (int r = 0; r < 2; r++) {
-				float rad = (r == 0 ? 1.6F : 3.4F) * k;
+				float rad = (r == 0 ? 2.5F : 5.0F) * k;
 				for (int a = 0; a < 8; a++) {
 					double ang = Math.PI / 4 * a + (r == 0 ? 0 : Math.PI / 8);
 					ring[r * 8 + a] = new float[]{(float) Math.cos(ang) * rad, (float) Math.sin(ang) * rad};
 				}
 			}
-			int glow = withAlpha(ocAccent(), 0x10);
+			int glow = withAlpha(ocAccent(), 0x07);
 			float gx = lx;
 			for (int i = 0; i < word.length(); i++) {
 				String ch = String.valueOf(word.charAt(i));
