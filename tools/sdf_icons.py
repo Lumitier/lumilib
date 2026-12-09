@@ -94,6 +94,13 @@ ICONS = {
     "refresh": "refresh-cw",
     "external": "external-link",
     "star_fill": "star-fill",
+    # Eigene Linie: ausklappbare Seitenleiste, Herz fuer Favoriten
+    "heart_fill": "heart-fill",
+    "side_close": "panel-left-close",
+    "side_open": "panel-left-open",
+    "book": "book-open",
+    "check_circle": "circle-check",
+    "chev_left": "chevron-left",
 }
 
 

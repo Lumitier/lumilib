@@ -111,7 +111,7 @@
   "lumilib.tabs.server": "Server",
   "lumilib.tabs.other": "Andere",
   "lumilib.tabs.empty": "Keine Mod in dieser Kategorie passt zur Suche.",
-  "lumilib.tabs.empty_favorites": "Noch keine Favoriten. Fahr über eine Kachel und klick auf den Stern, um sie hier zu sammeln.",
+  "lumilib.tabs.empty_favorites": "Noch keine Favoriten. Klick auf das Herz einer Karte, um sie hier zu sammeln.",
   "lumilib.sort.recommended": "Empfohlen",
   "lumilib.sort.az": "Name, A bis Z",
   "lumilib.sort.za": "Name, Z bis A",
@@ -122,5 +122,12 @@
   "lumilib.nav.updates": "Updates",
   "lumilib.nav.settings": "Einstellungen",
   "lumilib.nav.website": "Website",
-  "lumilib.nav.filter": "Mods filtern"
+  "lumilib.nav.filter": "Mods filtern",
+  "lumilib.nav.search": "Mods durchsuchen",
+  "lumilib.nav.docs": "Anleitung",
+  "lumilib.side.title": "Deine Mods",
+  "lumilib.status.linked": "%s von %s mit LumiLib verbunden",
+  "lumilib.card.linked": "verbunden",
+  "lumilib.card.installed": "installiert",
+  "lumilib.card.missing": "nicht installiert"
 }

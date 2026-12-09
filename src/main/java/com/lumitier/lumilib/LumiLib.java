@@ -122,6 +122,8 @@ public final class LumiLib {
 		 * dann gilt das alte Preset (Umstieg von 2.3) bzw. das LumiLib-Blau.
 		 */
 		public int accentColor = -1;
+		/** Seitenleiste im LumiLib-Menue ausgeklappt (true) oder nur Icons. */
+		public boolean sidebarOpen = true;
 
 		/**
 		 * GUI-Stufe fuer alle Bildschirme von LumiLib, unabhaengig von der

@@ -111,7 +111,7 @@
   "lumilib.tabs.server": "Server",
   "lumilib.tabs.other": "Other",
   "lumilib.tabs.empty": "No mods in this category match your search.",
-  "lumilib.tabs.empty_favorites": "No favorites yet. Hover a tile and click the star to keep it here.",
+  "lumilib.tabs.empty_favorites": "No favorites yet. Click the heart on a card to collect it here.",
   "lumilib.sort.recommended": "Recommended",
   "lumilib.sort.az": "Name, A to Z",
   "lumilib.sort.za": "Name, Z to A",
@@ -122,5 +122,12 @@
   "lumilib.nav.updates": "Updates",
   "lumilib.nav.settings": "Settings",
   "lumilib.nav.website": "Website",
-  "lumilib.nav.filter": "Filter mods"
+  "lumilib.nav.filter": "Filter mods",
+  "lumilib.nav.search": "Search mods",
+  "lumilib.nav.docs": "Guide",
+  "lumilib.side.title": "Your mods",
+  "lumilib.status.linked": "%s of %s linked to LumiLib",
+  "lumilib.card.linked": "linked",
+  "lumilib.card.installed": "installed",
+  "lumilib.card.missing": "not installed"
 }
