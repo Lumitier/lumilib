@@ -1445,29 +1445,31 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		renderStatus(ctx, mouseX, mouseY);
 		renderContent(ctx, mouseX, mouseY);
 
-		// Hinweise liegen ueber allem - eigene Ebene, sonst schiebt sich die
-		// Schrift der Karten darunter ueber den Kasten.
-		if (this.pendingTip != null || this.sideTip != null) {
-			ctx.createNewRootLayer();
-		}
-		// Name unter dem Konto-Bild.
+		// HINWEISE UEBER ALLEM. Flaechen gleicher Art zeichnet Minecraft
+		// gesammelt; ein flacher Kasten landete deshalb unter der Schrift
+		// der Karten. Der Kasten nimmt darum die Fensterart (wie der
+		// Farbwaehler) und die Schrift Minecrafts eigenen Textweg - beide
+		// kommen nach den Karten an die Reihe.
 		if (this.pendingTip != null) {
-			float tpx = 13 * k;
-			int tw = Math.round(txtW(this.pendingTip, tpx, false) + 20 * k);
-			int th = s(28);
-			outline(ctx, this.pendingTipX, this.pendingTipY, tw, th, s(7), C_FIELD_LINE, 0xFF22272F, 1);
-			txtMid(ctx, this.pendingTip, this.pendingTipX + 10 * k, this.pendingTipY + th / 2.0F, tpx, C_TEXT, false);
+			drawTip(ctx, this.pendingTip, this.pendingTipX, this.pendingTipY, true);
 		}
-		// Name neben der eingeklappten Leiste - zuletzt, damit nichts darueber liegt.
 		if (this.sideTip != null) {
-			float tpx = 13 * k;
-			int tw = Math.round(txtW(this.sideTip, tpx, false) + 20 * k);
-			int th = s(28);
-			int tx = px + sw + s(8);
-			int ty = this.sideTipY - th / 2;
-			outline(ctx, tx, ty, tw, th, s(7), C_FIELD_LINE, 0xFF22272F, 1);
-			txtMid(ctx, this.sideTip, tx + 10 * k, ty + th / 2.0F, tpx, C_TEXT, false);
+			drawTip(ctx, this.sideTip, px + sw + s(8), this.sideTipY, false);
 		}
+	}
+	}
+
+	/** Kleiner Hinweiskasten; rightAligned = x ist die rechte Kante, y die Oberkante, sonst y die Mitte. */
+	private void drawTip(DrawContext ctx, String label, int x, int y, boolean rightAligned) {
+		Text t = Ui.text(label);
+		int tw = this.textRenderer.getWidth(t) + 20;
+		int th = 24;
+		int bx = rightAligned ? x - tw : x;
+		int by = rightAligned ? y : y - th / 2;
+		if (!Sdf.roundedRect(ctx, Sdf.Style.PANEL, bx, by, tw, th, 7, 0xFF22272F)) {
+			Draw.roundedRect(ctx, bx, by, tw, th, 7, 0xFF22272F);
+		}
+		Ui.drawTop(ctx, this.textRenderer, t, bx + 10, by + (th - Ui.BODY_H) / 2, Ui.TOP_BODY, C_TEXT);
 	}
 
 	// ------------------------------------------------------------------
@@ -1557,10 +1559,8 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		}
 		if (Draw.inside(mouseX, mouseY, avx, avy, av, av)) {
 			String who = LumiLib.cfg.showSession ? LumiLib.sessionName() : "LumiLib " + LumiLib.version();
-			float tpx = 13 * k;
-			int tw = Math.round(txtW(who, tpx, false) + 20 * k);
 			this.pendingTip = who;
-			this.pendingTipX = avx + av - tw;
+			this.pendingTipX = avx + av;
 			this.pendingTipY = avy + av + s(8);
 		}
 
