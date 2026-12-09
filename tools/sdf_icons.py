@@ -121,6 +121,21 @@ ICONS = {
     "pencil": "pencil",
     "upload": "upload",
     "shapes": "shapes",
+    # Editor des Studios
+    "eraser": "eraser",
+    "line": "slash",
+    "rect": "square",
+    "ellipse": "circle",
+    "fill": "paint-bucket",
+    "pipette": "pipette",
+    "move": "move",
+    "undo2": "undo-2",
+    "redo2": "redo-2",
+    "grid3": "grid-3x3",
+    "mirror": "flip-horizontal-2",
+    "fit": "maximize",
+    "droplet_off": "droplet-off",
+    "rect_fill": "square-fill",
 }
 
 
