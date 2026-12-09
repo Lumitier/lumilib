@@ -311,8 +311,11 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		layoutLauncher();
 		this.visible = filtered();
 		this.cards = tabbed(this.visible);
-		this.lastMouseY = mouseY;
-		updateDrag(mouseX);
+		// Seiten (Mod, Einstellungen, Updates) zeichnen im eigenen Massstab -
+		// Ziehen rechnet deshalb in deren Koordinaten.
+		boolean paged = !onOverview();
+		this.lastMouseY = paged ? (int) toPY(mouseY) : mouseY;
+		updateDrag(paged ? (int) toPX(mouseX) : mouseX);
 		updateRowDrag(mouseY);
 
 		// WIE WEIT DER HUB DA IST: 0 = weg, 1 = ganz da. Oeffnen und
@@ -975,6 +978,58 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		}
 	}
 
+	// ------------------------------------------------------------------
+	// MASSSTAB DER SEITEN
+	//
+	// Die Einstellungslisten rechnen in logischen Pixeln mit festen
+	// Schriftgroessen, die Uebersicht dagegen mit k (Fensterbreite). Damit
+	// beide gleich gross wirken, wird eine Seite um pageS vergroessert
+	// gezeichnet - Linien und Schrift bleiben scharf, weil Schrift und
+	// Flaechen in hoher Aufloesung vorliegen.
+	// ------------------------------------------------------------------
+
+	private float pageS = 1.0F;
+	private boolean inPage;
+	/** Rollfenster der Seite in ihren eigenen Koordinaten. */
+	private int pTop, pBottom;
+
+	private double toPX(double x) {
+		return cx + (x - cx) / pageS;
+	}
+
+	private double toPY(double y) {
+		return cy + (y - cy) / pageS;
+	}
+
+	private void inPage(DrawContext ctx, int mouseX, int mouseY, java.util.function.BiConsumer<Integer, Integer> body) {
+		int sCw = cw;
+		int sTop = listTop;
+		int sBot = listBottom;
+		int sColW = colW;
+		cw = Math.round(cw / pageS);
+		listTop = cy + Math.round((listTop - cy) / pageS);
+		listBottom = cy + Math.round((listBottom - cy) / pageS);
+		colW = (cw - Metrics.CARD_GAP * 2) / 3;
+		pTop = listTop;
+		pBottom = listBottom;
+		inPage = true;
+		var pose = ctx.getMatrices();
+		pose.pushMatrix();
+		pose.translate(cx, cy);
+		pose.scale(pageS, pageS);
+		pose.translate(-cx, -cy);
+		try {
+			body.accept((int) Math.floor(toPX(mouseX)), (int) Math.floor(toPY(mouseY)));
+		} finally {
+			pose.popMatrix();
+			inPage = false;
+			cw = sCw;
+			listTop = sTop;
+			listBottom = sBot;
+			colW = sColW;
+		}
+	}
+
 	private void renderContentInner(DrawContext ctx, int mouseX, int mouseY) {
 		renderHeaderNav(ctx, mouseX, mouseY);
 		this.settingsBtnShown = false;
@@ -983,7 +1038,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		if (this.showUpdates) {
 			this.search.setFocused(false);
 			this.pageSearch.setFocused(false);
-			renderUpdates(ctx, mouseX, mouseY);
+			inPage(ctx, mouseX, mouseY, (mx, my) -> renderUpdates(ctx, mx, my));
 			return;
 		}
 		HubEntry open = selected();
@@ -997,7 +1052,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 			this.pageSearch.setFocused(false);
 		}
 		if (open != null) {
-			renderModPage(ctx, open, mouseX, mouseY);
+			inPage(ctx, mouseX, mouseY, (mx, my) -> renderModPage(ctx, open, mx, my));
 			return;
 		}
 		renderOverview(ctx, mouseX, mouseY);
@@ -1336,6 +1391,13 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 
 		this.listTop = cy + s(48) + s(14);
 		this.listBottom = this.statusY - s(8);
+
+		// Einstellungsseiten etwa ein Drittel groesser als ihre Grundmasse,
+		// im Verhaeltnis zur Fensterbreite (siehe inPage).
+		this.pageS = Math.max(0.75F, 1.35F * k);
+		if (Math.abs(this.pageS - 1.0F) < 0.04F) {
+			this.pageS = 1.0F;
+		}
 
 		// Fuer die Update-Seite (alte Karten).
 		this.cols = 3;
@@ -1760,7 +1822,8 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 	// ------------------------------------------------------------------
 
 	private int titleX() {
-		return canBack() ? cx + s(36) : cx;
+		int off = canBack() ? s(36) : 0;
+		return inPage ? cx + Math.round(off / pageS) : cx + off;
 	}
 
 	private int headerRight() {
@@ -1773,7 +1836,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 
 	/** Mitte der Titelzeile einer Mod- oder Update-Seite. */
 	private float headMid() {
-		return cy + 6 + Ui.TITLE_H / 2.0F;
+		return cy + (6 + Ui.TITLE_H / 2.0F) * pageS;
 	}
 
 	private void renderHeaderNav(DrawContext ctx, int mouseX, int mouseY) {
@@ -2731,8 +2794,11 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		// noch vor super: Sonst greift ein Widget darunter. Ein Klick
 		// daneben schliesst ihn und wird geschluckt - wer zumacht, will
 		// nicht gleichzeitig den Schalter darunter umlegen.
+		// Alles auf einer Seite liegt in deren Massstab (siehe inPage).
+		double pmx = onOverview() ? mx : toPX(mx);
+		double pmy = onOverview() ? my : toPY(my);
 		if (ColourPopup.isOpen()) {
-			if (ColourPopup.click(mx, my)) {
+			if (ColourPopup.click(pmx, pmy)) {
 				return true;
 			}
 			ColourPopup.close();
@@ -2749,7 +2815,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 
 		// Kopfzeile der Mod-Seite: Zuruecksetzen und Suchfeld.
 		if (selectedId != null) {
-			if (this.pageResetShown && Draw.inside(mx, my,
+			if (this.pageResetShown && Draw.inside(pmx, pmy,
 					this.pageResetX - 5, this.pageResetY - 5,
 					Metrics.RESET_ALL + 10, Metrics.RESET_ALL + 10)) {
 				HubEntry open = selected();
@@ -2759,7 +2825,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 				}
 				return true;
 			}
-			if (this.pageSearchShown && this.pageSearch.mouseClicked(mx, my)) {
+			if (this.pageSearchShown && this.pageSearch.mouseClicked(pmx, pmy)) {
 				this.scroll = 0;
 				return true;
 			}
@@ -2772,7 +2838,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 
 		// Knoepfe der Update-Seite.
 		if (this.showUpdates) {
-			if (this.updMenuShown && Draw.inside(mx, my, this.updMenuX, this.updMenuY,
+			if (this.updMenuShown && Draw.inside(pmx, pmy, this.updMenuX, this.updMenuY,
 					this.updMenuW, 22)) {
 				try {
 					if (this.client != null) {
@@ -2783,9 +2849,9 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 				}
 				return true;
 			}
-			if (my >= listTop && my < listBottom) {
+			if (pmy >= pTop && pmy < pBottom) {
 				for (int i = 0; i < this.updBtnCount && i < this.updateItems.size(); i++) {
-					if (Draw.inside(mx, my, this.updBtnX[i], this.updBtnY[i], this.updBtnW[i], 18)) {
+					if (Draw.inside(pmx, pmy, this.updBtnX[i], this.updBtnY[i], this.updBtnW[i], 18)) {
 						openLink(this.updateItems.get(i).link());
 						return true;
 					}
@@ -2795,8 +2861,8 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 
 		// Vorschau: Knoepfe; Ziehen dreht und neigt die Figur, Doppelklick stellt sie zurueck.
 		if (selectedId != null && previewShown
-				&& Draw.inside(mx, my, previewX, previewY, previewW, previewH)) {
-			Preview.click((int) mx, (int) my, doubled);
+				&& Draw.inside(pmx, pmy, previewX, previewY, previewW, previewH)) {
+			Preview.click((int) pmx, (int) pmy, doubled);
 			return true;
 		}
 
@@ -2805,11 +2871,11 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		// Nur innerhalb des Rollfensters: Was darueber oder darunter liegt,
 		// ist weggeschnitten und darf auch nicht anklickbar sein - sonst
 		// trifft man einen Schalter, den man gar nicht sieht.
-		if (pageListShown && my >= listTop && my < listBottom) {
+		if (pageListShown && pmy >= pTop && pmy < pBottom) {
 			HubEntry open = selected();
 			SettingsPage page = open == null ? null : settingsPage(open);
 			SettingsList.Hit h = page == null ? null
-				: SettingsList.hit(page, pageListX, pageListY, pageListW, mx, my,
+				: SettingsList.hit(page, pageListX, pageListY, pageListW, pmx, pmy,
 					pageQuery());
 			// !h.reset(): Der Zuruecksetzen-Knopf liegt in derselben Zeile.
 			// Ohne die Abfrage wuerde ein Klick darauf den Farbwaehler
@@ -2819,10 +2885,10 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 			// Farbfelds, und die ist um den Knopf nach links gerueckt.
 			if (h != null && !h.reset() && h.row() instanceof SettingsPage.Colour c) {
 				ColourPopup.openAt(c, h.right(),
-					h.y() + h.h(), h.y(), this.width, this.height);
+					h.y() + h.h(), h.y(), (int) toPX(this.width), (int) toPY(this.height));
 				return true;
 			}
-			if (SettingsList.activate(page, h, mx)) {
+			if (SettingsList.activate(page, h, pmx)) {
 				// Regler merken, damit das Ziehen weiterlaeuft.
 				this.dragging = SettingsList.draggable(h) ? h : null;
 				// Kein Neuaufbau noetig: render() holt die Liste ohnehin in
@@ -2834,7 +2900,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 
 		// Knopf auf der Mod-Seite.
 		if (settingsBtnShown
-			&& Draw.inside(mx, my, settingsBtnX, settingsBtnY, settingsBtnW, settingsBtnH)) {
+			&& Draw.inside(pmx, pmy, settingsBtnX, settingsBtnY, settingsBtnW, settingsBtnH)) {
 			HubEntry open = selected();
 			if (open != null) {
 				if (buttonAction == ButtonAction.MODRINTH) {
@@ -2866,8 +2932,10 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 			return true;
 		}
 		if (mouseX >= cx) {
-			int viewTop = (selectedId == null && !showUpdates) ? gridTop() : listTop;
-			int maxScroll = Math.max(0, contentHeight - (listBottom - viewTop));
+			boolean ov = onOverview();
+			int viewTop = ov ? gridTop() : pTop;
+			int viewBottom = ov ? listBottom : pBottom;
+			int maxScroll = Math.max(0, contentHeight - (viewBottom - viewTop));
 			scroll = Math.max(0, Math.min(maxScroll, scroll - (int) (vertical * 18)));
 			return true;
 		}
