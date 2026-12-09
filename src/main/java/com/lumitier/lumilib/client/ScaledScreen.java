@@ -134,8 +134,10 @@ public abstract class ScaledScreen extends Screen {
 		// GANZZAHLIG: Bei 1,2 Bildschirmpixeln je eigenem Pixel liegen Linien
 		// und Kanten zwischen zwei Pixeln und werden weich. Auf die naechste
 		// ganze Zahl gerundet bleibt alles scharf.
-		if (densityFactor() != 1.0F && integerScale()) {
-			target = Math.max(1.0F, Math.round(target * densityFactor()));
+		if (densityFactor() != 1.0F) {
+			target = integerScale()
+				? Math.max(1.0F, Math.round(target * densityFactor()))
+				: Math.max(1.0F, target * densityFactor());
 		}
 
 		int gui = Math.max(1, win.getScaleFactor());
