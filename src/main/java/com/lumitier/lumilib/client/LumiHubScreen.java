@@ -1901,7 +1901,6 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		ctx.disableScissor();
 	}
 
-	private int sortX, sortY, sortW, sortH;
 
 	/** Kategorien als Pillen, rechts die Sortierung. */
 	private void renderChips(DrawContext ctx, int mouseX, int mouseY) {
