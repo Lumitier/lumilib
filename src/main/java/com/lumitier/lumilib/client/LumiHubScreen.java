@@ -1311,11 +1311,11 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		int x = sx + s(22);
 		int w = sw - s(44);
 
-		// Wortmarke in der Anzeigeschrift (breit, kraeftig), mittig, leicht gesperrt.
+		// Wortmarke in der Anzeigeschrift (Archivo Expanded, kraeftig), mittig, leicht gesperrt, mit Schein.
 		String word = "LUMILIB";
 		com.lumitier.lumilib.client.gpu.SdfFont disp = com.lumitier.lumilib.client.gpu.SdfText.display();
-		float lpx = 26 * k;
-		float spacing = 1.6F * k;
+		float lpx = 25 * k;
+		float spacing = 1.2F * k;
 		if (disp != null) {
 			float ww = 0;
 			for (int i = 0; i < word.length(); i++) {
@@ -1323,6 +1323,25 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 			}
 			float lx = sx + (sw - ww) / 2.0F;
 			float ly = sy + 34 * k + (40 * k - disp.capHeight(lpx)) / 2.0F;
+			// Leuchten: dieselbe Schrift, schwach und ringfoermig versetzt -
+			// ergibt den weichen Schein um die Buchstaben wie beim Vorbild.
+			float[][] ring = new float[16][];
+			for (int r = 0; r < 2; r++) {
+				float rad = (r == 0 ? 1.6F : 3.4F) * k;
+				for (int a = 0; a < 8; a++) {
+					double ang = Math.PI / 4 * a + (r == 0 ? 0 : Math.PI / 8);
+					ring[r * 8 + a] = new float[]{(float) Math.cos(ang) * rad, (float) Math.sin(ang) * rad};
+				}
+			}
+			int glow = withAlpha(ocAccent(), 0x10);
+			float gx = lx;
+			for (int i = 0; i < word.length(); i++) {
+				String ch = String.valueOf(word.charAt(i));
+				for (float[] o : ring) {
+					com.lumitier.lumilib.client.gpu.SdfText.drawTop(ctx, ch, gx + o[0], ly + o[1], lpx, glow, disp);
+				}
+				gx += disp.width(ch, lpx) + spacing;
+			}
 			for (int i = 0; i < word.length(); i++) {
 				String ch = String.valueOf(word.charAt(i));
 				com.lumitier.lumilib.client.gpu.SdfText.drawTop(ctx, ch, lx, ly, lpx, ocAccent(), disp);

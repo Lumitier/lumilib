@@ -42,7 +42,7 @@ public final class SdfText {
 	private static boolean broken;
 	private static SdfFont regular;
 	private static SdfFont bold;
-	/** Anzeigeschrift fuer Wortmarken (Montserrat ExtraBold), nur Grundzeichen. */
+	/** Anzeigeschrift fuer Wortmarken (Archivo ExtraBold, expanded), nur Grundzeichen. */
 	private static SdfFont display;
 	private static boolean fontsTried;
 
