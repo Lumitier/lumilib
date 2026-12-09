@@ -8,7 +8,11 @@
 - **Categories** as pills above the cards (All, Library, Visuals, Utility, Server, Other; empty ones are hidden) and **sorting** on the right: Recommended, Name A to Z, Name Z to A.
 - **Status line** at the bottom: account, Minecraft version, how many mods are linked, and a link to lumitier.dev.
 - Settings and update pages use the same look and are drawn a size larger, so they match the cards.
-- **Accent colour picker**: choose any colour for switches, sliders and the active page (Settings, Appearance). The old presets are taken over.
+- **Light mode** for the whole menu (Settings, Appearance, Dark Theme off).
+- **New colour picker**: large colour field, hue bar, type HEX or R/G/B, before/after, suggestions and your recently used colours, Apply and Cancel (Escape cancels, Enter applies). Used for the accent colour and every colour option in mods built on LumiLib.
+- **Font choice**: Poppins, Inter or Nunito. All three are under the SIL Open Font License and may be shipped with the mod.
+- **Settings button** (gear) in the top bar opens the LumiLib settings directly.
+- Cleaner setting cards: more room, inset dividers, the same card look as the overview.
 - Sharper text: LumiLib now renders its menu at whole-pixel sizes. Poppins throughout.
 
 Works with all current Lumitier mods (2.0.0 and newer). Fabric 1.21.11 only for now; the NeoForge and other Minecraft versions keep LumiLib 2.3.0 until the next port.
