@@ -1475,9 +1475,12 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		int th = 24;
 		int bx = rightAligned ? x - tw : x;
 		int by = rightAligned ? y : y - th / 2;
-		if (!Sdf.roundedRect(ctx, Sdf.Style.PANEL, bx, by, tw, th, 7, 0xFF22272F)) {
-			Draw.roundedRect(ctx, bx, by, tw, th, 7, 0xFF22272F);
+		// Glasflaeche wie beim Farbwaehler: Die kommt beim Zeichnen nach
+		// Schrift und Icons der Karten an die Reihe und deckt sie damit ab.
+		if (!Surface.glassPanel(ctx, bx, by, tw, th, Theme.PANEL)) {
+			Surface.panel(ctx, bx, by, tw, th, Theme.PANEL);
 		}
+		Surface.rimPanel(ctx, bx, by, tw, th, Theme.RIM);
 		Ui.drawTop(ctx, this.textRenderer, t, bx + 10, by + (th - Ui.BODY_H) / 2, Ui.TOP_BODY, C_TEXT);
 	}
 
