@@ -124,6 +124,10 @@ public final class LumiLib {
 		public int accentColor = -1;
 		/** Seitenleiste im LumiLib-Menue ausgeklappt (true) oder nur Icons. */
 		public boolean sidebarOpen = true;
+		/** Schriftfamilie: poppins, inter oder nunito (siehe Fonts). */
+		public String font = "poppins";
+		/** Zuletzt im Farbwaehler uebernommene Farben, neueste zuerst (0xRRGGBB). */
+		public java.util.List<Integer> recentColours = new java.util.ArrayList<>();
 
 		/**
 		 * GUI-Stufe fuer alle Bildschirme von LumiLib, unabhaengig von der

@@ -168,6 +168,8 @@ public class LumiLibClient implements ClientModInitializer {
 						() -> 0xFF000000 | Accent.current(),
 						Accent::set).opaque(),
 					Accent::reset, Accent::isDefault)
+				// Nur Schriften unter freier Lizenz (OFL), siehe Fonts.
+				.choice("font", Fonts.keys(), Fonts::index, Fonts::set, 0)
 				.choice("gui_scale", GUI_SCALES,
 					() -> Math.max(0, Math.min(4, LumiLib.cfg.guiScale)),
 					v -> {
@@ -210,6 +212,7 @@ public class LumiLibClient implements ClientModInitializer {
 	private static void applyTheme() {
 		Theme.apply(LumiLib.cfg.darkTheme ? Theme.Variant.DARK : Theme.Variant.LIGHT);
 		Accent.apply();
+		Fonts.apply();
 	}
 
 	/**

@@ -545,7 +545,7 @@ final class SettingsList {
 						|| rows.get(i + 1) instanceof SettingsPage.Note) {
 						continue;
 					}
-					Draw.hLine(ctx, gx, dy, gw, Theme.DIVIDER);
+					Draw.hLine(ctx, gx + Metrics.SET_INSET, dy, gw - Metrics.SET_INSET * 2, Theme.DIVIDER);
 				}
 			},
 			(row, rx, ry, rw, rh) ->

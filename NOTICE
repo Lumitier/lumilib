@@ -14,6 +14,16 @@ Bundled font
       Licensed under the SIL Open Font License, Version 1.1 (LICENSE-Poppins.txt).
       https://openfontlicense.org
 
+  Inter (Regular, SemiBold; selectable font)
+      Copyright 2016 The Inter Project Authors
+      https://github.com/rsms/inter
+      Licensed under the SIL Open Font License, Version 1.1 (LICENSE-Inter.txt).
+
+  Nunito (Regular, Bold; selectable font)
+      Copyright 2014 The Nunito Project Authors
+      https://github.com/googlefonts/nunito
+      Licensed under the SIL Open Font License, Version 1.1 (LICENSE-Nunito.txt).
+
   Archivo (ExtraBold, expanded, for the LumiLib wordmark)
       Copyright 2020 The Archivo Project Authors
       https://github.com/Omnibus-Type/Archivo

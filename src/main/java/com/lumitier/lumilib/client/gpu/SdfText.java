@@ -95,9 +95,34 @@ public final class SdfText {
 			return;
 		}
 		fontsTried = true;
-		regular = SdfFont.load("regular");
-		bold = SdfFont.load("bold");
+		regular = SdfFont.load("regular" + family);
+		bold = SdfFont.load("bold" + family);
+		if (regular == null || bold == null) {
+			regular = SdfFont.load("regular");
+			bold = SdfFont.load("bold");
+		}
 		display = SdfFont.load("display");
+	}
+
+	/** Gewaehlte Familie als Dateizusatz ("" = Poppins, "_inter" ...). */
+	private static String family = "";
+
+	/**
+	 * Schriftfamilie wechseln. Vor dem ersten Zeichnen wird nur gemerkt
+	 * (die Ressourcen sind beim Spielstart noch nicht geladen); danach
+	 * sofort neu geladen. Fehlt ein Atlas, bleibt der bisherige stehen.
+	 */
+	public static void setFamily(String suffix) {
+		family = suffix == null ? "" : suffix;
+		if (!fontsTried) {
+			return;
+		}
+		SdfFont r = SdfFont.load("regular" + family);
+		SdfFont b = SdfFont.load("bold" + family);
+		if (r != null && b != null) {
+			regular = r;
+			bold = b;
+		}
 	}
 
 	/** Der passende Schnitt, oder null wenn nicht ladbar. */

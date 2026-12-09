@@ -1288,6 +1288,62 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 	private static final int C_OK = 0xFF5FD08A;
 	private static final int C_HEART = 0xFFFF5A7A;
 
+	/**
+	 * Heller Modus: jede dunkle Farbe oben hat ein helles Gegenstueck.
+	 * Gezeichnet wird immer mit P(dunkle Farbe) - so bleibt der Code
+	 * lesbar und beide Modi koennen nicht auseinanderlaufen.
+	 */
+	private static final java.util.Map<Integer, Integer> LIGHT = new java.util.HashMap<>();
+	static {
+		LIGHT.put(0xFF14171C, 0xFFF5F6F8);
+		LIGHT.put(0xFF101317, 0xFFFFFFFF);
+		LIGHT.put(0xFF22262D, 0xFFE5E8EC);
+		LIGHT.put(0xFF262A32, 0xFFD8DCE2);
+		LIGHT.put(0xFF1C2027, 0xFFF0F2F5);
+		LIGHT.put(0xFF2A2F38, 0xFFDCE0E6);
+		LIGHT.put(0xFF1A1E24, 0xFFFFFFFF);
+		LIGHT.put(0xFF1E232B, 0xFFFAFBFC);
+		LIGHT.put(0xFF242931, 0xFFE3E6EB);
+		LIGHT.put(0xFF323844, 0xFFC8CDD5);
+		LIGHT.put(0xFFF1F3F7, 0xFF14171C);
+		LIGHT.put(0xFFC9CED8, 0xFF3A404A);
+		LIGHT.put(0xFF8C94A1, 0xFF6A7280);
+		LIGHT.put(0xFF5F6673, 0xFFA3AAB5);
+		LIGHT.put(0xFF5FD08A, 0xFF1A9A55);
+		LIGHT.put(0xFFFF5A7A, 0xFFE5405E);
+		LIGHT.put(0xFF7B8390, 0xFF6E7684);
+		LIGHT.put(0xFF353B46, 0xFFC3C9D1);
+		LIGHT.put(0xFF262B34, 0xFFE6E9EE);
+		LIGHT.put(0xFF232832, 0xFFEEF0F4);
+		LIGHT.put(0xFF181C22, 0xFFF1F3F6);
+		LIGHT.put(0xFFE9ECF3, 0xFF15181D);
+		LIGHT.put(0xFF111318, 0xFFFFFFFF);
+		LIGHT.put(0xFF5A5F68, 0xFFB9BFC8);
+		LIGHT.put(0xFFB7BDC8, 0xFF4A515C);
+		LIGHT.put(0xFFB3B9C4, 0xFF3E444E);
+		LIGHT.put(0xFFAAB1BD, 0xFF5A616C);
+		LIGHT.put(0xFF9BA2AE, 0xFF5F6673);
+		LIGHT.put(0xFF9AA1AD, 0xFF5F6673);
+		LIGHT.put(0xFF8D95A2, 0xFF6E7684);
+		LIGHT.put(0xFF8A919D, 0xFF7A818D);
+		LIGHT.put(0xFF7F8794, 0xFF8A919D);
+		LIGHT.put(0xFF7A818D, 0xFF9AA1AD);
+		LIGHT.put(0xFF737B88, 0xFF8A919D);
+		LIGHT.put(0xFF262B33, 0xFFDDE1E7);
+		LIGHT.put(0xFF242932, 0xFFEEF0F4);
+		LIGHT.put(0xFF222730, 0xFFF4F5F8);
+		LIGHT.put(0xFF22272F, 0xFFE9ECF0);
+		LIGHT.put(0xFF1F2430, 0xFFE8ECFB);
+	}
+
+	private static int P(int dark) {
+		if (Theme.isDark()) {
+			return dark;
+		}
+		Integer l = LIGHT.get(dark);
+		return l == null ? dark : l;
+	}
+
 	/** Text mit sichtbarer Oberkante bei top, in beliebiger Groesse. */
 	private void txt(DrawContext ctx, String str, float x, float top, float px, int argb, boolean bold) {
 		if (!com.lumitier.lumilib.client.gpu.SdfText.drawTop(ctx, str, x, top, px, argb, bold)) {
@@ -1428,20 +1484,20 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 	private void renderPanel(DrawContext ctx, int mouseX, int mouseY) {
 		int r = s(12);
 		Surface.shadowPanel(ctx, px, py, pw, ph, Theme.SHADOW_SPREAD, Theme.SHADOW_OFFSET, Theme.SHADOW);
-		outline(ctx, px, py, pw, ph, r, C_BORDER, C_WIN, 1);
+		outline(ctx, px, py, pw, ph, r, P(C_BORDER), P(C_WIN), 1);
 
 		// Kopfleiste: oben rund wie das Fenster, unten gerade.
-		rrect(ctx, px + 1, py + 1, pw - 2, topH, r - 1, C_BAR);
-		ctx.fill(px + 1, py + topH - r, px + pw - 1, py + topH, C_BAR);
-		ctx.fill(px + 1, py + topH, px + pw - 1, py + topH + 1, C_LINE);
+		rrect(ctx, px + 1, py + 1, pw - 2, topH, r - 1, P(C_BAR));
+		ctx.fill(px + 1, py + topH - r, px + pw - 1, py + topH, P(C_BAR));
+		ctx.fill(px + 1, py + topH, px + pw - 1, py + topH + 1, P(C_LINE));
 
 		// Seitenleiste: unten links rund, rechts eine Linie.
 		int sTop = py + topH + 1;
 		int sBot = py + ph - 1;
-		ctx.fill(px + 1, sTop, px + sw, sBot - r, C_BAR);
-		rrect(ctx, px + 1, sBot - 2 * r, sw - 1, 2 * r, r - 1, C_BAR);
-		ctx.fill(px + sw - r, sBot - 2 * r, px + sw, sBot, C_BAR);
-		ctx.fill(px + sw, sTop, px + sw + 1, sBot, C_LINE);
+		ctx.fill(px + 1, sTop, px + sw, sBot - r, P(C_BAR));
+		rrect(ctx, px + 1, sBot - 2 * r, sw - 1, 2 * r, r - 1, P(C_BAR));
+		ctx.fill(px + sw - r, sBot - 2 * r, px + sw, sBot, P(C_BAR));
+		ctx.fill(px + sw, sTop, px + sw + 1, sBot, P(C_LINE));
 
 		this.navHits.clear();
 		this.sideTip = null;
@@ -1481,7 +1537,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 			Surface.panel(ctx, bx, by, tw, th, Theme.PANEL);
 		}
 		Surface.rimPanel(ctx, bx, by, tw, th, Theme.RIM);
-		Ui.drawTop(ctx, this.textRenderer, t, bx + 10, by + (th - Ui.BODY_H) / 2, Ui.TOP_BODY, C_TEXT);
+		Ui.drawTop(ctx, this.textRenderer, t, bx + 10, by + (th - Ui.BODY_H) / 2, Ui.TOP_BODY, P(C_TEXT));
 	}
 
 	// ------------------------------------------------------------------
@@ -1520,10 +1576,10 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		int tby = Math.round(mid - tb / 2.0F);
 		boolean overT = Draw.inside(mouseX, mouseY, tbx, tby, tb, tb);
 		if (overT) {
-			rrect(ctx, tbx, tby, tb, tb, s(8), C_FIELD);
+			rrect(ctx, tbx, tby, tb, tb, s(8), P(C_FIELD));
 		}
 		icon(ctx, LumiLib.cfg.sidebarOpen ? "side_close" : "side_open",
-			tbx + (tb - 18 * k) / 2.0F, mid - 9 * k, 18 * k, overT ? C_TEXT : C_MUTED);
+			tbx + (tb - 18 * k) / 2.0F, mid - 9 * k, 18 * k, overT ? P(C_TEXT) : P(C_MUTED));
 		this.navHits.add(new NavHit(tbx, tby, tb, tb, "toggle"));
 
 		// Marke: Icon und Name, ohne Grossbuchstaben und ohne Schein.
@@ -1534,7 +1590,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 			drawModIcon(ctx, self, lx, Math.round(mid - ls / 2.0F), ls);
 		}
 		float bpx = 19 * k;
-		txtMid(ctx, "LumiLib", lx + ls + 11 * k, mid, bpx, C_TEXT, true);
+		txtMid(ctx, "LumiLib", lx + ls + 11 * k, mid, bpx, P(C_TEXT), true);
 		float x = lx + ls + 11 * k + txtW("LumiLib", bpx, true) + 30 * k;
 
 		// Seiten
@@ -1551,14 +1607,14 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		int cbx = px + pw - s(20) - cb;
 		int cby = Math.round(mid - cb / 2.0F);
 		boolean overC = Draw.inside(mouseX, mouseY, cbx, cby, cb, cb);
-		rrect(ctx, cbx, cby, cb, cb, s(8), overC ? 0xFF262B34 : C_FIELD);
-		icon(ctx, "close", cbx + (cb - 18 * k) / 2.0F, mid - 9 * k, 18 * k, overC ? C_TEXT : C_MUTED);
+		rrect(ctx, cbx, cby, cb, cb, s(8), overC ? P(0xFF262B34) : P(C_FIELD));
+		icon(ctx, "close", cbx + (cb - 18 * k) / 2.0F, mid - 9 * k, 18 * k, overC ? P(C_TEXT) : P(C_MUTED));
 		this.navHits.add(new NavHit(cbx, cby, cb, cb, "close"));
 
 		int av = s(34);
 		int avx = cbx - s(12) - av;
 		int avy = Math.round(mid - av / 2.0F);
-		rrect(ctx, avx, avy, av, av, s(9), C_FIELD_LINE);
+		rrect(ctx, avx, avy, av, av, s(9), P(C_FIELD_LINE));
 		int in = s(3);
 		if (LumiLib.cfg.showSession) {
 			PlayerSkinDrawer.draw(ctx, sessionSkin(), avx + in, avy + in, av - 2 * in);
@@ -1576,17 +1632,34 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 			this.pendingTipY = avy + av + s(8);
 		}
 
+		// Zahnrad: direkt zu den LumiLib-Einstellungen. Zusaetzlich zum
+		// Reiter, weil man es an dieser Stelle sucht.
+		int gb = s(34);
+		int gx = avx - s(10) - gb;
+		boolean overG = Draw.inside(mouseX, mouseY, gx, cby, gb, gb);
+		boolean onSettings = "lumilib".equals(selectedId);
+		rrect(ctx, gx, cby, gb, gb, s(8), onSettings ? withAlpha(ocAccent(), 0x30)
+			: (overG ? P(0xFF262B34) : P(C_FIELD)));
+		icon(ctx, "settings", gx + (gb - 18 * k) / 2.0F, mid - 9 * k, 18 * k,
+			onSettings ? ocAccent() : (overG ? P(C_TEXT) : P(C_MUTED)));
+		this.navHits.add(new NavHit(gx, cby, gb, gb, "settings"));
+		if (overG) {
+			this.pendingTip = Text.translatable("lumilib.nav.lumilib_settings").getString();
+			this.pendingTipX = gx + gb;
+			this.pendingTipY = cby + gb + s(8);
+		}
+
 		int sh0 = s(38);
-		int sw0 = Math.min(s(330), Math.max(s(160), avx - s(14) - Math.round(x) - s(20)));
+		int sw0 = Math.min(s(330), Math.max(s(160), gx - s(14) - Math.round(x) - s(20)));
 		this.filterW = sw0;
 		this.filterH = sh0;
-		this.filterX = avx - s(14) - sw0;
+		this.filterX = gx - s(14) - sw0;
 		this.filterY = Math.round(mid - sh0 / 2.0F);
 		boolean focused = this.search.focused();
 		boolean overS = Draw.inside(mouseX, mouseY, filterX, filterY, filterW, filterH);
 		outline(ctx, filterX, filterY, filterW, filterH, sh0 / 2,
-			focused ? ocAccent() : (overS ? 0xFF353B46 : C_FIELD_LINE), C_FIELD, focused ? 1.5F * k : 1);
-		icon(ctx, "search", filterX + 15 * k, mid - 8 * k, 16 * k, C_MUTED);
+			focused ? ocAccent() : (overS ? P(0xFF353B46) : P(C_FIELD_LINE)), P(C_FIELD), focused ? 1.5F * k : 1);
+		icon(ctx, "search", filterX + 15 * k, mid - 8 * k, 16 * k, P(C_MUTED));
 		String q = this.search.text();
 		float fpx = 14 * k;
 		float qx = filterX + 41 * k;
@@ -1597,20 +1670,20 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		int kx = filterX + filterW - s(9) - kw;
 		if (q.isEmpty() && !focused) {
 			txtMid(ctx, fit(Text.translatable("lumilib.nav.search").getString(), fpx, false, kx - qx - 8 * k),
-				qx, mid, fpx, 0xFF7F8794, false);
+				qx, mid, fpx, P(0xFF7F8794), false);
 		} else {
 			String shown = q;
 			while (shown.length() > 0 && txtW(shown, fpx, false) > kx - qx - 10 * k) {
 				shown = shown.substring(1);
 			}
-			txtMid(ctx, shown, qx, mid, fpx, C_TEXT, false);
+			txtMid(ctx, shown, qx, mid, fpx, P(C_TEXT), false);
 			if (focused && (System.currentTimeMillis() / 530L) % 2L == 0L) {
 				float cxp = qx + txtW(shown, fpx, false) + 1;
-				ctx.fill(Math.round(cxp), Math.round(mid - 8 * k), Math.round(cxp) + 1, Math.round(mid + 8 * k), C_TEXT);
+				ctx.fill(Math.round(cxp), Math.round(mid - 8 * k), Math.round(cxp) + 1, Math.round(mid + 8 * k), P(C_TEXT));
 			}
 		}
-		rrect(ctx, kx, Math.round(mid - kh / 2.0F), kw, kh, s(6), 0xFF262B34);
-		txtMid(ctx, kbd, kx + 7 * k, mid, kpx, 0xFF8A919D, false);
+		rrect(ctx, kx, Math.round(mid - kh / 2.0F), kw, kh, s(6), P(0xFF262B34));
+		txtMid(ctx, kbd, kx + 7 * k, mid, kpx, P(0xFF8A919D), false);
 		this.navHits.add(new NavHit(filterX, filterY, filterW, filterH, "search"));
 	}
 
@@ -1626,7 +1699,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		int ix = Math.round(x);
 		int iw = Math.round(w);
 		boolean over = Draw.inside(mouseX, mouseY, ix, py, iw, topH);
-		int fg = on ? 0xFFFFFFFF : over ? C_BODY : 0xFF9AA1AD;
+		int fg = on ? P(C_TEXT) : over ? P(C_BODY) : P(0xFF9AA1AD);
 		float mid = py + topH / 2.0F;
 		icon(ctx, iconName, x + 14 * k, mid - 8.5F * k, 17 * k, fg);
 		txtMid(ctx, label, x + 40 * k, mid, lpx, fg, false);
@@ -1634,8 +1707,8 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 			float bx = x + 40 * k + txtW(label, lpx, false) + 9 * k;
 			int bh = s(18);
 			rrect(ctx, Math.round(bx), Math.round(mid - bh / 2.0F), Math.round(cw0), bh, bh / 2,
-				on ? withAlpha(ocAccent(), 0x55) : 0xFF232832);
-			txtMid(ctx, c, bx + 7 * k, mid, cpx, on ? 0xFFFFFFFF : 0xFFAAB1BD, false);
+				on ? withAlpha(ocAccent(), 0x55) : P(0xFF232832));
+			txtMid(ctx, c, bx + 7 * k, mid, cpx, on ? 0xFFFFFFFF : P(0xFFAAB1BD), false);
 		}
 		if (on) {
 			ctx.fill(ix + s(12), py + topH - s(3), ix + iw - s(12), py + topH, ocAccent());
@@ -1671,7 +1744,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		// Unten fest: Website, Anleitung
 		int rowH = s(38);
 		int linksTop = py + ph - s(14) - rowH * 2;
-		ctx.fill(x + s(6), linksTop - s(10), x + w - s(6), linksTop - s(9), C_LINE);
+		ctx.fill(x + s(6), linksTop - s(10), x + w - s(6), linksTop - s(9), P(C_LINE));
 
 		this.sideListTop = y;
 		this.sideListBottom = linksTop - s(18);
@@ -1689,10 +1762,10 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 				boolean over = Draw.inside(mouseX, mouseY, x, ry, w, rowH)
 					&& mouseY >= sideListTop && mouseY < sideListBottom;
 				if (sel) {
-					rrect(ctx, x, ry, w, rowH, s(8), 0xFF1F2430);
+					rrect(ctx, x, ry, w, rowH, s(8), P(0xFF1F2430));
 					rrect(ctx, x, ry + s(9), s(3), rowH - s(18), s(2), ocAccent());
 				} else if (over) {
-					rrect(ctx, x, ry, w, rowH, s(8), 0xFF181C22);
+					rrect(ctx, x, ry, w, rowH, s(8), P(0xFF181C22));
 				}
 				int is = s(22);
 				int ix = wide ? x + s(10) : x + (w - is) / 2;
@@ -1700,7 +1773,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 				if (wide) {
 					float npx = 13.5F * k;
 					String n = fit(e.name().getString(), npx, false, w - s(46) - s(8));
-					int col = e.state() == HubEntry.State.MISSING ? C_FAINT : (sel ? C_TEXT : C_BODY);
+					int col = e.state() == HubEntry.State.MISSING ? P(C_FAINT) : (sel ? P(C_TEXT) : P(C_BODY));
 					txtMid(ctx, n, x + s(42), ry + rowH / 2.0F, npx, Anim.alpha(col, labelAlpha), false);
 				} else if (over) {
 					this.sideTip = e.name().getString();
@@ -1722,14 +1795,14 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 	                      String iconName, String key, String action, int mouseX, int mouseY) {
 		boolean over = Draw.inside(mouseX, mouseY, x, y, w, h);
 		if (over) {
-			rrect(ctx, x, y, w, h, s(8), 0xFF181C22);
+			rrect(ctx, x, y, w, h, s(8), P(0xFF181C22));
 		}
 		float is = 18 * k;
 		float ix = wide ? x + 12 * k : x + (w - is) / 2.0F;
-		icon(ctx, iconName, ix, y + (h - is) / 2.0F, is, over ? C_TEXT : C_MUTED);
+		icon(ctx, iconName, ix, y + (h - is) / 2.0F, is, over ? P(C_TEXT) : P(C_MUTED));
 		String label = Text.translatable(key).getString();
 		if (wide) {
-			txtMid(ctx, label, x + s(42), y + h / 2.0F, 13.5F * k, Anim.alpha(over ? C_TEXT : C_BODY, alpha), false);
+			txtMid(ctx, label, x + s(42), y + h / 2.0F, 13.5F * k, Anim.alpha(over ? P(C_TEXT) : P(C_BODY), alpha), false);
 		} else if (over) {
 			this.sideTip = label;
 			this.sideTipY = y + h / 2;
@@ -1743,21 +1816,21 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 
 	private void renderStatus(DrawContext ctx, int mouseX, int mouseY) {
 		int y = this.statusY;
-		ctx.fill(cx, y, cx + cw, y + 1, C_LINE);
+		ctx.fill(cx, y, cx + cw, y + 1, P(C_LINE));
 		float mid = y + statusH / 2.0F;
 		float spx = 12 * k;
 		float x = cx;
 		if (LumiLib.cfg.showSession) {
 			String n = LumiLib.sessionName();
-			txtMid(ctx, n, x, mid, spx, C_BODY, true);
+			txtMid(ctx, n, x, mid, spx, P(C_BODY), true);
 			x += txtW(n, spx, true);
 		} else {
 			String n = "LumiLib " + LumiLib.version();
-			txtMid(ctx, n, x, mid, spx, C_BODY, true);
+			txtMid(ctx, n, x, mid, spx, P(C_BODY), true);
 			x += txtW(n, spx, true);
 		}
 		String mc = "  ·  Fabric " + LumiLib.minecraftVersion();
-		txtMid(ctx, mc, x, mid, spx, 0xFF7B8390, false);
+		txtMid(ctx, mc, x, mid, spx, P(0xFF7B8390), false);
 		x += txtW(mc, spx, false) + 18 * k;
 
 		int linked = 0;
@@ -1770,13 +1843,13 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 				}
 			}
 		}
-		txtMid(ctx, Text.translatable("lumilib.status.linked", linked, total).getString(), x, mid, spx, 0xFF7B8390, false);
+		txtMid(ctx, Text.translatable("lumilib.status.linked", linked, total).getString(), x, mid, spx, P(0xFF7B8390), false);
 
 		String site = "lumitier.dev";
 		float sw0 = txtW(site, spx, false);
 		int lx = Math.round(cx + cw - sw0);
 		boolean over = Draw.inside(mouseX, mouseY, lx - 4, y + 2, Math.round(sw0) + 8, statusH - 4);
-		txtMid(ctx, site, lx, mid, spx, over ? ocAccent() : 0xFF7B8390, false);
+		txtMid(ctx, site, lx, mid, spx, over ? ocAccent() : P(0xFF7B8390), false);
 		this.navHits.add(new NavHit(lx - 4, y + 2, Math.round(sw0) + 8, statusH - 4, "website"));
 	}
 
@@ -1869,8 +1942,8 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		int bx = cx;
 		int by = Math.round(headMid() - b / 2.0F);
 		boolean over = Draw.inside(mouseX, mouseY, bx, by, b, b);
-		outline(ctx, bx, by, b, b, s(7), over ? 0xFF353B46 : C_FIELD_LINE, over ? 0xFF22272F : C_FIELD, 1);
-		icon(ctx, "chev_left", bx + (b - 16 * k) / 2.0F, headMid() - 8 * k, 16 * k, over ? C_TEXT : C_MUTED);
+		outline(ctx, bx, by, b, b, s(7), over ? P(0xFF353B46) : P(C_FIELD_LINE), over ? P(0xFF22272F) : P(C_FIELD), 1);
+		icon(ctx, "chev_left", bx + (b - 16 * k) / 2.0F, headMid() - 8 * k, 16 * k, over ? P(C_TEXT) : P(C_MUTED));
 	}
 
 	private boolean clickHeaderNav(double mx, double my) {
@@ -1942,7 +2015,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 			int ew = Math.min(cw, s(520));
 			int ex = cx + (cw - ew) / 2;
 			int ey = top + s(40);
-			icon(ctx, favView ? "heart" : "search", ex + (ew - 28 * k) / 2.0F, ey, 28 * k, C_FAINT);
+			icon(ctx, favView ? "heart" : "search", ex + (ew - 28 * k) / 2.0F, ey, 28 * k, P(C_FAINT));
 			String msg = Text.translatable(key).getString();
 			// Zweizeilig umbrechen, mittig.
 			float mpx = 14 * k;
@@ -1960,7 +2033,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 			lines.add(line.toString());
 			float ly = ey + 44 * k;
 			for (String l : lines) {
-				txt(ctx, l, ex + (ew - txtW(l, mpx, false)) / 2.0F, ly, mpx, C_MUTED, false);
+				txt(ctx, l, ex + (ew - txtW(l, mpx, false)) / 2.0F, ly, mpx, P(C_MUTED), false);
 				ly += 22 * k;
 			}
 			return;
@@ -2009,9 +2082,9 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		this.sortY = y;
 		boolean overSort = Draw.inside(mouseX, mouseY, sortX, sortY, sortW, sortH);
 		if (overSort) {
-			rrect(ctx, sortX, sortY, sortW, sortH, s(8), C_FIELD);
+			rrect(ctx, sortX, sortY, sortW, sortH, s(8), P(C_FIELD));
 		}
-		int sc = overSort ? C_TEXT : 0xFF9BA2AE;
+		int sc = overSort ? P(C_TEXT) : P(0xFF9BA2AE);
 		icon(ctx, "sort", sortX + 10 * k, mid - 7.5F * k, 15 * k, sc);
 		txtMid(ctx, sortLabel, sortX + 33 * k, mid, spx, sc, false);
 		icon(ctx, "open", sortX + sortW - 10 * k - 14 * k, mid - 7 * k, 14 * k, sc);
@@ -2040,13 +2113,13 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 			int iw = Math.round(w);
 			boolean over = Draw.inside(mouseX, mouseY, ix, y, iw, h);
 			if (on) {
-				rrect(ctx, ix, y, iw, h, h / 2, 0xFFE9ECF3);
+				rrect(ctx, ix, y, iw, h, h / 2, P(0xFFE9ECF3));
 			} else {
-				outline(ctx, ix, y, iw, h, h / 2, over ? 0xFF323844 : 0xFF262B33, over ? 0xFF222730 : C_FIELD, 1);
+				outline(ctx, ix, y, iw, h, h / 2, over ? P(0xFF323844) : P(0xFF262B33), over ? P(0xFF222730) : P(C_FIELD), 1);
 			}
-			txtMid(ctx, label, x + 15 * k, mid, lpx, on ? 0xFF111318 : (over ? C_TEXT : 0xFFB3B9C4), false);
+			txtMid(ctx, label, x + 15 * k, mid, lpx, on ? P(0xFF111318) : (over ? P(C_TEXT) : P(0xFFB3B9C4)), false);
 			txtMid(ctx, count, x + 15 * k + txtW(label, lpx, false) + 8 * k, mid, cpx,
-				on ? 0xFF5A5F68 : 0xFF737B88, false);
+				on ? P(0xFF5A5F68) : P(0xFF737B88), false);
 			this.tabHits.add(new int[] { ix, y, iw, h });
 			this.tabIds.add(id);
 			x += w + 8 * k;
@@ -2105,22 +2178,22 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		int h = this.tileH;
 		int r = s(10);
 		outline(ctx, x, y, w, h, r,
-			Anim.mix(C_CARD_LINE, C_CARD_LINE_HOVER, hover), Anim.mix(C_CARD, C_CARD_HOVER, hover), 1);
+			Anim.mix(C_CARD_LINE, P(C_CARD_LINE_HOVER), hover), Anim.mix(C_CARD, P(C_CARD_HOVER), hover), 1);
 
 		boolean missing = mod.state() == HubEntry.State.MISSING;
 		int isz = s(54);
 		int ix = x + s(16);
 		int iy = y + s(16);
-		rrect(ctx, ix, iy, isz, isz, s(10), 0xFF232832);
+		rrect(ctx, ix, iy, isz, isz, s(10), P(0xFF232832));
 		drawModIcon(ctx, mod, ix, iy, isz);
 
 		float tx = x + 86 * k;
 		float maxW = x + w - tx - 44 * k;
 		float npx = 15.5F * k;
-		txt(ctx, fit(mod.name().getString(), npx, true, maxW), tx, y + 21 * k, npx, missing ? C_MUTED : C_TEXT, true);
+		txt(ctx, fit(mod.name().getString(), npx, true, maxW), tx, y + 21 * k, npx, missing ? P(C_MUTED) : P(C_TEXT), true);
 		float dpx = 12.5F * k;
 		String desc = mod.description() == null ? "" : mod.description().getString();
-		txt(ctx, fit(desc, dpx, false, x + w - tx - 16 * k), tx, y + 46 * k, dpx, C_MUTED, false);
+		txt(ctx, fit(desc, dpx, false, x + w - tx - 16 * k), tx, y + 46 * k, dpx, P(C_MUTED), false);
 
 		// Eckdaten
 		float my0 = y + 81 * k;
@@ -2130,20 +2203,20 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 			String v = "v" + mod.version();
 			int vw = Math.round(txtW(v, mpx, false) + 14 * k);
 			int vh = s(19);
-			rrect(ctx, Math.round(mx0), Math.round(my0 - vh / 2.0F), vw, vh, s(5), 0xFF242932);
-			txtMid(ctx, v, mx0 + 7 * k, my0, mpx, 0xFFB7BDC8, false);
+			rrect(ctx, Math.round(mx0), Math.round(my0 - vh / 2.0F), vw, vh, s(5), P(0xFF242932));
+			txtMid(ctx, v, mx0 + 7 * k, my0, mpx, P(0xFFB7BDC8), false);
 			mx0 += vw + 9 * k;
 		}
 		String cat = Text.translatable("lumilib.tabs." + com.lumitier.lumilib.api.LumiCatalog.category(mod.id())).getString();
-		txtMid(ctx, cat, mx0, my0, mpx, 0xFF8D95A2, false);
+		txtMid(ctx, cat, mx0, my0, mpx, P(0xFF8D95A2), false);
 		mx0 += txtW(cat, mpx, false) + 10 * k;
 		switch (mod.state()) {
 			case REGISTERED -> {
-				icon(ctx, "check_circle", mx0, my0 - 6 * k, 12 * k, C_OK);
-				txtMid(ctx, Text.translatable("lumilib.card.linked").getString(), mx0 + 16 * k, my0, mpx, C_OK, false);
+				icon(ctx, "check_circle", mx0, my0 - 6 * k, 12 * k, P(C_OK));
+				txtMid(ctx, Text.translatable("lumilib.card.linked").getString(), mx0 + 16 * k, my0, mpx, P(C_OK), false);
 			}
-			case PRESENT -> txtMid(ctx, Text.translatable("lumilib.card.installed").getString(), mx0, my0, mpx, C_MUTED, false);
-			case MISSING -> txtMid(ctx, Text.translatable("lumilib.card.missing").getString(), mx0, my0, mpx, C_FAINT, false);
+			case PRESENT -> txtMid(ctx, Text.translatable("lumilib.card.installed").getString(), mx0, my0, mpx, P(C_MUTED), false);
+			case MISSING -> txtMid(ctx, Text.translatable("lumilib.card.missing").getString(), mx0, my0, mpx, P(C_FAINT), false);
 		}
 
 		// Herz
@@ -2153,10 +2226,10 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		float hy = y + 14 * k;
 		boolean overHeart = onHeart(mouseX, mouseY, new TileHit(x, y, w, h, mod.id()));
 		if (pinned) {
-			icon(ctx, "heart_fill", hx, hy, hsz, C_HEART);
-			icon(ctx, "heart", hx, hy, hsz, C_HEART);
+			icon(ctx, "heart_fill", hx, hy, hsz, P(C_HEART));
+			icon(ctx, "heart", hx, hy, hsz, P(C_HEART));
 		} else {
-			icon(ctx, "heart", hx, hy, hsz, overHeart ? C_HEART : (hover > 0.5F ? 0xFF7A818D : C_FAINT));
+			icon(ctx, "heart", hx, hy, hsz, overHeart ? P(C_HEART) : (hover > 0.5F ? P(0xFF7A818D) : P(C_FAINT)));
 		}
 	}
 
@@ -2736,6 +2809,9 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 	 */
 	@Override
 	public boolean charTyped(net.minecraft.client.input.CharInput input) {
+		if (ColourPopup.isOpen() && ColourPopup.charTyped(input)) {
+			return true;
+		}
 		if (this.search.charTyped(input)) {
 			this.scroll = 0;
 			return true;
@@ -2749,18 +2825,16 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 
 	@Override
 	public boolean keyPressed(net.minecraft.client.input.KeyInput input) {
+		// Offener Farbwaehler bekommt Tasten zuerst: Escape bricht ab,
+		// Enter uebernimmt, in den Feldern wird getippt.
+		if (ColourPopup.isOpen() && ColourPopup.keyPressed(input)) {
+			return true;
+		}
 		// Strg+K springt in die Suche - wie das Kuerzel in der Seitenleiste sagt.
 		if (input.getKeycode() == org.lwjgl.glfw.GLFW.GLFW_KEY_K && ctrlDown()) {
 			selectedId = null;
 			showUpdates = false;
 			this.search.setFocused(true);
-			return true;
-		}
-		// Offener Farbwaehler schluckt Escape - sonst schliesst sich
-		// gleich die ganze Mod-Seite mit.
-		if (ColourPopup.isOpen()
-			&& input.getKeycode() == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE) {
-			ColourPopup.close();
 			return true;
 		}
 		// Dasselbe fuer eine aufgeschlagene Unterseite: Escape klappt sie

@@ -117,6 +117,8 @@ jar {
 	from("LICENSE-sounds.txt")
 	from("LICENSE-Poppins.txt")
 	from("LICENSE-Archivo.txt")
+	from("LICENSE-Inter.txt")
+	from("LICENSE-Nunito.txt")
 }
 
 // ---------------------------------------------------------------------

@@ -38,7 +38,7 @@
   "lumilib.option.language.en_us": "English",
   "lumilib.option.language.de_de": "Deutsch",
   "lumilib.option.dark_theme": "Dunkles Thema",
-  "lumilib.option.dark_theme.desc": "Die dunkle Palette. Aus holt das helle Glas zurück, mit dem LumiLib angefangen hat. Beim Umschalten werden die Shader einmal neu gebaut, das erste Bild danach kann stocken.",
+  "lumilib.option.dark_theme.desc": "Dunkles Design. Aus schaltet das ganze LumiLib-Menü auf hell um.",
   "lumilib.option.accent": "Akzentfarbe",
   "lumilib.option.accent.desc": "Farbe der Schalter, Regler, des gewählten Eintrags und der offenen Seite - im LumiLib-Menü und in jeder Mod, die auf LumiLib aufbaut. Klick auf das Farbfeld, um jede beliebige Farbe zu wählen.",
   "lumilib.option.accent.standard": "Standard",
@@ -129,5 +129,16 @@
   "lumilib.status.linked": "%s von %s mit LumiLib verbunden",
   "lumilib.card.linked": "verbunden",
   "lumilib.card.installed": "installiert",
-  "lumilib.card.missing": "nicht installiert"
+  "lumilib.card.missing": "nicht installiert",
+  "lumilib.option.font": "Schriftart",
+  "lumilib.option.font.desc": "Schrift im LumiLib-Menü und in allen Mods darauf. Alle drei stehen unter freier Lizenz (SIL Open Font License).",
+  "lumilib.option.font.poppins": "Poppins",
+  "lumilib.option.font.inter": "Inter",
+  "lumilib.option.font.nunito": "Nunito",
+  "lumilib.nav.lumilib_settings": "LumiLib-Einstellungen",
+  "lumilib.picker.apply": "Übernehmen",
+  "lumilib.picker.cancel": "Abbrechen",
+  "lumilib.picker.presets": "Vorschläge",
+  "lumilib.picker.recent": "Zuletzt benutzt",
+  "lumilib.picker.compare": "Vorher / Nachher"
 }

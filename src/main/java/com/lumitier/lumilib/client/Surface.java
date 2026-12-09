@@ -106,13 +106,14 @@ public final class Surface {
 		// Polyfrost-Stil: flache Karte mit feinem, hellerem Rand statt
 		// Glas mit Fase. Die Fuellung wird mit dem Fenstergrund verrechnet
 		// und DECKEND gezeichnet - sonst schiene der Rand durch.
-		int bg = Theme.isDark() ? 0xFF1C2029 : 0xFFF2F4F8;
-		int fill = over(argb, bg);
-		int border = Theme.isDark() ? 0xFF2C323C : 0xFFDCE0E8;
-		if (!Sdf.roundedRect(ctx, Sdf.Style.FLAT, x, y, w, h, 8, border)) {
+		// Dieselben Farben wie die Mod-Karten im LumiLib-Menue, damit
+		// Uebersicht und Einstellungen aus einem Guss sind.
+		int fill = Theme.isDark() ? 0xFF1A1E24 : 0xFFFFFFFF;
+		int border = Theme.isDark() ? 0xFF242931 : 0xFFE3E6EB;
+		if (!Sdf.roundedRect(ctx, Sdf.Style.FLAT, x, y, w, h, 10, border)) {
 			return false;
 		}
-		Sdf.roundedRect(ctx, Sdf.Style.FLAT, x + 1, y + 1, w - 2, h - 2, 7, fill);
+		Sdf.roundedRect(ctx, Sdf.Style.FLAT, x + 1, y + 1, w - 2, h - 2, 9, fill);
 		return true;
 	}
 

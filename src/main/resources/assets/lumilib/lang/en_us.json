@@ -38,7 +38,7 @@
   "lumilib.option.language.en_us": "English",
   "lumilib.option.language.de_de": "Deutsch",
   "lumilib.option.dark_theme": "Dark Theme",
-  "lumilib.option.dark_theme.desc": "The dark palette. Off brings back the light glass LumiLib started with. Switching rebuilds the shaders once, so the first frame after may stutter.",
+  "lumilib.option.dark_theme.desc": "Dark look. Off switches the whole LumiLib menu to light mode.",
   "lumilib.option.accent": "Accent colour",
   "lumilib.option.accent.desc": "Colour of switches, sliders, the selected entry and the active page - in the LumiLib menu and in every mod built on LumiLib. Click the swatch to pick any colour.",
   "lumilib.option.accent.standard": "Default",
@@ -129,5 +129,16 @@
   "lumilib.status.linked": "%s of %s linked to LumiLib",
   "lumilib.card.linked": "linked",
   "lumilib.card.installed": "installed",
-  "lumilib.card.missing": "not installed"
+  "lumilib.card.missing": "not installed",
+  "lumilib.option.font": "Font",
+  "lumilib.option.font.desc": "Typeface in the LumiLib menu and every mod built on it. All three are free to ship under the SIL Open Font License.",
+  "lumilib.option.font.poppins": "Poppins",
+  "lumilib.option.font.inter": "Inter",
+  "lumilib.option.font.nunito": "Nunito",
+  "lumilib.nav.lumilib_settings": "LumiLib settings",
+  "lumilib.picker.apply": "Apply",
+  "lumilib.picker.cancel": "Cancel",
+  "lumilib.picker.presets": "Suggestions",
+  "lumilib.picker.recent": "Recent",
+  "lumilib.picker.compare": "Before / after"
 }

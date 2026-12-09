@@ -169,22 +169,22 @@ public final class Metrics {
 	 */
 	public static final int RESET_ALL  = 12;
 
-	public static final int SET_PAD = 10;
+	public static final int SET_PAD = 12;
 
 	/** Waagrechter Innenabstand, links wie rechts. */
-	public static final int SET_INSET = 12;
+	public static final int SET_INSET = 15;
 
 	/** Einfache Zeile: 2 * SET_PAD + BODY_H. */
-	public static final int SET_ROW_H = 29;
+	public static final int SET_ROW_H = 33;
 
 	/** Abstand von der Oberkante der Beschriftung zur des Untertextes. */
 	public static final int SET_DESC_GAP = 15;
 
 	/** Luft ueber einer Abschnittsueberschrift. */
-	public static final int SET_SECTION_GAP = 18;
+	public static final int SET_SECTION_GAP = 22;
 
 	/** Luft zwischen Ueberschrift und der Gruppe darunter. */
-	public static final int SET_HEAD_GAP = 8;
+	public static final int SET_HEAD_GAP = 9;
 
 	/** Schalter. Breite zu Hoehe rund 2,2 zu 1, wie im Vorbild. */
 	public static final int TOGGLE_W = 40;
