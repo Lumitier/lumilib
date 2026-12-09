@@ -1397,7 +1397,10 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 	}
 
 	/** Zeichnet Markdown umbrochen ab y; draw=false misst nur. Gibt die Unterkante zurueck. */
-	private int drawMarkdown(DrawContext ctx, List<MdLine> lines, int x, int y, int w, boolean draw, int maxLines) {
+	/** Sichtbarer Bereich fuer drawMarkdown (Zeilen ausserhalb werden nicht gezeichnet). */
+	private int mdMin = Integer.MIN_VALUE, mdMax = Integer.MAX_VALUE;
+
+	private int drawMarkdown(DrawContext ctx, List<MdLine> lines, int x, int y, int w, boolean drawAll, int maxLines) {
 		int lh = Ui.advance(Ui.BODY_H, Ui.BODY_D, 4);
 		int count = 0;
 		for (MdLine l : lines) {
@@ -1410,7 +1413,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 			}
 			if (l.kind() == 1) {
 				y += 2;
-				if (draw) {
+				if (drawAll && y >= mdMin && y + lh <= mdMax) {
 					Ui.drawTop(ctx, this.textRenderer, Ui.bold(Ui.fitBold(this.textRenderer, l.text(), w)), x, y,
 						Ui.TOP_BODY, Theme.TEXT);
 				}
@@ -1421,7 +1424,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 			int indent = l.kind() == 2 ? 12 : 0;
 			List<String> wrapped = Ui.wrap(this.textRenderer, l.text(), w - indent);
 			for (int i = 0; i < wrapped.size() && count < maxLines; i++) {
-				if (draw) {
+				if (drawAll && y >= mdMin && y + lh <= mdMax) {
 					if (i == 0 && l.kind() == 2) {
 						Ui.drawTop(ctx, this.textRenderer, Ui.text("•"), x + 2, y, Ui.TOP_BODY, Theme.TEXT_FAINT);
 					}
@@ -1708,8 +1711,10 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		pose.scale(pageS, pageS);
 		try {
 			Surface.shadowPanel(ctx, wnX, wnY, w, h, Theme.SHADOW_SPREAD, Theme.SHADOW_OFFSET, Theme.SHADOW);
-			if (!Surface.glassPanel(ctx, wnX, wnY, w, h, Theme.PANEL)) {
-				Surface.panel(ctx, wnX, wnY, w, h, Theme.PANEL);
+			// Deckend: Das Fenster liegt ueber den Karten, die sollen nicht durchscheinen.
+			int solid = 0xFF000000 | (Theme.PANEL & 0xFFFFFF);
+			if (!Surface.glassPanel(ctx, wnX, wnY, w, h, solid)) {
+				Surface.panel(ctx, wnX, wnY, w, h, solid);
 			}
 			Surface.rimPanel(ctx, wnX, wnY, w, h, Theme.RIM);
 			int x = wnX + 20;
@@ -1721,9 +1726,11 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 			this.wnContentH = drawMarkdown(ctx, lines, 0, 0, w - 40, false, 400);
 			int maxS = Math.max(0, wnContentH - (bottom - top));
 			this.wnScroll = Math.max(0, Math.min(maxS, this.wnScroll));
-			ctx.enableScissor(wnX, top, wnX + w, bottom);
+			this.mdMin = top;
+			this.mdMax = bottom;
 			drawMarkdown(ctx, lines, x, top - wnScroll, w - 40, true, 400);
-			ctx.disableScissor();
+			this.mdMin = Integer.MIN_VALUE;
+			this.mdMax = Integer.MAX_VALUE;
 
 			String ok = Text.translatable("lumilib.whatsnew.ok").getString();
 			Text ot = Ui.bold(ok);
