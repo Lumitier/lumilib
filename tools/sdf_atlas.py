@@ -39,6 +39,8 @@ CHARSET = (
     "".join(chr(c) for c in range(0x20, 0x7F))
     + "äöüÄÖÜß"
     + "–—·…×→✓"
+    # Anfuehrungszeichen und Akzente - fuer Uebersetzungen und Mod-Namen.
+    + "„“”‚‘’•°€éèêëáàâíìîïóòôúùûçñÉÈÁÀÇÑ"
 )
 
 
