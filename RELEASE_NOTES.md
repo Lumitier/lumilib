@@ -13,6 +13,13 @@
 - **Font choice**: Poppins, Inter or Nunito. All three are under the SIL Open Font License and may be shipped with the mod.
 - **Settings button** (gear) in the top bar opens the LumiLib settings directly.
 - Cleaner setting cards: more room, inset dividers, the same card look as the overview.
+- **Search finds settings**: Ctrl K now also lists matching options of every mod; a click jumps to the option and highlights it.
+- **Share settings**: export all LumiLib settings as a code to the clipboard, import a friend's code (Settings, Sharing & server profiles).
+- **Server profiles**: save your settings for the server you are on; they are loaded when you join it and your normal settings come back when you leave.
+- **History**: the History page lists every change of this session with Undo.
+- **What's new** window after an update (also under "What's new" in the sidebar).
+- **Keyboard**: arrow keys pick a card, Enter opens it, arrow down leaves the search field. Every Lumitier mod has its own key under Controls that opens its settings directly (unbound by default).
+- **Updates page connected to lumitier.dev**: available updates, new Lumitier mods you don't have yet, and the changelogs of every mod to expand. Only one file is downloaded, nothing is sent; can be turned off in the settings.
 - Sharper text: LumiLib now renders its menu at whole-pixel sizes. Poppins throughout.
 
 Works with all current Lumitier mods (2.0.0 and newer). Fabric 1.21.11 only for now; the NeoForge and other Minecraft versions keep LumiLib 2.3.0 until the next port.

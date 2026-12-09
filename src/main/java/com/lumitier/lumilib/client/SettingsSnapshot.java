@@ -195,7 +195,7 @@ public final class SettingsSnapshot {
 			for (SettingsPage.Section s : page.sections()) {
 				for (SettingsPage.Row r : s.rows()) {
 					Object v = vals.get(key(r));
-					if (v != null && !v.equals(value(r)) && set(r, v)) {
+					if (v != null && !same(v, value(r)) && set(r, v)) {
 						n++;
 					}
 				}
@@ -205,6 +205,14 @@ public final class SettingsSnapshot {
 			}
 		}
 		return n;
+	}
+
+	/** Gleich, auch wenn eine Seite 3 und die andere 3.0 sagt (JSON kennt nur Kommazahlen). */
+	public static boolean same(Object a, Object b) {
+		if (a instanceof Number x && b instanceof Number y) {
+			return Math.abs(x.doubleValue() - y.doubleValue()) < 1e-9;
+		}
+		return java.util.Objects.equals(a, b);
 	}
 
 	// ------------------------------------------------------------------
