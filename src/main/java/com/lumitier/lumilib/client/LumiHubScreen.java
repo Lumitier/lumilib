@@ -973,6 +973,12 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		pose.translate((1.0F - pg) * 10.0F, 0.0F);
 		try {
 			renderContentInner(ctx, mouseX, mouseY);
+			// Im selben Zeichenzug wie der Inhalt - so liegen die Hinweise
+			// zuverlaessig darueber (wie der Farbwaehler auf einer Seite).
+			pose.pushMatrix();
+			pose.translate(-(1.0F - pg) * 10.0F, 0.0F);
+			drawTips(ctx);
+			pose.popMatrix();
 		} finally {
 			pose.popMatrix();
 		}
@@ -1450,6 +1456,10 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		// der Karten. Der Kasten nimmt darum die Fensterart (wie der
 		// Farbwaehler) und die Schrift Minecrafts eigenen Textweg - beide
 		// kommen nach den Karten an die Reihe.
+		// (gezeichnet am Ende von renderContent, siehe drawTips)
+	}
+
+	private void drawTips(DrawContext ctx) {
 		if (this.pendingTip != null) {
 			drawTip(ctx, this.pendingTip, this.pendingTipX, this.pendingTipY, true);
 		}
