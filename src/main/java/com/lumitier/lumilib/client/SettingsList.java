@@ -758,8 +758,8 @@ final class SettingsList {
 	 * halb durchsichtige Farbe genauso aus wie eine helle deckende -
 	 * und gerade die Deckkraft will man hier einstellen koennen.
 	 */
-	/** Breite des Auswahlfelds rechts. Passt "Game language" in kleiner Schrift. */
-	private static final int CHOICE_W = 96;
+	/** Breite des Auswahlfelds rechts. Passt "Spielsprache"/"Game language" in kleiner Schrift. */
+	private static final int CHOICE_W = 124;
 
 	/**
 	 * Auswahlfeld: Rahmen wie ein Eingabefeld, darin der aktuelle Wert,
@@ -1018,7 +1018,9 @@ final class SettingsList {
 		} else if (h.row() instanceof SettingsPage.Action a) {
 			a.onClick().run();
 		} else if (h.row() instanceof SettingsPage.Choice ch) {
-			ch.step(1);
+			// Linkes Drittel blaettert zurueck - dort sitzt der Pfeil nach links.
+			boolean back = mx >= h.right() - CHOICE_W && mx < h.right() - CHOICE_W * 2 / 3;
+			ch.step(back ? -1 : 1);
 		} else if (h.row() instanceof SettingsPage.Slider s) {
 			setFromMouse(s, h, mx);
 		} else if (h.row() instanceof SettingsPage.ListRow l) {
