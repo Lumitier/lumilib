@@ -1234,7 +1234,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 			int is = s(32);
 			drawModIcon(ctx, h.mod(), cx + s(14), y + (rh - is) / 2, is);
 			float tx = cx + 60 * k;
-			String path = h.mod().name().getString() + "  ›  " + h.section().getString();
+			String path = h.mod().name().getString() + "  ·  " + h.section().getString();
 			txt(ctx, fit(path, 11.5F * k, false, cw - 260 * k), tx, y + 12 * k, 11.5F * k, P(C_MUTED), false);
 			txt(ctx, fit(h.row().label().getString(), 14.5F * k, true, cw - 260 * k), tx, y + 30 * k, 14.5F * k,
 				P(C_TEXT), true);
@@ -1322,12 +1322,17 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 				this.settingIndex = null;
 			});
 			right -= bw + 14;
-			String change = SettingsSnapshot.display(c.row(), c.before()) + "  →  "
-				+ SettingsSnapshot.display(c.row(), c.after());
-			Text ct = Ui.text(change);
-			int cwid = this.textRenderer.getWidth(ct);
-			Ui.drawCenteredLine(ctx, this.textRenderer, ct, right - cwid, y + rowH / 2, Ui.BODY_H, Ui.BODY_D,
+			// Alt -> neu, der Pfeil als Icon (die Schrift hat kein Pfeilzeichen).
+			Text bt = Ui.text(SettingsSnapshot.display(c.row(), c.before()));
+			Text at = Ui.bold(SettingsSnapshot.display(c.row(), c.after()));
+			int aw = this.textRenderer.getWidth(at);
+			int bwid = this.textRenderer.getWidth(bt);
+			int cwid = bwid + 22 + aw;
+			Ui.drawCenteredLine(ctx, this.textRenderer, at, right - aw, y + rowH / 2, Ui.BODY_H, Ui.BODY_D,
 				Ui.TOP_BODY, Theme.TEXT);
+			icon(ctx, "forward", right - aw - 17, y + rowH / 2.0F - 6, 12, Theme.TEXT_FAINT);
+			Ui.drawCenteredLine(ctx, this.textRenderer, bt, right - cwid, y + rowH / 2, Ui.BODY_H, Ui.BODY_D,
+				Ui.TOP_BODY, Theme.TEXT_MUTED);
 			int tx = cx + Metrics.SET_INSET;
 			int top = y + (rowH - (Ui.advance(Ui.BODY_H, Ui.BODY_D, 2) + Ui.SMALL_H)) / 2;
 			int room = right - cwid - 20 - tx;
@@ -1426,7 +1431,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 			for (int i = 0; i < wrapped.size() && count < maxLines; i++) {
 				if (drawAll && y >= mdMin && y + lh <= mdMax) {
 					if (i == 0 && l.kind() == 2) {
-						Ui.drawTop(ctx, this.textRenderer, Ui.text("•"), x + 2, y, Ui.TOP_BODY, Theme.TEXT_FAINT);
+						icon(ctx, "dot", x - 1, y - 1, 11, Theme.TEXT_FAINT);
 					}
 					Ui.drawTop(ctx, this.textRenderer, Ui.text(wrapped.get(i)), x + indent, y, Ui.TOP_BODY,
 						Theme.TEXT_MUTED);
@@ -1587,7 +1592,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 					int yy = 0;
 					for (int i = 0; i < Math.min(3, m.releases().size()); i++) {
 						SiteFeed.Release r = m.releases().get(i);
-						yy += Ui.advance(Ui.BODY_H, Ui.BODY_D, 6);
+						yy += 8 + Ui.advance(Ui.BODY_H, Ui.BODY_D, 6);
 						yy = drawMarkdown(ctx, markdown(r.notes()), 0, yy, bodyW, false, 40) + 10;
 					}
 					bodyH = yy + 4;
@@ -1624,7 +1629,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 							? "  ·  " + Text.translatable("lumilib.updates.channel.beta").getString() : "")
 							+ "  ·  " + day(r.date());
 						Ui.drawTop(ctx, this.textRenderer, Ui.bold(head), cx + pad, yy, Ui.TOP_BODY, Theme.TEXT);
-						yy += Ui.advance(Ui.BODY_H, Ui.BODY_D, 6) - 8;
+						yy += Ui.advance(Ui.BODY_H, Ui.BODY_D, 6);
 						yy = drawMarkdown(ctx, markdown(r.notes()), cx + pad, yy, bodyW, true, 40) + 10;
 					}
 				}
@@ -2501,6 +2506,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 					favView = true;
 				}
 				case "updates" -> {
+					showHistory = false;
 					showUpdates = true;
 					selectedId = null;
 					updatesFetchedAt = 0L;
