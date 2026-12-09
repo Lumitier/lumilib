@@ -102,6 +102,25 @@ ICONS = {
     "check_circle": "circle-check",
     "chev_left": "chevron-left",
     "history": "history",
+    # Resource Pack Studio
+    "sword": "sword",
+    "box": "box",
+    "shirt": "shirt",
+    "sparkles": "sparkles",
+    "image": "image",
+    "cloud": "cloud",
+    "music": "music",
+    "folder": "folder-open",
+    "package": "package",
+    "languages": "languages",
+    "type": "type",
+    "code": "code",
+    "puzzle": "puzzle",
+    "file": "file",
+    "wrench": "wrench",
+    "pencil": "pencil",
+    "upload": "upload",
+    "shapes": "shapes",
 }
 
 
