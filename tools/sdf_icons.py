@@ -101,6 +101,7 @@ ICONS = {
     "book": "book-open",
     "check_circle": "circle-check",
     "chev_left": "chevron-left",
+    "history": "history",
 }
 
 

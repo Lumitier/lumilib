@@ -52,6 +52,12 @@ public final class SearchField {
 		cursor = 0;
 	}
 
+	public void setText(String value) {
+		text.setLength(0);
+		text.append(value == null ? "" : value);
+		cursor = text.length();
+	}
+
 	/**
 	 * Zeichnet das Feld und merkt sich seine Lage fuer Klicks.
 	 *

@@ -32,6 +32,8 @@ public class LumiLibClient implements ClientModInitializer {
 		KeyBinding.Category.create(Identifier.of(LumiLib.MOD_ID, "main"));
 
 	public static KeyBinding openHub;
+	/** Taste je Mod (siehe onInitializeClient). */
+	private static final java.util.Map<String, KeyBinding> MOD_KEYS = new java.util.LinkedHashMap<>();
 
 	@Override
 	public void onInitializeClient() {
@@ -45,6 +47,9 @@ public class LumiLibClient implements ClientModInitializer {
 		// Server das Plugin hat - dann kommt einfach nie ein Paket.
 		ServerRules.init();
 
+		// Serverprofile: laden beim Betreten, zuruecksetzen beim Verlassen.
+		Profiles.init();
+
 		// Klang im Verzeichnis anmelden, bevor ihn jemand abspielen will.
 		HubSound.init();
 
@@ -56,6 +61,17 @@ public class LumiLibClient implements ClientModInitializer {
 			InputUtil.Type.KEYSYM,
 			GLFW.GLFW_KEY_L,
 			CATEGORY));
+
+		// Je bekannter Mod eine eigene Taste, die direkt deren Seite im
+		// LumiLib-Menue oeffnet. Ab Werk unbelegt - der Spieler legt sie
+		// unter Steuerung selbst fest.
+		for (com.lumitier.lumilib.api.LumiCatalog.Entry e : com.lumitier.lumilib.api.LumiCatalog.KNOWN) {
+			MOD_KEYS.put(e.modId(), KeyBindingHelper.registerKeyBinding(new KeyBinding(
+				"key.lumilib.open." + e.modId(),
+				InputUtil.Type.KEYSYM,
+				GLFW.GLFW_KEY_UNKNOWN,
+				CATEGORY)));
+		}
 
 		// AM ANFANG DES TICKS, nicht am Ende.
 		//
@@ -80,6 +96,18 @@ public class LumiLibClient implements ClientModInitializer {
 
 			// while statt if: wurde die Taste in einem Tick mehrfach
 			// gedrueckt, leert die Schleife den Puffer sauber.
+			if (client.currentScreen == null) {
+				for (var en : MOD_KEYS.entrySet()) {
+					boolean hit = false;
+					while (en.getValue().wasPressed()) {
+						hit = true;
+					}
+					if (hit) {
+						client.setScreen(LumiHubScreen.openAt(null, en.getKey()));
+						return;
+					}
+				}
+			}
 			boolean open = false;
 			while (openHub.wasPressed()) {
 				open = true;
@@ -151,6 +179,12 @@ public class LumiLibClient implements ClientModInitializer {
 				.toggle("menu_button",
 					() -> LumiLib.cfg.menuButton,
 					v -> LumiLib.cfg.menuButton = v, true)
+				.toggle("site_feed",
+					() -> LumiLib.cfg.siteFeed,
+					v -> {
+						LumiLib.cfg.siteFeed = v;
+						SiteFeed.refresh();
+					}, true)
 			.section("appearance")
 				.choice("language", LangOverride.VALUES,
 					LangOverride::index, LangOverride::set, 0)
@@ -189,6 +223,13 @@ public class LumiLibClient implements ClientModInitializer {
 						LumiLib.cfg.hubSoundVolume = v;
 						HubSound.settingChanged();
 					}, 50);
+
+		// Teilen und Serverprofile: alles, was ueber LumiLib-Seiten laeuft.
+		b.section("share")
+			.action("share_export", Profiles::exportToClipboard)
+			.action("share_import", Profiles::importFromClipboard)
+			.action("profile_save", Profiles::saveForServer)
+			.action("profile_delete", Profiles::deleteForServer);
 
 		// Die Zeile entsteht gar nicht erst, wenn Mod Menu fehlt. Ein
 		// Knopf, der nichts tun kann, ist schlimmer als keiner.

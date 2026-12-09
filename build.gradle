@@ -63,6 +63,12 @@ processResources {
 		expand "version": project.version
 	}
 
+	// "Was ist neu" im Spiel: dieselben Release Notes wie auf GitHub.
+	from("RELEASE_NOTES.md") {
+		into("assets/lumilib")
+		rename { "whats_new.md" }
+	}
+
 	// ALTLASTEN, die nicht mit ausgeliefert werden.
 	//
 	// Diese Dateien liegen noch im Quellbaum, werden aber von keiner Zeile

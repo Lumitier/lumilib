@@ -128,6 +128,12 @@ public final class LumiLib {
 		public String font = "poppins";
 		/** Zuletzt im Farbwaehler uebernommene Farben, neueste zuerst (0xRRGGBB). */
 		public java.util.List<Integer> recentColours = new java.util.ArrayList<>();
+		/** Serverprofile: Adresse -> Code (siehe SettingsSnapshot). */
+		public java.util.Map<String, String> serverProfiles = new java.util.HashMap<>();
+		/** Versionen, Neuigkeiten und Changelogs von lumitier.dev laden. */
+		public boolean siteFeed = true;
+		/** Zuletzt gesehene LumiLib-Version - fuer "Was ist neu". */
+		public String lastSeenVersion = "";
 
 		/**
 		 * GUI-Stufe fuer alle Bildschirme von LumiLib, unabhaengig von der
@@ -149,6 +155,12 @@ public final class LumiLib {
 		// editiert oder aus einer kaputten Datei -, setzt GSON null ein, und
 		// jeder Frame liefe in eine NullPointerException. Eine Zeile gegen
 		// einen Absturz, der sich sonst erst beim Nutzer zeigt.
+		if (cfg.serverProfiles == null) {
+			cfg.serverProfiles = new java.util.HashMap<>();
+		}
+		if (cfg.recentColours == null) {
+			cfg.recentColours = new java.util.ArrayList<>();
+		}
 		if (cfg.pinned == null) {
 			cfg.pinned = new java.util.ArrayList<>();
 		}

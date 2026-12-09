@@ -210,6 +210,8 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		// Seine zwei Sekunden verdecken deren Einblendung.
 		if (!this.greeted) {
 			this.greeted = true;
+			SiteFeed.refresh();
+			checkWhatsNew();
 			HubSound.playOpen();
 			this.openedAt = Anim.now();
 		}
@@ -678,6 +680,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		if (!dragged) {
 			this.selectedId = id;
 			this.showUpdates = false;
+				showHistory = false;
 			// Oben anfangen. Ohne das uebernimmt die neue Seite
 			// den Rollstand der Uebersicht und startet mittendrin.
 			this.scroll = 0;
@@ -961,7 +964,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		// zu wenig, um beim schnellen Durchklicken zu stoeren.
 		// Auch eine aufgeschlagene Unterseite (etwa eine Regel in Item Drop
 		// Tweaks) ist ein Seitenwechsel und faehrt herein.
-		String key = this.showUpdates ? "#updates"
+		String key = this.showHistory ? "#history" : this.showUpdates ? "#updates"
 			: (this.selectedId == null ? "" : this.selectedId + "/" + SettingsList.subPage());
 		if (!key.equals(this.pageKey)) {
 			this.pageKey = key;
@@ -1047,6 +1050,12 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 			inPage(ctx, mouseX, mouseY, (mx, my) -> renderUpdates(ctx, mx, my));
 			return;
 		}
+		if (this.showHistory) {
+			this.search.setFocused(false);
+			this.pageSearch.setFocused(false);
+			inPage(ctx, mouseX, mouseY, (mx, my) -> renderHistory(ctx, mx, my));
+			return;
+		}
 		HubEntry open = selected();
 		// Auf einer Mod-Seite gibt es kein Suchfeld - dann auch keinen
 		// Fokus, sonst frisst es weiter Tastendruecke.
@@ -1064,149 +1073,735 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		renderOverview(ctx, mouseX, mouseY);
 	}
 
-	/**
-	 * Die Update-Seite: welche Mod, welche Version jetzt, welche neu.
-	 *
-	 * DIE ZAHLEN KOMMEN VON MOD MENU. Es prueft beim Start auf Modrinth;
-	 * eine zweite eigene Abfrage waere nur doppelter Netzverkehr. Ohne Mod
-	 * Menu gibt es die Seite nicht - die Zeile in der Seitenleiste ist dann
-	 * nicht anklickbar.
-	 *
-	 * Neu geholt alle zwei Sekunden, nicht jedes Bild: Mod Menu traegt seine
-	 * Ergebnisse nach und nach ein, waehrend die Seite offen ist.
-	 */
-	private void renderUpdates(DrawContext ctx, int mouseX, int mouseY) {
-		long now = Anim.now();
-		if (now - this.updatesFetchedAt > 2000L) {
-			this.updatesFetchedAt = now;
-			try {
-				this.updateItems = ModMenuUpdates.list();
-			} catch (Throwable t) {
-				this.updateItems = List.of();
+
+	/** Die ausgewaehlte Mod, oder null fuer die Uebersicht. */
+	// ==================================================================
+	// NEUE SEITEN UND HELFER: Suche in Einstellungen, Verlauf, Updates mit
+	// lumitier.dev, "Was ist neu", Tastatur.
+	// ==================================================================
+
+	/** Klickflaeche auf einer Seite (Updates, Verlauf) - Seitenkoordinaten. */
+	private record PageHit(int x, int y, int w, int h, Runnable action) {}
+	private final List<PageHit> pageHits = new ArrayList<>();
+
+	/** Verlauf statt Uebersicht oder Mod-Seite. */
+	private boolean showHistory;
+
+	/** Suchbegriff fuer die naechste Mod-Seite (Sprung aus der globalen Suche). */
+	@Nullable
+	private String pendingQuery;
+
+	/** Hub direkt auf einer Mod-Seite oeffnen (Taste je Mod). */
+	public static LumiHubScreen openAt(@Nullable Screen parent, String modId) {
+		LumiHubScreen s = new LumiHubScreen(parent);
+		s.selectedId = modId;
+		return s;
+	}
+
+	/** Flaeche in Seitenkoordinaten (Abstandsfeld, sonst Minecraft). */
+	private void prect(DrawContext ctx, int x, int y, int w, int h, int r, int argb) {
+		if (!Sdf.roundedRect(ctx, Sdf.Style.FLAT, x, y, w, h, r, argb)) {
+			Draw.roundedRect(ctx, x, y, w, h, r, argb);
+		}
+	}
+
+	/** Knopf rechtsbuendig an right; gibt die Breite zurueck. */
+	private int pageButton(DrawContext ctx, String label, int right, int y, int h, boolean primary,
+	                       int mouseX, int mouseY, Runnable action) {
+		Text t = Ui.bold(label);
+		int w = this.textRenderer.getWidth(t) + 22;
+		int x = right - w;
+		// Knoepfe im Kopf liegen ueber dem Rollfenster und zaehlen immer.
+		boolean inView = y < pTop || (mouseY >= pTop && mouseY < pBottom);
+		boolean over = Draw.inside(mouseX, mouseY, x, y, w, h) && inView;
+		int fill = primary ? (over ? Anim.mix(Theme.TOGGLE_ON, 0xFFFFFFFF, 0.12F) : Theme.TOGGLE_ON)
+			: (over ? Theme.FIELD_HOVER : Theme.FIELD);
+		prect(ctx, x, y, w, h, 6, fill);
+		Ui.drawCenteredLine(ctx, this.textRenderer, t, x + 11, y + h / 2, Ui.BODY_H, Ui.BODY_D,
+			Ui.TOP_BODY, primary ? 0xFFFFFFFF : Theme.TEXT);
+		this.pageHits.add(new PageHit(x, y, w, h, action));
+		return w;
+	}
+
+	private void pageTitle(DrawContext ctx, String key) {
+		Ui.drawTop(ctx, this.textRenderer, Ui.titleOf(Text.translatable(key)), titleX(), cy + 6,
+			Ui.TOP_TITLE, Theme.TEXT);
+	}
+
+	private int sectionHead(DrawContext ctx, String key, int x, int y) {
+		Ui.drawTop(ctx, this.textRenderer, Ui.headOf(Text.translatable(key)), x, y, Ui.TOP_HEAD, Theme.TEXT);
+		return y + Ui.HEAD_H + Metrics.SET_HEAD_GAP + 2;
+	}
+
+	private String installedVersion(String id) {
+		return FabricLoader.getInstance().getModContainer(id)
+			.map(c -> c.getMetadata().getVersion().getFriendlyString()).orElse("");
+	}
+
+	/** Zahl der Updates laut lumitier.dev (installierte Lumitier-Mods). */
+	private int feedUpdateCount() {
+		int n = 0;
+		for (SiteFeed.Mod m : SiteFeed.mods()) {
+			if (FabricLoader.getInstance().isModLoaded(m.id())
+				&& SiteFeed.newer(m, installedVersion(m.id())) != null) {
+				n++;
 			}
 		}
+		return n;
+	}
 
-		int headY = cy + 6;
-		Ui.drawTop(ctx, this.textRenderer,
-			Ui.titleOf(Text.translatable("lumilib.updates.title")), titleX(), headY,
-			Ui.TOP_TITLE, Theme.TEXT);
+	// ------------------------------------------------------------------
+	// Globale Suche: Einstellungen aller Mods
+	// ------------------------------------------------------------------
 
-		// Rechts oben: der Weg zu Mod Menu, fuer alles, was diese Seite
-		// nicht kann - Changelogs, Filter, Updates abschalten.
-		String menuLabel = Text.translatable("lumilib.updates.open_mod_menu").getString();
-		int bw = Ui.widthBold(this.textRenderer, menuLabel) + 28;
-		int bh = 22;
-		int bx = headerRight() - bw;
-		int by = cy + (Metrics.TITLE_H - bh) / 2;
-		boolean overMenu = Draw.inside(mouseX, mouseY, bx, by, bw, bh);
-		int menuFill = overMenu ? Theme.CARD_HOVER : Theme.CARD;
-		if (!Surface.glassCard(ctx, bx, by, bw, bh, menuFill)) {
-			Surface.card(ctx, bx, by, bw, bh, menuFill);
+	private record SettingHit(HubEntry mod, Text section, SettingsPage.Row row, String hay) {}
+
+	@Nullable
+	private List<SettingHit> settingIndex;
+	private final List<TileHit> settingHits = new ArrayList<>();
+	private final List<SettingHit> settingHitRows = new ArrayList<>();
+
+	private List<SettingHit> settingIndex() {
+		if (this.settingIndex == null) {
+			List<SettingHit> out = new ArrayList<>();
+			for (HubEntry e : HubEntry.all()) {
+				SettingsPage page = e.mod() == null ? null : SettingsSnapshot.pageOf(e.mod());
+				if (page == null) {
+					continue;
+				}
+				for (SettingsPage.Section s : page.sections()) {
+					for (SettingsPage.Row r : s.rows()) {
+						if (r instanceof SettingsPage.Note) {
+							continue;
+						}
+						String hay = (r.label().getString() + " "
+							+ (r.description() == null ? "" : r.description().getString()) + " "
+							+ s.title().getString() + " " + e.name().getString()).toLowerCase(Locale.ROOT);
+						out.add(new SettingHit(e, s.title(), r, hay));
+					}
+				}
+			}
+			this.settingIndex = out;
 		}
-		Ui.drawCenteredLine(ctx, this.textRenderer, Ui.bold(menuLabel),
-			bx + 14, by + bh / 2, Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY,
-			overMenu ? Theme.TEXT : Theme.TEXT_MUTED);
-		this.updMenuX = bx;
-		this.updMenuY = by;
-		this.updMenuW = bw;
-		this.updMenuShown = true;
+		return this.settingIndex;
+	}
 
-		List<ModMenuUpdates.Item> items = this.updateItems;
-		int rowH = 40;
-		int gap = Metrics.CARD_GAP;
-		this.contentHeight = items.isEmpty() ? 0 : items.size() * (rowH + gap) - gap;
-		int maxScroll = Math.max(0, contentHeight - (listBottom - listTop));
-		if (scroll > maxScroll) {
-			scroll = maxScroll;
+	private List<SettingHit> settingMatches(String q) {
+		List<SettingHit> out = new ArrayList<>();
+		String[] words = q.toLowerCase(Locale.ROOT).trim().split("\\s+");
+		for (SettingHit h : settingIndex()) {
+			boolean all = true;
+			for (String w : words) {
+				if (!h.hay().contains(w)) {
+					all = false;
+					break;
+				}
+			}
+			if (all) {
+				out.add(h);
+				if (out.size() >= 8) {
+					break;
+				}
+			}
 		}
+		return out;
+	}
 
-		if (items.isEmpty()) {
-			Ui.drawTop(ctx, this.textRenderer,
-				Ui.text(Ui.fit(this.textRenderer,
-					Text.translatable("lumilib.updates.all_current").getString(), cw)),
-				cx, listTop + 4, Ui.TOP_BODY, Theme.TEXT_MUTED);
-			Ui.drawTop(ctx, this.textRenderer,
-				Ui.small(Ui.fitSmall(this.textRenderer,
-					Text.translatable("lumilib.updates.source").getString(), cw)),
-				cx, listTop + 4 + Ui.advance(Ui.BODY_H, Ui.BODY_D, 2), Ui.TOP_SMALL,
-				Theme.TEXT_FAINT);
+	private void openSetting(SettingHit h) {
+		selectedId = h.mod().id();
+		showUpdates = false;
+		showHistory = false;
+		scroll = 0;
+		this.search.setFocused(false);
+		this.pendingQuery = h.row().label().getString();
+		SettingsList.flash(h.row().label().getString());
+	}
+
+	/** Ergebniszeilen unter den Karten; gibt die Unterkante zurueck. */
+	private int renderSettingHits(DrawContext ctx, List<SettingHit> hits, int y, int mouseX, int mouseY) {
+		this.settingHits.clear();
+		this.settingHitRows.clear();
+		if (hits.isEmpty()) {
+			return y;
+		}
+		txt(ctx, Text.translatable("lumilib.search.settings").getString(), cx, y, 13 * k, P(C_MUTED), true);
+		y += s(28);
+		int rh = s(56);
+		for (SettingHit h : hits) {
+			boolean over = Draw.inside(mouseX, mouseY, cx, y, cw, rh) && mouseY >= gridTop() && mouseY < listBottom;
+			outline(ctx, cx, y, cw, rh, s(10), over ? P(C_CARD_LINE_HOVER) : P(C_CARD_LINE),
+				over ? P(C_CARD_HOVER) : P(C_CARD), 1);
+			int is = s(32);
+			drawModIcon(ctx, h.mod(), cx + s(14), y + (rh - is) / 2, is);
+			float tx = cx + 60 * k;
+			String path = h.mod().name().getString() + "  ›  " + h.section().getString();
+			txt(ctx, fit(path, 11.5F * k, false, cw - 260 * k), tx, y + 12 * k, 11.5F * k, P(C_MUTED), false);
+			txt(ctx, fit(h.row().label().getString(), 14.5F * k, true, cw - 260 * k), tx, y + 30 * k, 14.5F * k,
+				P(C_TEXT), true);
+			String val = SettingsSnapshot.display(h.row(), SettingsSnapshot.value(h.row()));
+			if (!val.isEmpty()) {
+				float vw = txtW(val, 13 * k, false);
+				txtMid(ctx, val, cx + cw - 40 * k - vw, y + rh / 2.0F, 13 * k, P(C_BODY), false);
+			}
+			icon(ctx, "expand", cx + cw - 30 * k, y + rh / 2.0F - 8 * k, 16 * k, over ? P(C_TEXT) : P(C_FAINT));
+			this.settingHits.add(new TileHit(cx, y, cw, rh, h.mod().id()));
+			this.settingHitRows.add(h);
+			y += rh + s(10);
+		}
+		return y;
+	}
+
+	// ------------------------------------------------------------------
+	// Verlauf beobachten (auf jeder Mod-Seite)
+	// ------------------------------------------------------------------
+
+	@Nullable
+	private java.util.Map<String, Object> trackSnap;
+	@Nullable
+	private String trackOwner;
+
+	private void trackChanges(HubEntry mod, @Nullable SettingsPage page) {
+		if (page == null) {
+			this.trackSnap = null;
 			return;
 		}
+		if (!mod.id().equals(this.trackOwner) || this.trackSnap == null) {
+			this.trackOwner = mod.id();
+			this.trackSnap = SettingsSnapshot.of(page);
+			return;
+		}
+		// Erst eintragen, wenn der Wert steht: nicht waehrend des Ziehens
+		// und nicht, solange der Farbwaehler offen ist.
+		if (mouseDown() || ColourPopup.isOpen()) {
+			return;
+		}
+		java.util.Map<String, Object> now = SettingsSnapshot.of(page);
+		if (!now.equals(this.trackSnap)) {
+			History.diff(mod.id(), mod.name(), page, this.trackSnap, now);
+			this.settingIndex = null;
+		}
+		this.trackSnap = now;
+	}
 
+	// ------------------------------------------------------------------
+	// Seite "Verlauf"
+	// ------------------------------------------------------------------
+
+	private void renderHistory(DrawContext ctx, int mouseX, int mouseY) {
+		this.pageHits.clear();
+		pageTitle(ctx, "lumilib.history.title");
+		List<History.Change> list = History.list();
+		if (list.isEmpty()) {
+			Ui.drawTop(ctx, this.textRenderer, Ui.text(Text.translatable("lumilib.history.empty").getString()),
+				cx, listTop + 4, Ui.TOP_BODY, Theme.TEXT_MUTED);
+			Ui.drawTop(ctx, this.textRenderer, Ui.small(Text.translatable("lumilib.history.hint").getString()),
+				cx, listTop + 4 + Ui.advance(Ui.BODY_H, Ui.BODY_D, 3), Ui.TOP_SMALL, Theme.TEXT_FAINT);
+			this.contentHeight = 0;
+			return;
+		}
+		int rowH = 42;
+		int gap = 6;
+		this.contentHeight = list.size() * (rowH + gap);
+		int maxScroll = Math.max(0, contentHeight - (listBottom - listTop));
+		scroll = Math.min(scroll, maxScroll);
 		ctx.enableScissor(cx, listTop, cx + cw, listBottom);
 		Sdf.clip(new ScreenRect(cx, listTop, cw, listBottom - listTop));
-		String dlLabel = Text.translatable("lumilib.updates.download").getString();
-		int p = Metrics.CARD_PAD;
-		for (int i = 0; i < items.size(); i++) {
-			ModMenuUpdates.Item it = items.get(i);
-			int ry = listTop + i * (rowH + gap) - scroll;
-			if (ry + rowH < listTop || ry > listBottom) {
+		long now = System.currentTimeMillis();
+		String undo = Text.translatable("lumilib.history.undo").getString();
+		for (int i = 0; i < list.size(); i++) {
+			History.Change c = list.get(i);
+			int y = listTop + i * (rowH + gap) - scroll;
+			if (y + rowH < listTop || y > listBottom) {
 				continue;
 			}
-			boolean hover = Draw.inside(mouseX, mouseY, cx, ry, cw, rowH)
-				&& mouseY >= listTop && mouseY < listBottom;
-			float amt = hover ? 1.0F : 0.0F;
-			if (i < this.cardHover.length) {
-				this.cardHover[i] = Anim.approach(this.cardHover[i], amt,
-					this.frameDt, Anim.HOVER_MS);
-				amt = this.cardHover[i];
-			}
-			int fill = Anim.mix(Theme.CARD, Theme.CARD_HOVER, amt);
-			if (!Surface.glassCard(ctx, cx, ry, cw, rowH, fill)) {
-				Surface.card(ctx, cx, ry, cw, rowH, fill);
-			}
-
-			// Rechts der Knopf, falls Mod Menu einen Link kennt.
-			int right = cx + cw - p;
-			if (!it.link().isEmpty() && i < this.updBtnX.length) {
-				int dw = Ui.widthBold(this.textRenderer, dlLabel) + 20;
-				int dh = 18;
-				int dx = right - dw;
-				int dy = ry + (rowH - dh) / 2;
-				boolean overDl = Draw.inside(mouseX, mouseY, dx, dy, dw, dh)
-					&& mouseY >= listTop && mouseY < listBottom;
-				Surface.row(ctx, dx, dy, dw, dh, overDl ? Theme.FIELD_HOVER : Theme.FIELD);
-				Ui.drawCenteredLine(ctx, this.textRenderer, Ui.bold(dlLabel),
-					dx + 10, dy + dh / 2, Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY,
-					overDl ? Theme.TEXT : Theme.TEXT_MUTED);
-				this.updBtnX[i] = dx;
-				this.updBtnY[i] = dy;
-				this.updBtnW[i] = dw;
-				this.updBtnCount = i + 1;
-				right = dx - 10;
-			} else if (i < this.updBtnX.length) {
-				this.updBtnW[i] = 0;
-				this.updBtnCount = i + 1;
-			}
-
-			int tx = cx + p;
-			int tw = right - tx;
-			int top = ry + (rowH - (Ui.advance(Ui.BODY_H, Ui.BODY_D, 2) + Ui.SMALL_H)) / 2;
-			String name = Ui.fitBold(this.textRenderer, it.name(), tw);
-			Ui.drawTop(ctx, this.textRenderer, Ui.bold(name), tx, top, Ui.TOP_BODY, Theme.TEXT);
-
-			// Vorabversionen bekommen ihren Kanal dazu, in Akzentfarbe. Wer
-			// "Beta" sieht, entscheidet anders als bei einem fertigen Release.
-			if (!"RELEASE".equals(it.channel())) {
-				String ch = Text.translatable("lumilib.updates.channel."
-					+ it.channel().toLowerCase(java.util.Locale.ROOT)).getString();
-				Ui.drawTop(ctx, this.textRenderer, Ui.small(ch),
-					tx + Ui.widthBold(this.textRenderer, name) + 8,
-					top + Ui.BODY_H - Ui.SMALL_H, Ui.TOP_SMALL, Theme.ACCENT);
-			}
-
-			String versions = it.latest().isEmpty()
-				? Text.translatable("lumilib.updates.installed_only", it.installed()).getString()
-				: Text.translatable("lumilib.updates.from_to", it.installed(), it.latest()).getString();
-			Ui.drawTop(ctx, this.textRenderer,
-				Ui.small(Ui.fitSmall(this.textRenderer, versions, tw)),
+			Surface.glassCard(ctx, cx, y, cw, rowH, Theme.CARD);
+			int right = cx + cw - Metrics.SET_INSET;
+			int bw = pageButton(ctx, undo, right, y + (rowH - 20) / 2, 20, false, mouseX, mouseY, () -> {
+				History.undo(c);
+				this.trackSnap = null;
+				this.settingIndex = null;
+			});
+			right -= bw + 14;
+			String change = SettingsSnapshot.display(c.row(), c.before()) + "  →  "
+				+ SettingsSnapshot.display(c.row(), c.after());
+			Text ct = Ui.text(change);
+			int cwid = this.textRenderer.getWidth(ct);
+			Ui.drawCenteredLine(ctx, this.textRenderer, ct, right - cwid, y + rowH / 2, Ui.BODY_H, Ui.BODY_D,
+				Ui.TOP_BODY, Theme.TEXT);
+			int tx = cx + Metrics.SET_INSET;
+			int top = y + (rowH - (Ui.advance(Ui.BODY_H, Ui.BODY_D, 2) + Ui.SMALL_H)) / 2;
+			int room = right - cwid - 20 - tx;
+			Ui.drawTop(ctx, this.textRenderer, Ui.bold(Ui.fitBold(this.textRenderer, c.label().getString(), room)),
+				tx, top, Ui.TOP_BODY, Theme.TEXT);
+			String meta = c.modName().getString() + "  ·  " + ago(now - c.at());
+			Ui.drawTop(ctx, this.textRenderer, Ui.small(Ui.fitSmall(this.textRenderer, meta, room)),
 				tx, top + Ui.advance(Ui.BODY_H, Ui.BODY_D, 2), Ui.TOP_SMALL, Theme.TEXT_FAINT);
 		}
 		Sdf.clip(null);
 		ctx.disableScissor();
 	}
 
-	/** Die ausgewaehlte Mod, oder null fuer die Uebersicht. */
+	private static String ago(long ms) {
+		long s0 = ms / 1000L;
+		if (s0 < 60) {
+			return Text.translatable("lumilib.history.now").getString();
+		}
+		long m = s0 / 60;
+		if (m < 60) {
+			return Text.translatable("lumilib.history.minutes", m).getString();
+		}
+		return Text.translatable("lumilib.history.hours", m / 60).getString();
+	}
+
+	// ------------------------------------------------------------------
+	// Seite "Updates": Mod Menu + lumitier.dev
+	// ------------------------------------------------------------------
+
+	/** Aufgeklappte Changelogs, fuer die Spielsitzung. */
+	private static final java.util.Set<String> OPEN_LOGS = new java.util.HashSet<>();
+
+	private record MdLine(String text, int kind) {}
+
+	/** Markdown grob in Zeilen: 1 Ueberschrift, 2 Aufzaehlung, 0 Text, 3 Leerzeile. */
+	private static List<MdLine> markdown(String md) {
+		List<MdLine> out = new ArrayList<>();
+		if (md == null) {
+			return out;
+		}
+		for (String raw : md.replace("\r", "").split("\n")) {
+			String l = raw.strip();
+			if (l.startsWith("<!--")) {
+				continue;
+			}
+			int kind = 0;
+			if (l.isEmpty()) {
+				kind = 3;
+			} else if (l.startsWith("#")) {
+				kind = 1;
+				l = l.replaceFirst("^#+\\s*", "");
+			} else if (l.startsWith("- ") || l.startsWith("* ")) {
+				kind = 2;
+				l = l.substring(2);
+			}
+			l = l.replaceAll("\\*\\*([^*]+)\\*\\*", "$1").replaceAll("`([^`]+)`", "$1")
+				.replaceAll("\\[([^\\]]+)\\]\\([^)]*\\)", "$1").replace("*", "");
+			if (kind == 3) {
+				if (!out.isEmpty() && out.get(out.size() - 1).kind() != 3) {
+					out.add(new MdLine("", 3));
+				}
+			} else {
+				out.add(new MdLine(l, kind));
+			}
+		}
+		return out;
+	}
+
+	/** Zeichnet Markdown umbrochen ab y; draw=false misst nur. Gibt die Unterkante zurueck. */
+	private int drawMarkdown(DrawContext ctx, List<MdLine> lines, int x, int y, int w, boolean draw, int maxLines) {
+		int lh = Ui.advance(Ui.BODY_H, Ui.BODY_D, 4);
+		int count = 0;
+		for (MdLine l : lines) {
+			if (count >= maxLines) {
+				break;
+			}
+			if (l.kind() == 3) {
+				y += lh / 2;
+				continue;
+			}
+			if (l.kind() == 1) {
+				y += 2;
+				if (draw) {
+					Ui.drawTop(ctx, this.textRenderer, Ui.bold(Ui.fitBold(this.textRenderer, l.text(), w)), x, y,
+						Ui.TOP_BODY, Theme.TEXT);
+				}
+				y += lh + 2;
+				count++;
+				continue;
+			}
+			int indent = l.kind() == 2 ? 12 : 0;
+			List<String> wrapped = Ui.wrap(this.textRenderer, l.text(), w - indent);
+			for (int i = 0; i < wrapped.size() && count < maxLines; i++) {
+				if (draw) {
+					if (i == 0 && l.kind() == 2) {
+						Ui.drawTop(ctx, this.textRenderer, Ui.text("•"), x + 2, y, Ui.TOP_BODY, Theme.TEXT_FAINT);
+					}
+					Ui.drawTop(ctx, this.textRenderer, Ui.text(wrapped.get(i)), x + indent, y, Ui.TOP_BODY,
+						Theme.TEXT_MUTED);
+				}
+				y += lh;
+				count++;
+			}
+		}
+		return y;
+	}
+
+	private static String day(String iso) {
+		return iso == null || iso.length() < 10 ? "" : iso.substring(0, 10);
+	}
+
+	private void renderUpdates(DrawContext ctx, int mouseX, int mouseY) {
+		this.pageHits.clear();
+		long nowMs = Anim.now();
+		if (nowMs - this.updatesFetchedAt > 2000L) {
+			this.updatesFetchedAt = nowMs;
+			SiteFeed.refresh();
+			try {
+				this.updateItems = FabricLoader.getInstance().isModLoaded("modmenu")
+					? ModMenuUpdates.list() : List.of();
+			} catch (Throwable t) {
+				this.updateItems = List.of();
+			}
+		}
+		pageTitle(ctx, "lumilib.updates.title");
+		if (FabricLoader.getInstance().isModLoaded("modmenu")) {
+			int by = cy + (Metrics.TITLE_H - 22) / 2;
+			pageButton(ctx, Text.translatable("lumilib.updates.open_mod_menu").getString(), headerRight(), by, 22,
+				false, mouseX, mouseY, () -> {
+					try {
+						if (this.client != null) {
+							this.client.setScreen(ModMenuUpdates.screen(this));
+						}
+					} catch (Throwable t) {
+						LumiLib.LOGGER.warn("[LumiLib] Could not open Mod Menu.", t);
+					}
+				});
+		}
+		ctx.enableScissor(cx, listTop, cx + cw, listBottom);
+		Sdf.clip(new ScreenRect(cx, listTop, cw, listBottom - listTop));
+		int y = listTop - scroll;
+		int pad = Metrics.SET_INSET;
+		String lang = net.minecraft.client.MinecraftClient.getInstance().getLanguageManager().getLanguage();
+
+		// --- Verfuegbare Updates ---
+		y = sectionHead(ctx, "lumilib.updates.section.available", cx, y);
+		java.util.Set<String> covered = new java.util.HashSet<>();
+		List<Object[]> ups = new ArrayList<>();
+		for (SiteFeed.Mod m : SiteFeed.mods()) {
+			if (!FabricLoader.getInstance().isModLoaded(m.id())) {
+				continue;
+			}
+			String inst = installedVersion(m.id());
+			SiteFeed.Rel r = SiteFeed.newer(m, inst);
+			if (r != null) {
+				ups.add(new Object[] { m.id(), m.name(), SiteFeed.core(inst), r.version(), r.prerelease(), m.page() });
+				covered.add(m.id());
+			}
+		}
+		for (ModMenuUpdates.Item it : this.updateItems) {
+			if (covered.contains(it.id())) {
+				continue;
+			}
+			ups.add(new Object[] { it.id(), it.name(), it.installed(), it.latest(), !"RELEASE".equals(it.channel()), it.link() });
+		}
+		if (ups.isEmpty()) {
+			Ui.drawTop(ctx, this.textRenderer, Ui.text(Text.translatable("lumilib.updates.all_current").getString()),
+				cx, y, Ui.TOP_BODY, Theme.TEXT_MUTED);
+			y += Ui.advance(Ui.BODY_H, Ui.BODY_D, 3) + 10;
+		}
+		int rowH = 42;
+		for (Object[] u : ups) {
+			Surface.glassCard(ctx, cx, y, cw, rowH, Theme.CARD);
+			HubEntry he = new HubEntry((String) u[0], Text.literal((String) u[1]), (String) u[2], Text.empty(),
+				HubEntry.State.PRESENT, null, null);
+			drawModIcon(ctx, he, cx + pad, y + (rowH - 22) / 2, 22);
+			String link = (String) u[5];
+			int right = cx + cw - pad;
+			if (link != null && !link.isEmpty()) {
+				int bw = pageButton(ctx, Text.translatable("lumilib.updates.download").getString(), right,
+					y + (rowH - 20) / 2, 20, true, mouseX, mouseY, () -> openLink(link));
+				right -= bw + 12;
+			}
+			int tx = cx + pad + 32;
+			int top = y + (rowH - (Ui.advance(Ui.BODY_H, Ui.BODY_D, 2) + Ui.SMALL_H)) / 2;
+			Ui.drawTop(ctx, this.textRenderer, Ui.bold(Ui.fitBold(this.textRenderer, (String) u[1], right - tx)),
+				tx, top, Ui.TOP_BODY, Theme.TEXT);
+			String latest = (String) u[3];
+			String v = latest.isEmpty()
+				? Text.translatable("lumilib.updates.installed_only", u[2]).getString()
+				: Text.translatable("lumilib.updates.from_to", u[2], latest).getString();
+			if (Boolean.TRUE.equals(u[4])) {
+				v += "  ·  " + Text.translatable("lumilib.updates.channel.beta").getString();
+			}
+			Ui.drawTop(ctx, this.textRenderer, Ui.small(Ui.fitSmall(this.textRenderer, v, right - tx)), tx,
+				top + Ui.advance(Ui.BODY_H, Ui.BODY_D, 2), Ui.TOP_SMALL, Theme.TEXT_FAINT);
+			y += rowH + 6;
+		}
+		y += 14;
+
+		// --- Neu von Lumitier ---
+		y = sectionHead(ctx, "lumilib.updates.section.new", cx, y);
+		List<SiteFeed.Mod> fresh = new ArrayList<>();
+		for (SiteFeed.Mod m : SiteFeed.mods()) {
+			if (!FabricLoader.getInstance().isModLoaded(m.id())) {
+				fresh.add(m);
+			}
+		}
+		String status = !LumiLib.cfg.siteFeed ? "lumilib.updates.feed_off"
+			: SiteFeed.mods().isEmpty() ? (SiteFeed.failed() ? "lumilib.updates.feed_offline" : "lumilib.updates.feed_loading")
+			: fresh.isEmpty() ? "lumilib.updates.all_installed" : null;
+		if (status != null) {
+			Ui.drawTop(ctx, this.textRenderer, Ui.text(Text.translatable(status).getString()), cx, y, Ui.TOP_BODY,
+				Theme.TEXT_MUTED);
+			y += Ui.advance(Ui.BODY_H, Ui.BODY_D, 3) + 10;
+		}
+		int newH = 48;
+		for (SiteFeed.Mod m : fresh) {
+			Surface.glassCard(ctx, cx, y, cw, newH, Theme.CARD);
+			HubEntry he = new HubEntry(m.id(), Text.literal(m.name()), "", Text.empty(), HubEntry.State.MISSING,
+				m.page(), null);
+			drawModIcon(ctx, he, cx + pad, y + (newH - 28) / 2, 28);
+			int right = cx + cw - pad;
+			int bw = pageButton(ctx, Text.translatable("lumilib.updates.view").getString(), right,
+				y + (newH - 20) / 2, 20, false, mouseX, mouseY, () -> openLink(m.page()));
+			right -= bw + 12;
+			int tx = cx + pad + 38;
+			int top = y + (newH - (Ui.advance(Ui.BODY_H, Ui.BODY_D, 2) + Ui.SMALL_H)) / 2;
+			String name = m.name() + ("plugin".equals(m.kind())
+				? "  ·  " + Text.translatable("lumilib.updates.plugin").getString() : "");
+			Ui.drawTop(ctx, this.textRenderer, Ui.bold(Ui.fitBold(this.textRenderer, name, right - tx)), tx, top,
+				Ui.TOP_BODY, Theme.TEXT);
+			Ui.drawTop(ctx, this.textRenderer, Ui.small(Ui.fitSmall(this.textRenderer, m.summaryFor(lang), right - tx)),
+				tx, top + Ui.advance(Ui.BODY_H, Ui.BODY_D, 2), Ui.TOP_SMALL, Theme.TEXT_FAINT);
+			y += newH + 6;
+		}
+		y += 14;
+
+		// --- Changelogs ---
+		if (!SiteFeed.mods().isEmpty()) {
+			y = sectionHead(ctx, "lumilib.updates.section.changelogs", cx, y);
+			List<SiteFeed.Mod> logs = new ArrayList<>(SiteFeed.mods());
+			logs.sort((a, b) -> Boolean.compare(!FabricLoader.getInstance().isModLoaded(a.id()),
+				!FabricLoader.getInstance().isModLoaded(b.id())));
+			for (SiteFeed.Mod m : logs) {
+				if (m.releases() == null || m.releases().isEmpty()) {
+					continue;
+				}
+				boolean open = OPEN_LOGS.contains(m.id());
+				int headH = 40;
+				int bodyW = cw - pad * 2;
+				int bodyH = 0;
+				if (open) {
+					int yy = 0;
+					for (int i = 0; i < Math.min(3, m.releases().size()); i++) {
+						SiteFeed.Release r = m.releases().get(i);
+						yy += Ui.advance(Ui.BODY_H, Ui.BODY_D, 6);
+						yy = drawMarkdown(ctx, markdown(r.notes()), 0, yy, bodyW, false, 40) + 10;
+					}
+					bodyH = yy + 4;
+				}
+				int h = headH + bodyH;
+				Surface.glassCard(ctx, cx, y, cw, h, Theme.CARD);
+				boolean overHead = Draw.inside(mouseX, mouseY, cx, y, cw, headH) && mouseY >= pTop && mouseY < pBottom;
+				HubEntry he = new HubEntry(m.id(), Text.literal(m.name()), "", Text.empty(),
+					FabricLoader.getInstance().isModLoaded(m.id()) ? HubEntry.State.PRESENT : HubEntry.State.MISSING,
+					m.page(), null);
+				drawModIcon(ctx, he, cx + pad, y + (headH - 22) / 2, 22);
+				SiteFeed.Release last = m.releases().get(0);
+				Ui.drawCenteredLine(ctx, this.textRenderer, Ui.bold(m.name()), cx + pad + 32, y + headH / 2,
+					Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY, Theme.TEXT);
+				String meta = "v" + last.version() + "  ·  " + day(last.date());
+				Text mt = Ui.small(meta);
+				int mw = this.textRenderer.getWidth(mt);
+				Ui.drawCenteredLine(ctx, this.textRenderer, mt, cx + cw - pad - 22 - mw, y + headH / 2, Ui.SMALL_H,
+					Ui.SMALL_D, Ui.TOP_SMALL, Theme.TEXT_FAINT);
+				icon(ctx, open ? "collapse" : "open", cx + cw - pad - 12, y + (headH - 12) / 2.0F, 12,
+					overHead ? Theme.TEXT : Theme.TEXT_MUTED);
+				this.pageHits.add(new PageHit(cx, y, cw, headH, () -> {
+					if (!OPEN_LOGS.remove(m.id())) {
+						OPEN_LOGS.add(m.id());
+					}
+				}));
+				if (open) {
+					int yy = y + headH;
+					Draw.hLine(ctx, cx + pad, yy, cw - pad * 2, Theme.DIVIDER);
+					for (int i = 0; i < Math.min(3, m.releases().size()); i++) {
+						SiteFeed.Release r = m.releases().get(i);
+						yy += 8;
+						String head = "v" + r.version() + (r.prerelease()
+							? "  ·  " + Text.translatable("lumilib.updates.channel.beta").getString() : "")
+							+ "  ·  " + day(r.date());
+						Ui.drawTop(ctx, this.textRenderer, Ui.bold(head), cx + pad, yy, Ui.TOP_BODY, Theme.TEXT);
+						yy += Ui.advance(Ui.BODY_H, Ui.BODY_D, 6) - 8;
+						yy = drawMarkdown(ctx, markdown(r.notes()), cx + pad, yy, bodyW, true, 40) + 10;
+					}
+				}
+				y += h + 6;
+			}
+		}
+		Sdf.clip(null);
+		ctx.disableScissor();
+		this.contentHeight = y + scroll - listTop;
+		int maxScroll = Math.max(0, contentHeight - (listBottom - listTop));
+		if (scroll > maxScroll) {
+			scroll = maxScroll;
+		}
+	}
+
+	// ------------------------------------------------------------------
+	// "Was ist neu" - nach einem Update einmal, sonst ueber die Leiste
+	// ------------------------------------------------------------------
+
+	@Nullable
+	private List<MdLine> whatsNew;
+	private int wnScroll;
+	private int wnContentH;
+	private int wnBtnX, wnBtnY, wnBtnW, wnBtnH;
+	private int wnX, wnY, wnW, wnH;
+
+	private void checkWhatsNew() {
+		String v = LumiLib.version();
+		String seen = LumiLib.cfg.lastSeenVersion == null ? "" : LumiLib.cfg.lastSeenVersion;
+		if (!v.equals(seen)) {
+			LumiLib.cfg.lastSeenVersion = v;
+			LumiLib.save();
+			// Erste Installation: kein "neu", alles ist neu.
+			if (!seen.isEmpty()) {
+				openWhatsNew();
+			}
+		}
+	}
+
+	private void openWhatsNew() {
+		String md = "";
+		try (var in = net.minecraft.client.MinecraftClient.getInstance().getResourceManager()
+				.open(Identifier.of(LumiLib.MOD_ID, "whats_new.md"))) {
+			md = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+		} catch (Exception e) {
+			md = Text.translatable("lumilib.whatsnew.missing").getString();
+		}
+		this.whatsNew = markdown(md);
+		this.wnScroll = 0;
+	}
+
+	private float wnCx() {
+		return px + pw / 2.0F;
+	}
+
+	private float wnCy() {
+		return py + ph / 2.0F;
+	}
+
+	private double wnMx(double mx) {
+		return (mx - wnCx()) / pageS;
+	}
+
+	private double wnMy(double my) {
+		return (my - wnCy()) / pageS;
+	}
+
+	private void renderWhatsNew(DrawContext ctx, int mouseX, int mouseY) {
+		List<MdLine> lines = this.whatsNew;
+		if (lines == null) {
+			return;
+		}
+		int w = 460;
+		int h = Math.min(400, Math.round(ph / pageS) - 50);
+		this.wnX = -w / 2;
+		this.wnY = -h / 2;
+		this.wnW = w;
+		this.wnH = h;
+		int lmx = (int) Math.floor(wnMx(mouseX));
+		int lmy = (int) Math.floor(wnMy(mouseY));
+		var pose = ctx.getMatrices();
+		pose.pushMatrix();
+		pose.translate(wnCx(), wnCy());
+		pose.scale(pageS, pageS);
+		try {
+			Surface.shadowPanel(ctx, wnX, wnY, w, h, Theme.SHADOW_SPREAD, Theme.SHADOW_OFFSET, Theme.SHADOW);
+			if (!Surface.glassPanel(ctx, wnX, wnY, w, h, Theme.PANEL)) {
+				Surface.panel(ctx, wnX, wnY, w, h, Theme.PANEL);
+			}
+			Surface.rimPanel(ctx, wnX, wnY, w, h, Theme.RIM);
+			int x = wnX + 20;
+			Ui.drawTop(ctx, this.textRenderer,
+				Ui.title(Text.translatable("lumilib.whatsnew.title", LumiLib.version()).getString()),
+				x, wnY + 18, Ui.TOP_TITLE, Theme.TEXT);
+			int top = wnY + 18 + Ui.TITLE_H + 14;
+			int bottom = wnY + h - 48;
+			this.wnContentH = drawMarkdown(ctx, lines, 0, 0, w - 40, false, 400);
+			int maxS = Math.max(0, wnContentH - (bottom - top));
+			this.wnScroll = Math.max(0, Math.min(maxS, this.wnScroll));
+			ctx.enableScissor(wnX, top, wnX + w, bottom);
+			drawMarkdown(ctx, lines, x, top - wnScroll, w - 40, true, 400);
+			ctx.disableScissor();
+
+			String ok = Text.translatable("lumilib.whatsnew.ok").getString();
+			Text ot = Ui.bold(ok);
+			this.wnBtnW = this.textRenderer.getWidth(ot) + 28;
+			this.wnBtnH = 24;
+			this.wnBtnX = wnX + w - 20 - wnBtnW;
+			this.wnBtnY = wnY + h - 16 - wnBtnH;
+			boolean over = Draw.inside(lmx, lmy, wnBtnX, wnBtnY, wnBtnW, wnBtnH);
+			Draw.roundedRect(ctx, wnBtnX, wnBtnY, wnBtnW, wnBtnH, 6,
+				over ? Anim.mix(Theme.TOGGLE_ON, 0xFFFFFFFF, 0.12F) : Theme.TOGGLE_ON);
+			Ui.drawCenteredLine(ctx, this.textRenderer, ot, wnBtnX + 14, wnBtnY + wnBtnH / 2, Ui.BODY_H, Ui.BODY_D,
+				Ui.TOP_BODY, 0xFFFFFFFF);
+			Text more = Ui.small(Text.translatable("lumilib.whatsnew.more").getString());
+			Ui.drawCenteredLine(ctx, this.textRenderer, more, x, wnBtnY + wnBtnH / 2, Ui.SMALL_H, Ui.SMALL_D,
+				Ui.TOP_SMALL, Theme.TEXT_FAINT);
+		} finally {
+			pose.popMatrix();
+		}
+	}
+
+	/** Klick bei offenem "Was ist neu": Knopf oder daneben schliesst. */
+	private boolean clickWhatsNew(double mx, double my) {
+		if (this.whatsNew == null) {
+			return false;
+		}
+		double lx = wnMx(mx);
+		double ly = wnMy(my);
+		if (Draw.inside(lx, ly, wnBtnX, wnBtnY, wnBtnW, wnBtnH) || !Draw.inside(lx, ly, wnX, wnY, wnW, wnH)) {
+			this.whatsNew = null;
+		}
+		return true;
+	}
+
+	// ------------------------------------------------------------------
+	// Tastatur in der Uebersicht
+	// ------------------------------------------------------------------
+
+	/** Gewaehlte Karte per Pfeiltasten, -1 = keine. */
+	private int kbFocus = -1;
+
+	private boolean overviewKey(int key) {
+		if (!onOverview() || this.cards.isEmpty()) {
+			return false;
+		}
+		int n = this.cards.size();
+		int cols = Math.max(1, this.tileCols);
+		int f = this.kbFocus;
+		switch (key) {
+			case org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT -> f = f < 0 ? 0 : Math.min(n - 1, f + 1);
+			case org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT -> f = f < 0 ? 0 : Math.max(0, f - 1);
+			case org.lwjgl.glfw.GLFW.GLFW_KEY_DOWN -> f = f < 0 ? 0 : Math.min(n - 1, f + cols);
+			case org.lwjgl.glfw.GLFW.GLFW_KEY_UP -> f = f < 0 ? 0 : Math.max(0, f - cols);
+			case org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER, org.lwjgl.glfw.GLFW.GLFW_KEY_KP_ENTER -> {
+				if (f >= 0 && f < n) {
+					selectedId = this.cards.get(f).id();
+					scroll = 0;
+					this.kbFocus = -1;
+					return true;
+				}
+				return false;
+			}
+			default -> {
+				return false;
+			}
+		}
+		this.kbFocus = f;
+		// Sichtbar halten
+		int gap = s(12);
+		int rowTop = (f / cols) * (tileH + gap);
+		int view = listBottom - gridTop();
+		if (rowTop < scroll) {
+			scroll = rowTop;
+		} else if (rowTop + tileH > scroll + view) {
+			scroll = rowTop + tileH - view;
+		}
+		return true;
+	}
+
 	private HubEntry selected() {
 		if (selectedId == null) {
 			return null;
@@ -1506,6 +2101,9 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		renderSide(ctx, mouseX, mouseY);
 		renderStatus(ctx, mouseX, mouseY);
 		renderContent(ctx, mouseX, mouseY);
+		if (this.whatsNew != null) {
+			renderWhatsNew(ctx, mouseX, mouseY);
+		}
 
 		// HINWEISE UEBER ALLEM. Flaechen gleicher Art zeichnet Minecraft
 		// gesammelt; ein flacher Kasten landete deshalb unter der Schrift
@@ -1554,7 +2152,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 	private static boolean favView;
 
 	private boolean onOverview() {
-		return selectedId == null && !showUpdates;
+		return selectedId == null && !showUpdates && !showHistory;
 	}
 
 	@Nullable
@@ -1597,10 +2195,10 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		boolean ov = onOverview();
 		x = navTab(ctx, x, "grid", "lumilib.nav.mods", HubEntry.all().size(), ov && !favView, "mods", mouseX, mouseY);
 		x = navTab(ctx, x, "heart", "lumilib.nav.favorites", pinnedCount(), ov && favView, "favorites", mouseX, mouseY);
-		if (FabricLoader.getInstance().isModLoaded("modmenu")) {
-			x = navTab(ctx, x, "download", "lumilib.nav.updates", updateCount(), showUpdates, "updates", mouseX, mouseY);
-		}
-		navTab(ctx, x, "settings", "lumilib.nav.settings", 0, "lumilib".equals(selectedId), "settings", mouseX, mouseY);
+		x = navTab(ctx, x, "download", "lumilib.nav.updates", updateCount() + feedUpdateCount(), showUpdates,
+			"updates", mouseX, mouseY);
+		x = navTab(ctx, x, "settings", "lumilib.nav.settings", 0, "lumilib".equals(selectedId), "settings", mouseX, mouseY);
+		navTab(ctx, x, "history", "lumilib.nav.history", 0, showHistory, "history", mouseX, mouseY);
 
 		// Rechts: Schliessen, Konto, Suche
 		int cb = s(34);
@@ -1743,7 +2341,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 
 		// Unten fest: Website, Anleitung
 		int rowH = s(38);
-		int linksTop = py + ph - s(14) - rowH * 2;
+		int linksTop = py + ph - s(14) - rowH * 3;
 		ctx.fill(x + s(6), linksTop - s(10), x + w - s(6), linksTop - s(9), P(C_LINE));
 
 		this.sideListTop = y;
@@ -1787,8 +2385,9 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		Sdf.clip(null);
 		ctx.disableScissor();
 
-		sideLink(ctx, x, linksTop, w, rowH, wide, labelAlpha, "globe", "lumilib.nav.website", "website", mouseX, mouseY);
-		sideLink(ctx, x, linksTop + rowH, w, rowH, wide, labelAlpha, "book", "lumilib.nav.docs", "info", mouseX, mouseY);
+		sideLink(ctx, x, linksTop, w, rowH, wide, labelAlpha, "bell", "lumilib.nav.whats_new", "whatsnew", mouseX, mouseY);
+		sideLink(ctx, x, linksTop + rowH, w, rowH, wide, labelAlpha, "globe", "lumilib.nav.website", "website", mouseX, mouseY);
+		sideLink(ctx, x, linksTop + rowH * 2, w, rowH, wide, labelAlpha, "book", "lumilib.nav.docs", "info", mouseX, mouseY);
 	}
 
 	private void sideLink(DrawContext ctx, int x, int y, int w, int h, boolean wide, float alpha,
@@ -1862,6 +2461,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 			if (a.startsWith("mod:")) {
 				selectedId = a.substring(4);
 				showUpdates = false;
+				showHistory = false;
 				scroll = 0;
 				return true;
 			}
@@ -1878,16 +2478,19 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 				case "search" -> {
 					selectedId = null;
 					showUpdates = false;
+				showHistory = false;
 					this.search.setFocused(true);
 				}
 				case "mods" -> {
 					selectedId = null;
 					showUpdates = false;
+				showHistory = false;
 					favView = false;
 				}
 				case "favorites" -> {
 					selectedId = null;
 					showUpdates = false;
+				showHistory = false;
 					favView = true;
 				}
 				case "updates" -> {
@@ -1898,7 +2501,14 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 				case "settings" -> {
 					selectedId = "lumilib";
 					showUpdates = false;
+				showHistory = false;
 				}
+				case "history" -> {
+					showHistory = true;
+					showUpdates = false;
+					selectedId = null;
+				}
+				case "whatsnew" -> openWhatsNew();
 				case "website" -> openLink("https://lumitier.dev");
 				case "info" -> openLink("https://lumitier.dev/docs/library");
 				default -> {
@@ -1926,7 +2536,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 	}
 
 	private boolean canBack() {
-		return selectedId != null || showUpdates;
+		return selectedId != null || showUpdates || showHistory;
 	}
 
 	/** Mitte der Titelzeile einer Mod- oder Update-Seite. */
@@ -1958,6 +2568,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 			} else {
 				selectedId = null;
 				showUpdates = false;
+				showHistory = false;
 			}
 			scroll = 0;
 			return true;
@@ -2004,10 +2615,24 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		int top = gridTop();
 		int gap = s(12);
 		int rows = (cards.size() + tileCols - 1) / tileCols;
-		this.contentHeight = rows * (tileH + gap);
+		// Globale Suche: passende Einstellungen unter den Karten.
+		String q = this.search.text().trim();
+		List<SettingHit> hits = q.length() >= 2 ? settingMatches(q) : List.of();
+		this.settingHits.clear();
+		this.settingHitRows.clear();
+		this.contentHeight = rows * (tileH + gap)
+			+ (hits.isEmpty() ? 0 : s(28) + hits.size() * (s(56) + s(10)) + s(10));
 		int maxScroll = Math.max(0, contentHeight - (listBottom - top));
 		if (scroll > maxScroll) {
 			scroll = maxScroll;
+		}
+		if (cards.isEmpty() && !hits.isEmpty()) {
+			ctx.enableScissor(cx - 8, top - 6, cx + cw + 8, listBottom);
+			Sdf.clip(new ScreenRect(cx - 8, top - 6, cw + 16, listBottom - top + 6));
+			renderSettingHits(ctx, hits, top - scroll, mouseX, mouseY);
+			Sdf.clip(null);
+			ctx.disableScissor();
+			return;
 		}
 		if (cards.isEmpty()) {
 			String key = favView && base(this.visible).isEmpty() && this.search.text().isBlank()
@@ -2052,8 +2677,15 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 				this.cardHover[i] = Anim.approach(this.cardHover[i], amt, this.frameDt, Anim.HOVER_MS);
 				amt = this.cardHover[i];
 			}
+			if (i == this.kbFocus) {
+				// Tastaturauswahl: Ring in Akzentfarbe um die Karte.
+				rrect(ctx, bx - s(3), by0 - s(3), tileW + s(6), tileH + s(6), s(13), ocAccent());
+			}
 			drawCard(ctx, cards.get(i), bx, by0, tileW, amt, mouseX, mouseY);
 			this.tileHits.add(new TileHit(bx, by0, tileW, tileH, cards.get(i).id()));
+		}
+		if (!hits.isEmpty()) {
+			renderSettingHits(ctx, hits, top + rows * (tileH + gap) + s(10) - scroll, mouseX, mouseY);
 		}
 		Sdf.clip(null);
 		ctx.disableScissor();
@@ -2164,6 +2796,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 			}
 			selectedId = t.id();
 			showUpdates = false;
+				showHistory = false;
 			scroll = 0;
 			return true;
 		}
@@ -2284,6 +2917,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		// zurueckzusetzen - ein Knopf, der nichts tut, ist schlimmer als
 		// keiner.
 		SettingsPage page = settingsPage(mod);
+		trackChanges(mod, page);
 		this.pageResetShown = false;
 		this.pageSearchShown = false;
 		if (page != null) {
@@ -2628,6 +3262,10 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 			// warum die Haelfte fehlt.
 			this.pageSearch.clear();
 			this.pageSearch.setFocused(false);
+			if (this.pendingQuery != null) {
+				this.pageSearch.setText(this.pendingQuery);
+				this.pendingQuery = null;
+			}
 			// Faellt der Erbauer der Mod um, soll das den Hub nicht
 			// mitreissen - dann eben der Knopf als Rueckfallebene.
 			try {
@@ -2825,6 +3463,27 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 
 	@Override
 	public boolean keyPressed(net.minecraft.client.input.KeyInput input) {
+		int kc = input.getKeycode();
+		if (this.whatsNew != null) {
+			if (kc == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE || kc == org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER
+				|| kc == org.lwjgl.glfw.GLFW.GLFW_KEY_KP_ENTER) {
+				this.whatsNew = null;
+			} else if (kc == org.lwjgl.glfw.GLFW.GLFW_KEY_DOWN) {
+				this.wnScroll += 24;
+			} else if (kc == org.lwjgl.glfw.GLFW.GLFW_KEY_UP) {
+				this.wnScroll -= 24;
+			}
+			return true;
+		}
+		// Aus dem Suchfeld mit Pfeil runter in die Karten.
+		if (this.search.focused() && kc == org.lwjgl.glfw.GLFW.GLFW_KEY_DOWN && onOverview() && !this.cards.isEmpty()) {
+			this.search.setFocused(false);
+			this.kbFocus = 0;
+			return true;
+		}
+		if (!this.search.focused() && !this.pageSearch.focused() && !ColourPopup.isOpen() && overviewKey(kc)) {
+			return true;
+		}
 		// Offener Farbwaehler bekommt Tasten zuerst: Escape bricht ab,
 		// Enter uebernimmt, in den Feldern wird getippt.
 		if (ColourPopup.isOpen() && ColourPopup.keyPressed(input)) {
@@ -2834,6 +3493,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		if (input.getKeycode() == org.lwjgl.glfw.GLFW.GLFW_KEY_K && ctrlDown()) {
 			selectedId = null;
 			showUpdates = false;
+				showHistory = false;
 			this.search.setFocused(true);
 			return true;
 		}
@@ -2856,9 +3516,10 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 			return true;
 		}
 		if (input.getKeycode() == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE
-			&& (selectedId != null || showUpdates) && this.closingAt < 0L) {
+			&& (selectedId != null || showUpdates || showHistory) && this.closingAt < 0L) {
 			selectedId = null;
 			showUpdates = false;
+				showHistory = false;
 			scroll = 0;
 			return true;
 		}
@@ -2885,6 +3546,10 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		if (this.closingAt >= 0L) {
 			return true;
 		}
+		if (clickWhatsNew(mx, my)) {
+			return true;
+		}
+		this.kbFocus = -1;
 
 		// Der Farbwaehler liegt oben auf und bekommt den Klick ZUERST,
 		// noch vor super: Sonst greift ein Widget darunter. Ein Klick
@@ -2932,25 +3597,13 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 			return true;
 		}
 
-		// Knoepfe der Update-Seite.
-		if (this.showUpdates) {
-			if (this.updMenuShown && Draw.inside(pmx, pmy, this.updMenuX, this.updMenuY,
-					this.updMenuW, 22)) {
-				try {
-					if (this.client != null) {
-						this.client.setScreen(ModMenuUpdates.screen(this));
-					}
-				} catch (Throwable t) {
-					LumiLib.LOGGER.warn("[LumiLib] Could not open Mod Menu.", t);
-				}
-				return true;
-			}
-			if (pmy >= pTop && pmy < pBottom) {
-				for (int i = 0; i < this.updBtnCount && i < this.updateItems.size(); i++) {
-					if (Draw.inside(pmx, pmy, this.updBtnX[i], this.updBtnY[i], this.updBtnW[i], 18)) {
-						openLink(this.updateItems.get(i).link());
-						return true;
-					}
+		// Knoepfe der Seiten Updates und Verlauf.
+		if (this.showUpdates || this.showHistory) {
+			for (PageHit h : new ArrayList<>(this.pageHits)) {
+				boolean inView = h.y() < pTop || (pmy >= pTop && pmy < pBottom);
+				if (inView && Draw.inside(pmx, pmy, h.x(), h.y(), h.w(), h.h())) {
+					h.action().run();
+					return true;
 				}
 			}
 		}
@@ -3011,6 +3664,15 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		// Karte in der Uebersicht: oeffnet die Seite der Mod, nicht mehr
 		// direkt deren eigenen Bildschirm. Der Weg dorthin fuehrt jetzt
 		// ueber LumiLib.
+		if (onOverview() && my >= gridTop() && my < listBottom) {
+			for (int i = 0; i < this.settingHits.size(); i++) {
+				TileHit t = this.settingHits.get(i);
+				if (Draw.inside(mx, my, t.x(), t.y(), t.w(), t.h())) {
+					openSetting(this.settingHitRows.get(i));
+					return true;
+				}
+			}
+		}
 		if (onOverview() && clickTabs(mx, my)) {
 			return true;
 		}
@@ -3022,6 +3684,10 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 
 	@Override
 	protected boolean scaledMouseScrolled(double mouseX, double mouseY, double horizontal, double vertical) {
+		if (this.whatsNew != null) {
+			this.wnScroll -= (int) (vertical * 24);
+			return true;
+		}
 		if (mouseX >= px && mouseX < px + sw && mouseY >= sideListTop && mouseY < sideListBottom) {
 			int max = Math.max(0, sideListHeight - (sideListBottom - sideListTop));
 			sideScroll = Math.max(0, Math.min(max, sideScroll - (int) (vertical * 18)));

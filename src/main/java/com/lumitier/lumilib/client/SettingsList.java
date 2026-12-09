@@ -520,6 +520,15 @@ final class SettingsList {
 	// Zeichnen
 	// ------------------------------------------------------------------
 
+	private static String flashLabel;
+	private static long flashUntil;
+
+	/** Zeile mit diesem Namen kurz hervorheben (Sprung aus der Suche). */
+	static void flash(String label) {
+		flashLabel = label;
+		flashUntil = System.currentTimeMillis() + 1800L;
+	}
+
 	static void render(DrawContext ctx, TextRenderer tr, SettingsPage page,
 	                   int x, int y, int w, int mouseX, int mouseY, String query) {
 		walk(page, x, y, w, query,
@@ -566,6 +575,14 @@ final class SettingsList {
 
 		boolean hover = Draw.inside(mouseX, mouseY, x, y, w, h);
 		boolean slot = effective(page).canResetAny();
+
+		// Ziel der globalen Suche: kurz in Akzentfarbe hinterlegt.
+		if (flashLabel != null && System.currentTimeMillis() < flashUntil
+			&& flashLabel.equals(row.label().getString())) {
+			float t = (flashUntil - System.currentTimeMillis()) / 1800.0F;
+			int a = Math.round(0x40 * Math.min(1.0F, t * 1.5F));
+			Surface.row(ctx, x + 1, y + 1, w - 2, h - 2, (a << 24) | (Theme.TOGGLE_ON & 0xFFFFFF));
+		}
 		int right = controlRight(page, x, w);
 
 		// Hover nur bei Zeilen, die als GANZES ein Knopf sind. Bei einem
