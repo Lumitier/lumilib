@@ -3463,8 +3463,10 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 			// h.right(): Der Waehler haengt an der rechten Kante des
 			// Farbfelds, und die ist um den Knopf nach links gerueckt.
 			if (h != null && !h.reset() && h.row() instanceof SettingsPage.Colour c) {
-				ColourPopup.openAt(c, h.right(),
-					h.y() + h.h(), h.y(), (int) toPX(this.width), (int) toPY(this.height));
+				// Grenzen: das LumiLib-Fenster, umgerechnet in die Koordinaten der Seite.
+				ColourPopup.openAt(c, h.right(), h.y() + h.h(), h.y(),
+					(int) Math.ceil(toPX(this.px)), (int) Math.ceil(toPY(this.py)),
+					(int) Math.floor(toPX(this.px + this.pw)), (int) Math.floor(toPY(this.py + this.ph)));
 				return true;
 			}
 			if (SettingsList.activate(page, h, pmx)) {
