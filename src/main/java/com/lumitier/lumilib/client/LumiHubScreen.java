@@ -1534,10 +1534,10 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 	 */
 	private static float panelShare() {
 		return switch (LumiLib.cfg.guiScale) {
-			case 1 -> 0.58F;
-			case 2 -> 0.70F;
-			case 3 -> 0.82F;
-			case 4 -> 0.94F;
+			case 1 -> 0.62F;
+			case 2 -> 0.78F;
+			case 3 -> 0.88F;
+			case 4 -> 0.96F;
 			default -> 0.81F;
 		};
 	}
