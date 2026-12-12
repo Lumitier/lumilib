@@ -1,5 +1,6 @@
 package com.lumitier.lumilib.client;
 
+import org.lwjgl.glfw.GLFW;
 import com.lumitier.lumilib.LumiLib;
 import com.lumitier.lumilib.api.LumiLibApi;
 import com.lumitier.lumilib.api.LumiMod;
@@ -100,14 +101,14 @@ public class LumiLibClient implements ClientModInitializer {
 
 			// while statt if: wurde die Taste in einem Tick mehrfach
 			// gedrueckt, leert die Schleife den Puffer sauber.
-			if (client.currentScreen == null) {
+			if (client.gui.screen() == null) {
 				for (var en : MOD_KEYS.entrySet()) {
 					boolean hit = false;
 					while (en.getValue().consumeClick()) {
 						hit = true;
 					}
 					if (hit) {
-						client.setScreen(LumiHubScreen.openAt(null, en.getKey()));
+						client.gui.setScreen(LumiHubScreen.openAt(null, en.getKey()));
 						return;
 					}
 				}
