@@ -1098,7 +1098,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		Sdf.clip(new ScreenRectangle(cx, listTop, cw, listBottom - listTop));
 		int y = listTop - scroll;
 		int pad = Metrics.SET_INSET;
-		String lang = net.minecraft.client.Minecraft.getInstance().getLanguageManager().getLanguage();
+		String lang = net.minecraft.client.Minecraft.getInstance().getLanguageManager().getSelected();
 
 		// --- Verfuegbare Updates ---
 		y = sectionHead(ctx, "lumilib.updates.section.available", cx, y);

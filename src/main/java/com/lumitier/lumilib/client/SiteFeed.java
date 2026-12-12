@@ -114,7 +114,7 @@ public final class SiteFeed {
 						mods = List.copyOf(f.mods());
 						failed = false;
 						try {
-							Files.writeUtf(cache(), res.body(), StandardCharsets.UTF_8);
+							Files.writeString(cache(), res.body(), StandardCharsets.UTF_8);
 						} catch (Exception ignored) {
 							// Zwischenspeicher ist nur Bequemlichkeit.
 						}
@@ -137,7 +137,7 @@ public final class SiteFeed {
 		try {
 			Path p = cache();
 			if (Files.exists(p)) {
-				Feed f = GSON.fromJson(Files.readUtf(p, StandardCharsets.UTF_8), Feed.class);
+				Feed f = GSON.fromJson(Files.readString(p, StandardCharsets.UTF_8), Feed.class);
 				if (f != null && f.mods() != null) {
 					mods = List.copyOf(f.mods());
 				}
