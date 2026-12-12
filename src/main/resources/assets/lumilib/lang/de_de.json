@@ -190,6 +190,7 @@
   "lumilib.updates.feed_offline": "lumitier.dev ist gerade nicht erreichbar.",
   "lumilib.updates.feed_loading": "Lädt von lumitier.dev …",
   "lumilib.whatsnew.title": "Neu in LumiLib %s",
+  "lumilib.whatsnew.heading": "Neu in LumiLib",
   "lumilib.whatsnew.ok": "Alles klar",
   "lumilib.whatsnew.more": "Changelogs aller Mods: Updates-Seite",
   "lumilib.whatsnew.missing": "Keine Release Notes gefunden.",

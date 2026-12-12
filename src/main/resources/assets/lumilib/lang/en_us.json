@@ -190,6 +190,7 @@
   "lumilib.updates.feed_offline": "lumitier.dev can't be reached right now.",
   "lumilib.updates.feed_loading": "Loading from lumitier.dev …",
   "lumilib.whatsnew.title": "New in LumiLib %s",
+  "lumilib.whatsnew.heading": "New in LumiLib",
   "lumilib.whatsnew.ok": "Got it",
   "lumilib.whatsnew.more": "Changelogs of every mod: Updates page",
   "lumilib.whatsnew.missing": "No release notes found.",
