@@ -1,5 +1,5 @@
 {
- "atlasH": 1152,
+ "atlasH": 1280,
  "atlasW": 256,
  "cell": 64,
  "icons": {
@@ -230,6 +230,54 @@
    "w": 64,
    "x": 64,
    "y": 576
+  },
+  "mod_ipaddresshider": {
+   "h": 64,
+   "w": 64,
+   "x": 192,
+   "y": 1088
+  },
+  "mod_itemdroptweaks": {
+   "h": 64,
+   "w": 64,
+   "x": 0,
+   "y": 1152
+  },
+  "mod_lumilib": {
+   "h": 64,
+   "w": 64,
+   "x": 64,
+   "y": 1152
+  },
+  "mod_lumilibcontrol": {
+   "h": 64,
+   "w": 64,
+   "x": 128,
+   "y": 1152
+  },
+  "mod_perpetualsnow": {
+   "h": 64,
+   "w": 64,
+   "x": 192,
+   "y": 1152
+  },
+  "mod_resourcepackstudio": {
+   "h": 64,
+   "w": 64,
+   "x": 0,
+   "y": 1216
+  },
+  "mod_shadowtweaks": {
+   "h": 64,
+   "w": 64,
+   "x": 64,
+   "y": 1216
+  },
+  "mod_xporbtweaks": {
+   "h": 64,
+   "w": 64,
+   "x": 128,
+   "y": 1216
   },
   "move": {
    "h": 64,
