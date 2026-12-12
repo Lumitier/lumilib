@@ -383,11 +383,11 @@ final class ColourPopup {
 			int d = inset(i, IW, AREA_H, R);
 			ctx.fill(x + i, y + d, x + i + 1, y + AREA_H - d, 0xFF000000 | lerp(0xFFFFFF, pure, t));
 		}
-		for (int j = 0; j < AREA_H; j++) {
-			int a = Math.round(j / (float) (AREA_H - 1) * 255.0F);
-			int d = inset(j, AREA_H, IW, R);
-			ctx.fill(x + d, y + j, x + IW - d, y + j + 1, a << 24);
-		}
+		// Von oben nach unten dunkler: EIN Verlauf statt 128 einzelner
+		// Zeilen. In der vergroesserten Seite liegen die Zeilen auf
+		// krummen Pixeln, und am unteren Rand blieb eine gepunktete Linie.
+		// Die Ecken unten werden auf der dunklen Flaeche nicht sichtbar.
+		ctx.fillGradient(x, y, x + IW, y + AREA_H, 0x00000000, 0xFF000000);
 		int cx = x + Math.round(sat * (IW - 1));
 		int cy = y + Math.round((1.0F - val) * (AREA_H - 1));
 		knob(ctx, cx, cy, 0xFF000000 | hsvToRgb(hue, sat, val));
