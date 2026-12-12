@@ -27,14 +27,14 @@ public final class Metrics {
 	private Metrics() {}
 
 	/** Anteil des Bildschirms, den das Fenster einnimmt. */
-	public static final float PANEL_W = 0.88F;
-	public static final float PANEL_H = 0.84F;
+	public static final float PANEL_W = 0.92F;
+	public static final float PANEL_H = 0.88F;
 
 	/** Innenabstand des Fensters. */
 	public static final int PAD = 10;
 
 	/** Sidebar-Breite als Anteil der Fensterbreite. */
-	public static final float SIDEBAR_W = 0.26F;
+	public static final float SIDEBAR_W = 0.22F;
 
 	// --- Sidebar -------------------------------------------------------
 	public static final int ROW_H       = 21;
@@ -117,6 +117,18 @@ public final class Metrics {
 
 	// --- Kopfbereich des Inhalts ---------------------------------------
 	public static final int TITLE_H     = 26;
+
+	// Kacheln der Uebersicht, wie im OneClient-Menue: Symbol auf ruhiger
+	// Flaeche, darunter der Name auf dem Akzent-Balken.
+	/** Hoehe einer Kachel als Anteil ihrer Breite. */
+	public static final float TILE_RATIO = 0.56F;
+	/** Namensbalken als Anteil der Kachelhoehe. */
+	public static final float TILE_BAR_RATIO = 0.27F;
+	public static final int TILE_GAP    = 10;
+	public static final int TILE_MIN_W  = 92;
+	public static final int TILE_MAX_COLS = 4;
+	/** Reiterzeile ueber den Kacheln (Alle, Favoriten, Kategorien). */
+	public static final int TABS_H      = 26;
 	public static final int SEARCH_H    = 20;
 	public static final int SEARCH_W    = 150;
 	public static final int SEARCH_ICON = 10;
@@ -157,22 +169,22 @@ public final class Metrics {
 	 */
 	public static final int RESET_ALL  = 12;
 
-	public static final int SET_PAD = 10;
+	public static final int SET_PAD = 12;
 
 	/** Waagrechter Innenabstand, links wie rechts. */
-	public static final int SET_INSET = 12;
+	public static final int SET_INSET = 15;
 
 	/** Einfache Zeile: 2 * SET_PAD + BODY_H. */
-	public static final int SET_ROW_H = 29;
+	public static final int SET_ROW_H = 33;
 
 	/** Abstand von der Oberkante der Beschriftung zur des Untertextes. */
 	public static final int SET_DESC_GAP = 15;
 
 	/** Luft ueber einer Abschnittsueberschrift. */
-	public static final int SET_SECTION_GAP = 18;
+	public static final int SET_SECTION_GAP = 22;
 
 	/** Luft zwischen Ueberschrift und der Gruppe darunter. */
-	public static final int SET_HEAD_GAP = 8;
+	public static final int SET_HEAD_GAP = 9;
 
 	/** Schalter. Breite zu Hoehe rund 2,2 zu 1, wie im Vorbild. */
 	public static final int TOGGLE_W = 40;

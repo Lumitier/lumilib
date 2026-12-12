@@ -8,15 +8,29 @@ ecosystem for Minecraft.
 Bundled font
 --------------------------------------------------------------------------
 
-  Geist Sans
-      Copyright (c) 2023 Vercel, Inc.
-      https://github.com/vercel/geist-font
-      Licensed under the SIL Open Font License, Version 1.1.
+  Poppins
+      Copyright 2020 The Poppins Project Authors
+      https://github.com/itfoundry/Poppins
+      Licensed under the SIL Open Font License, Version 1.1 (LICENSE-Poppins.txt).
       https://openfontlicense.org
 
-  Subset to the Latin character set and shipped in two weights
-  (Medium, SemiBold). The font files are unmodified apart from
-  subsetting, and are not sold on their own.
+  Inter (Regular, SemiBold; selectable font)
+      Copyright 2016 The Inter Project Authors
+      https://github.com/rsms/inter
+      Licensed under the SIL Open Font License, Version 1.1 (LICENSE-Inter.txt).
+
+  Nunito (Regular, Bold; selectable font)
+      Copyright 2014 The Nunito Project Authors
+      https://github.com/googlefonts/nunito
+      Licensed under the SIL Open Font License, Version 1.1 (LICENSE-Nunito.txt).
+
+  Archivo (ExtraBold, expanded, for the LumiLib wordmark)
+      Copyright 2020 The Archivo Project Authors
+      https://github.com/Omnibus-Type/Archivo
+      Licensed under the SIL Open Font License, Version 1.1 (LICENSE-Archivo.txt).
+
+  Latin subsets, Poppins in two weights (Regular, SemiBold). The font
+  files are unmodified apart from subsetting, and are not sold on their own.
 
 --------------------------------------------------------------------------
 Bundled icons

@@ -62,6 +62,12 @@ processResources {
 		expand "version": project.version
 	}
 
+	// "Was ist neu" im Spiel: dieselben Release Notes wie auf GitHub.
+	from("RELEASE_NOTES.md") {
+		into("assets/lumilib")
+		rename { "whats_new.md" }
+	}
+
 	// ALTLASTEN, die nicht mit ausgeliefert werden.
 	//
 	// Diese Dateien liegen noch im Quellbaum, werden aber von keiner Zeile
@@ -115,7 +121,10 @@ jar {
 	// Dasselbe gilt fuer die Schrift Geist unter der SIL Open Font
 	// License. Die stand bisher auch nur im Projektordner.
 	from("LICENSE-sounds.txt")
-	from("LICENSE-Geist.txt")
+	from("LICENSE-Poppins.txt")
+	from("LICENSE-Archivo.txt")
+	from("LICENSE-Inter.txt")
+	from("LICENSE-Nunito.txt")
 }
 
 // ---------------------------------------------------------------------

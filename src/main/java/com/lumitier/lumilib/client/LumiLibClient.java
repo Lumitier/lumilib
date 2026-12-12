@@ -31,6 +31,8 @@ public class LumiLibClient implements ClientModInitializer {
 		KeyMapping.Category.register(Identifier.fromNamespaceAndPath(LumiLib.MOD_ID, "main"));
 
 	public static KeyMapping openHub;
+	/** Taste je Mod (siehe onInitializeClient). */
+	private static final java.util.Map<String, KeyMapping> MOD_KEYS = new java.util.LinkedHashMap<>();
 
 	@Override
 	public void onInitializeClient() {
@@ -44,6 +46,9 @@ public class LumiLibClient implements ClientModInitializer {
 		// Server das Plugin hat - dann kommt einfach nie ein Paket.
 		ServerRules.init();
 
+		// Serverprofile: laden beim Betreten, zuruecksetzen beim Verlassen.
+		Profiles.init();
+
 		// Klang im Verzeichnis anmelden, bevor ihn jemand abspielen will.
 		HubSound.init();
 
@@ -55,6 +60,22 @@ public class LumiLibClient implements ClientModInitializer {
 			InputConstants.Type.KEYBOARD,
 			com.mojang.blaze3d.platform.InputConstants.KEY_L,
 			CATEGORY));
+
+		// Je bekannter Mod eine eigene Taste, die direkt deren Seite im
+		// LumiLib-Menue oeffnet. Ab Werk unbelegt - der Spieler legt sie
+		// unter Steuerung selbst fest.
+		// Nur fuer installierte Mods - sonst stuenden unter Steuerung Tasten
+		// fuer Mods, die es gar nicht gibt.
+		for (com.lumitier.lumilib.api.LumiCatalog.Entry e : com.lumitier.lumilib.api.LumiCatalog.KNOWN) {
+			if (!net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded(e.modId())) {
+				continue;
+			}
+			MOD_KEYS.put(e.modId(), KeyMappingHelper.registerKeyMapping(new KeyMapping(
+				"key.lumilib.open." + e.modId(),
+				InputConstants.Type.KEYBOARD,
+				GLFW.GLFW_KEY_UNKNOWN,
+				CATEGORY)));
+		}
 
 		// AM ANFANG DES TICKS, nicht am Ende.
 		//
@@ -79,6 +100,18 @@ public class LumiLibClient implements ClientModInitializer {
 
 			// while statt if: wurde die Taste in einem Tick mehrfach
 			// gedrueckt, leert die Schleife den Puffer sauber.
+			if (client.currentScreen == null) {
+				for (var en : MOD_KEYS.entrySet()) {
+					boolean hit = false;
+					while (en.getValue().consumeClick()) {
+						hit = true;
+					}
+					if (hit) {
+						client.setScreen(LumiHubScreen.openAt(null, en.getKey()));
+						return;
+					}
+				}
+			}
 			boolean open = false;
 			while (openHub.consumeClick()) {
 				open = true;
@@ -150,6 +183,12 @@ public class LumiLibClient implements ClientModInitializer {
 				.toggle("menu_button",
 					() -> LumiLib.cfg.menuButton,
 					v -> LumiLib.cfg.menuButton = v, true)
+				.toggle("site_feed",
+					() -> LumiLib.cfg.siteFeed,
+					v -> {
+						LumiLib.cfg.siteFeed = v;
+						SiteFeed.refresh();
+					}, true)
 			.section("appearance")
 				.choice("language", LangOverride.VALUES,
 					LangOverride::index, LangOverride::set, 0)
@@ -159,12 +198,16 @@ public class LumiLibClient implements ClientModInitializer {
 						LumiLib.cfg.darkTheme = v;
 						applyTheme();
 					}, true)
-				.choice("accent", Accent.keys(),
-					() -> LumiLib.cfg.accentPreset,
-					v -> {
-						LumiLib.cfg.accentPreset = v;
-						Accent.apply();
-					}, 0)
+				// Eigene Farbe ueber den Farbwaehler (Flaeche, Farbton, Hexwert).
+				// Deckkraft zaehlt beim Akzent nicht - er ist immer deckend.
+				.row(new SettingsPage.Colour(
+						net.minecraft.network.chat.Component.translatable("lumilib.option.accent"),
+						net.minecraft.network.chat.Component.translatable("lumilib.option.accent.desc"),
+						() -> 0xFF000000 | Accent.current(),
+						Accent::set).opaque(),
+					Accent::reset, Accent::isDefault)
+				// Nur Schriften unter freier Lizenz (OFL), siehe Fonts.
+				.choice("font", Fonts.keys(), Fonts::index, Fonts::set, 0)
 				.choice("gui_scale", GUI_SCALES,
 					() -> Math.max(0, Math.min(4, LumiLib.cfg.guiScale)),
 					v -> {
@@ -184,6 +227,13 @@ public class LumiLibClient implements ClientModInitializer {
 						LumiLib.cfg.hubSoundVolume = v;
 						HubSound.settingChanged();
 					}, 50);
+
+		// Teilen und Serverprofile: alles, was ueber LumiLib-Seiten laeuft.
+		b.section("share")
+			.action("share_export", Profiles::exportToClipboard)
+			.action("share_import", Profiles::importFromClipboard)
+			.action("profile_save", Profiles::saveForServer)
+			.action("profile_delete", Profiles::deleteForServer);
 
 		// Die Zeile entsteht gar nicht erst, wenn Mod Menu fehlt. Ein
 		// Knopf, der nichts tun kann, ist schlimmer als keiner.
@@ -207,6 +257,7 @@ public class LumiLibClient implements ClientModInitializer {
 	private static void applyTheme() {
 		Theme.apply(LumiLib.cfg.darkTheme ? Theme.Variant.DARK : Theme.Variant.LIGHT);
 		Accent.apply();
+		Fonts.apply();
 	}
 
 	/**

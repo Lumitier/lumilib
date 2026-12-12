@@ -65,6 +65,20 @@ public abstract class ScaledScreen extends Screen {
 	}
 
 	/** Faktor von eigenen auf Minecrafts GUI-Pixel. 1 heisst: wie GUI 2 auf 1080p. */
+	/** Faktor auf die Pixeldichte; kleiner = mehr eigene Pixel, feinere Oberflaeche. */
+	/**
+	 * Feinere Dichte auf ganze Pixel runden (Standard). Fenster, die nur
+	 * Abstandsfeld-Schrift und hochaufgeloeste Schriftbilder zeichnen, duerfen
+	 * auch krumme Faktoren nehmen - etwa 1,35 wie die Seiten im LumiLib-Menue.
+	 */
+	protected boolean integerScale() {
+		return true;
+	}
+
+	protected float densityFactor() {
+		return 1.0F;
+	}
+
 	public float uiScale() {
 		return scale;
 	}
@@ -113,6 +127,17 @@ public abstract class ScaledScreen extends Screen {
 				target = rounded;
 			}
 			target = Math.max(1.0F, target);
+		}
+
+		// Dichte je Bildschirm: Das LumiLib-Menue zeichnet feiner (mehr
+		// eigene Pixel), damit Einstellungsseiten zur Launcher-Ansicht passen.
+		// GANZZAHLIG: Bei 1,2 Bildschirmpixeln je eigenem Pixel liegen Linien
+		// und Kanten zwischen zwei Pixeln und werden weich. Auf die naechste
+		// ganze Zahl gerundet bleibt alles scharf.
+		if (densityFactor() != 1.0F) {
+			target = integerScale()
+				? Math.max(1.0F, Math.round(target * densityFactor()))
+				: Math.max(1.0F, target * densityFactor());
 		}
 
 		int gui = Math.max(1, win.getGuiScale());
