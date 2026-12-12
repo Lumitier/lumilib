@@ -139,6 +139,33 @@ ICONS = {
 }
 
 
+# MOD-LOGOS als Abstandsfeld. Die Logos sind 512er-Bilder: goldene
+# Zeichnung auf cremefarbener Kachel. Hier wird nur die Zeichnung als
+# Feld abgelegt, die Kachel zeichnet der Shader als runde Flaeche. So ist
+# das Icon in jeder Groesse scharf - bisher war es ein 64er-Sprite aus dem
+# GUI-Atlas, das ohne Glaettung verkleinert wurde (Treppen an den Ecken).
+LOGO_DIR = "tools/mod_logos"
+LOGO_BG = np.array([243, 238, 235], dtype=float)
+LOGO_FG = np.array([232, 163, 61], dtype=float)
+
+
+def logo_names():
+    return {"mod_" + os.path.splitext(f)[0]: os.path.join(LOGO_DIR, f)
+            for f in sorted(os.listdir(LOGO_DIR)) if f.endswith(".png")}
+
+
+def raster_logo(path, px):
+    """Mischanteil Kachel -> Zeichnung, als Deckkraft, auf px x px."""
+    img = Image.open(path).convert("RGBA")
+    a = np.asarray(img).astype(float)
+    rgb, alpha = a[:, :, :3], a[:, :, 3] / 255.0
+    d = LOGO_FG - LOGO_BG
+    t = np.clip(((rgb - LOGO_BG) @ d) / float(d @ d), 0.0, 1.0) * alpha
+    m = Image.fromarray(np.round(t * 255).astype(np.uint8), "L")
+    m = m.resize((px, px), Image.LANCZOS)
+    return np.asarray(m).astype(np.float32) / 255.0
+
+
 def raster(path, px):
     """SVG auf px x px rastern und nur den Deckkraftkanal zurueckgeben."""
     with open(path, "r", encoding="utf-8") as fh:
@@ -182,7 +209,8 @@ def sdf(alpha, cell, spread, ss):
 
 
 def main():
-    names = sorted(ICONS)
+    logos = logo_names()
+    names = sorted(ICONS) + sorted(logos)
     rows = (len(names) + COLS - 1) // COLS
     atlas = np.zeros((rows * CELL, COLS * CELL), dtype=np.float32)
     # inner ist die Kante, auf die das 24er-Feld der Vorlage gerastert
@@ -195,13 +223,16 @@ def main():
             "icons": {}}
 
     for i, name in enumerate(names):
-        path = os.path.join(SRC, ICONS[name] + ".svg")
-        if not os.path.exists(path):
-            raise SystemExit(f"fehlt: {path}")
         # Platz fuer die Reichweite des Feldes am Rand lassen, sonst
         # reisst der Abstand an der Zellkante ab.
         inner = CELL - 2 * SPREAD
-        a = raster(path, inner * SS)
+        if name in logos:
+            a = raster_logo(logos[name], inner * SS)
+        else:
+            path = os.path.join(SRC, ICONS[name] + ".svg")
+            if not os.path.exists(path):
+                raise SystemExit(f"fehlt: {path}")
+            a = raster(path, inner * SS)
         # In die Zelle einbetten, mittig.
         full = np.zeros((CELL * SS, CELL * SS), dtype=np.float32)
         off = SPREAD * SS

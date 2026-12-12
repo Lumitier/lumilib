@@ -529,18 +529,38 @@ final class SettingsList {
 		flashUntil = System.currentTimeMillis() + 1800L;
 	}
 
+	/** Eckradius einer Gruppe. */
+	private static final int GROUP_R = 9;
+
+	// Weiches Hover je Zeile (0..1), wie die Knoepfe im Menue.
+	private static final java.util.Map<Object, Float> HOVER = new java.util.WeakHashMap<>();
+	private static long lastFrame;
+	private static float frameDt = 16.0F;
+
+	private static float hov(Object row, boolean over) {
+		float t = HOVER.getOrDefault(row, 0.0F);
+		float n = Anim.approach(t, over ? 1.0F : 0.0F, frameDt, 45.0F);
+		HOVER.put(row, n);
+		return n;
+	}
+
 	static void render(DrawContext ctx, TextRenderer tr, SettingsPage page,
 	                   int x, int y, int w, int mouseX, int mouseY, String query) {
+		long now = System.currentTimeMillis();
+		frameDt = lastFrame == 0L ? 16.0F : Math.min(100.0F, now - lastFrame);
+		lastFrame = now;
 		walk(page, x, y, w, query,
 			(section, rows, headTop, gx, gy, gw, gh) -> {
+				// GRUPPE IM STIL DES MENUES (2.4): Ueberschrift klein und
+				// gedaempft statt gross und fett, die Gruppe eine ruhige
+				// Flaeche mit feiner Linie statt Glas mit Saum. Das Glas war
+				// der Stil des alten Menues und passte nicht mehr zu den Karten.
 				if (headTop >= 0) {
-					Ui.drawTop(ctx, tr, Ui.headOf(section.title()), gx, headTop,
-						Ui.TOP_HEAD, Theme.TEXT);
+					Ui.drawTop(ctx, tr, Ui.text(section.title().getString()), gx + 2, headTop + 3,
+						Ui.TOP_BODY, LumiHubScreen.pal(0xFF8C94A1));
 				}
-				if (!Surface.glassCard(ctx, gx, gy, gw, gh, Theme.CARD)) {
-					Surface.card(ctx, gx, gy, gw, gh, Theme.CARD);
-					Surface.rimCard(ctx, gx, gy, gw, gh, Theme.RIM_CARD);
-				}
+				flat(ctx, gx - 1, gy - 1, gw + 2, gh + 2, GROUP_R + 1, LumiHubScreen.pal(0xFF242931));
+				flat(ctx, gx, gy, gw, gh, GROUP_R, LumiHubScreen.pal(0xFF1A1E24));
 				// Trennstriche gleich hier, solange die Lage der Gruppe
 				// vorliegt - und VOR den Zeilen, damit Text und Schalter
 				// darueber liegen statt darunter.
@@ -554,7 +574,7 @@ final class SettingsList {
 						|| rows.get(i + 1) instanceof SettingsPage.Note) {
 						continue;
 					}
-					Draw.hLine(ctx, gx + Metrics.SET_INSET, dy, gw - Metrics.SET_INSET * 2, Theme.DIVIDER);
+					Draw.hLine(ctx, gx + Metrics.SET_INSET, dy, gw - Metrics.SET_INSET * 2, LumiHubScreen.pal(0xFF22262D));
 				}
 			},
 			(row, rx, ry, rw, rh) ->
@@ -585,22 +605,32 @@ final class SettingsList {
 		}
 		int right = controlRight(page, x, w);
 
-		// Hover nur bei Zeilen, die als GANZES ein Knopf sind. Bei einem
-		// Schalter ist der Schalter das Ziel - eine aufleuchtende Zeile
-		// wuerde dort etwas versprechen, was sie nicht einloest.
-		if (hover && row instanceof SettingsPage.Action) {
-			Surface.row(ctx, x + 1, y + 1, w - 2, h - 2, Theme.ROW_HOVER);
+		// HOVER: Zeilen, die als Ganzes ein Knopf sind (Aktionen), leuchten
+		// deutlich auf und bekommen rechts einen Pfeil. Alle anderen nur
+		// ganz leise - genug, um zu sehen, auf welcher Zeile die Maus ist,
+		// ohne zu versprechen, dass ein Klick irgendwo die Zeile ausloest.
+		boolean action = row instanceof SettingsPage.Action;
+		float hv = hov(row, hover);
+		if (hv > 0.0F) {
+			int base = LumiHubScreen.pal(0xFF1E232B);
+			int c = action ? base : Anim.alpha(base, 0.55F);
+			flat(ctx, x + 3, y + 2, w - 6, h - 4, GROUP_R - 3, Anim.alpha(c, hv));
+		}
+		if (action) {
+			int sz = 14;
+			com.lumitier.lumilib.client.gpu.SdfIcons.draw(ctx, "expand", right - sz, y + (h - sz) / 2.0F, sz,
+				Anim.mix(LumiHubScreen.pal(0xFF5F6673), LumiHubScreen.pal(0xFFF1F3F7), hv));
 		}
 
 		int tx = x + Metrics.SET_INSET;
-		int room = w - Metrics.SET_INSET * 2 - controlWidth(row, slot);
+		int room = w - Metrics.SET_INSET * 2 - controlWidth(row, slot) - (action ? 22 : 0);
 
-		int labelColour = Theme.TEXT;
+		int labelColour = LumiHubScreen.pal(0xFFF1F3F7);
 
 		if (row.description() == null) {
 			// Eine Zeile, also mittig - es gibt nichts, womit sie fluchten muss.
 			Ui.drawCenteredIn(ctx, tr,
-				Ui.bold(Ui.fitBold(tr, row.label().getString(), room)),
+				Ui.text(Ui.fit(tr, row.label().getString(), room)),
 				tx, y, h, Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY, labelColour);
 		} else {
 			// Den ganzen Block mittig setzen, nicht am oberen Innenabstand
@@ -610,11 +640,11 @@ final class SettingsList {
 			// mit der Mitte des Blocks statt tiefer zu haengen.
 			int top = y + (h - descBlockH()) / 2;
 			Ui.drawTop(ctx, tr,
-				Ui.bold(Ui.fitBold(tr, row.label().getString(), room)),
+				Ui.text(Ui.fit(tr, row.label().getString(), room)),
 				tx, top, Ui.TOP_BODY, labelColour);
 			Ui.drawTop(ctx, tr,
 				Ui.small(Ui.fitSmall(tr, row.description().getString(), room)),
-				tx, top + Metrics.SET_DESC_GAP, Ui.TOP_SMALL, Theme.TEXT_FAINT);
+				tx, top + Metrics.SET_DESC_GAP, Ui.TOP_SMALL, LumiHubScreen.pal(0xFF8C94A1));
 		}
 
 		if (row instanceof SettingsPage.Toggle t) {
@@ -784,6 +814,14 @@ final class SettingsList {
 		}
 	}
 
+	/** Runde Flaeche mit glatter Kante; ohne Shader die alte Pixelform. */
+	private static void flat(DrawContext ctx, int x, int y, int w, int h, int r, int argb) {
+		if (!com.lumitier.lumilib.client.gpu.Sdf.roundedRect(ctx,
+				com.lumitier.lumilib.client.gpu.Sdf.Style.FLAT, x, y, w, h, r, argb)) {
+			Draw.roundedRect(ctx, x, y, w, h, r, argb);
+		}
+	}
+
 	private static void drawSwatch(DrawContext ctx, TextRenderer tr,
 	                               SettingsPage.Colour c, int y, int h, int right) {
 		int argb = c.getter().getAsInt();
@@ -792,17 +830,27 @@ final class SettingsList {
 		int sx = right - sw;
 		int sy = y + (h - sh) / 2;
 
-		// Karomuster, vier Pixel gross.
-		for (int row = 0; row * 4 < sh; row++) {
-			for (int col = 0; col * 4 < sw; col++) {
-				int cx = sx + col * 4;
-				int cy = sy + row * 4;
-				ctx.fill(cx, cy, Math.min(cx + 4, sx + sw), Math.min(cy + 4, sy + sh),
-					(row + col) % 2 == 0 ? 0xFFFFFFFF : 0xFFBDBDBD);
+		// GLATTE ECKEN. Vorher lag das Karomuster als volles Rechteck unter
+		// der runden Farbflaeche - in den vier Ecken blitzte es weiss heraus.
+		// Jetzt: Rand als runde Flaeche einen Pixel groesser darunter, das
+		// Karo nur bei durchsichtigen Farben und nur innerhalb der Rundung.
+		int r = Math.max(3, sh / 3);
+		flat(ctx, sx - 1, sy - 1, sw + 2, sh + 2, r + 1, Theme.FIELD_EDGE);
+		if ((argb >>> 24) != 0xFF) {
+			flat(ctx, sx, sy, sw, sh, r, 0xFFFFFFFF);
+			int in = r / 2 + 1;
+			for (int row = 0; in + row * 4 < sh - in; row++) {
+				for (int col = 0; in + col * 4 < sw - in; col++) {
+					if ((row + col) % 2 == 1) {
+						int cx = sx + in + col * 4;
+						int cy = sy + in + row * 4;
+						ctx.fill(cx, cy, Math.min(cx + 4, sx + sw - in), Math.min(cy + 4, sy + sh - in),
+							0xFFBDBDBD);
+					}
+				}
 			}
 		}
-		Draw.roundedRect(ctx, sx, sy, sw, sh, 3, argb);
-		Draw.roundedOutline(ctx, sx, sy, sw, sh, 3, Theme.FIELD_EDGE);
+		flat(ctx, sx, sy, sw, sh, r, argb);
 
 		String hex = (argb >>> 24) == 0xFF
 			? String.format("#%06X", argb & 0xFFFFFF)

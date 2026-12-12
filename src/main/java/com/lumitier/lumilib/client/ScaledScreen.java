@@ -79,6 +79,17 @@ public abstract class ScaledScreen extends Screen {
 		return 1.0F;
 	}
 
+	/**
+	 * Richtet sich die Pixeldichte nach der GUI-Stufe aus LumiLibs
+	 * Einstellungen? Das LumiLib-Menue sagt nein: Es zeichnet immer in
+	 * bester Dichte und setzt die Stufe als Fenstergroesse um (siehe
+	 * LumiHubScreen.layoutLauncher). Sonst fielen Stufen durch das Runden
+	 * auf ganze Pixel zusammen - 1 und 2 sahen gleich aus, 3 und 4 auch.
+	 */
+	protected boolean followsGuiScale() {
+		return true;
+	}
+
 	public float uiScale() {
 		return scale;
 	}
@@ -107,7 +118,7 @@ public abstract class ScaledScreen extends Screen {
 		int fbW = win.getFramebufferWidth();
 		int fbH = win.getFramebufferHeight();
 		float target;
-		int fixed = com.lumitier.lumilib.LumiLib.cfg.guiScale;
+		int fixed = followsGuiScale() ? com.lumitier.lumilib.LumiLib.cfg.guiScale : 0;
 		if (fixed > 0) {
 			// FESTE STUFE, wie GUI 1 bis 4 in Minecraft - aber nur fuer
 			// LumiLib, egal was in Minecrafts Optionen steht. Nie groesser,
