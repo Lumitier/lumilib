@@ -39,7 +39,7 @@ public final class Profiles {
 	public static String currentServer() {
 		Minecraft c = Minecraft.getInstance();
 		ServerData info = c.getCurrentServer();
-		if (info == null || c.isSingleplayer()) {
+		if (info == null || c.hasSingleplayerServer()) {
 			return null;
 		}
 		return info.ip.trim().toLowerCase(Locale.ROOT);
@@ -107,7 +107,7 @@ public final class Profiles {
 
 	private static void toast(String key, String arg) {
 		Minecraft c = Minecraft.getInstance();
-		SystemToast.add(c.getToastManager(), SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
+		SystemToast.add(c.gui.toastManager(), SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
 			Component.translatable(key + ".title"), Component.translatable(key + ".desc", arg));
 	}
 }

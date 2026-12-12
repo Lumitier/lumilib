@@ -1086,7 +1086,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 				false, mouseX, mouseY, () -> {
 					try {
 						if (this.minecraft != null) {
-							this.minecraft.setScreen(ModMenuUpdates.screen(this));
+							this.minecraft.gui.setScreen(ModMenuUpdates.screen(this));
 						}
 					} catch (Throwable t) {
 						LumiLib.LOGGER.warn("[LumiLib] Could not open Mod Menu.", t);
@@ -1403,10 +1403,10 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		int cols = Math.max(1, this.tileCols);
 		int f = this.kbFocus;
 		switch (key) {
-			case com.mojang.blaze3d.platform.InputConstants.GLFW_KEY_RIGHT -> f = f < 0 ? 0 : Math.min(n - 1, f + 1);
-			case com.mojang.blaze3d.platform.InputConstants.GLFW_KEY_LEFT -> f = f < 0 ? 0 : Math.max(0, f - 1);
-			case com.mojang.blaze3d.platform.InputConstants.GLFW_KEY_DOWN -> f = f < 0 ? 0 : Math.min(n - 1, f + cols);
-			case com.mojang.blaze3d.platform.InputConstants.GLFW_KEY_UP -> f = f < 0 ? 0 : Math.max(0, f - cols);
+			case org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT -> f = f < 0 ? 0 : Math.min(n - 1, f + 1);
+			case org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT -> f = f < 0 ? 0 : Math.max(0, f - 1);
+			case org.lwjgl.glfw.GLFW.GLFW_KEY_DOWN -> f = f < 0 ? 0 : Math.min(n - 1, f + cols);
+			case org.lwjgl.glfw.GLFW.GLFW_KEY_UP -> f = f < 0 ? 0 : Math.max(0, f - cols);
 			case com.mojang.blaze3d.platform.InputConstants.KEY_RETURN, com.mojang.blaze3d.platform.InputConstants.KEY_NUMPADENTER -> {
 				if (f >= 0 && f < n) {
 					selectedId = this.cards.get(f).id();
@@ -2206,10 +2206,10 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 	}
 
 	private static boolean ctrlDown() {
-		long w = net.minecraft.client.Minecraft.getInstance().getWindow().getHandle();
-		return com.mojang.blaze3d.platform.InputConstants.glfwGetKey(w, com.mojang.blaze3d.platform.InputConstants.GLFW_KEY_LEFT_CONTROL) == com.mojang.blaze3d.platform.InputConstants.GLFW_PRESS
-			|| com.mojang.blaze3d.platform.InputConstants.glfwGetKey(w, com.mojang.blaze3d.platform.InputConstants.GLFW_KEY_RIGHT_CONTROL) == com.mojang.blaze3d.platform.InputConstants.GLFW_PRESS
-			|| com.mojang.blaze3d.platform.InputConstants.glfwGetKey(w, com.mojang.blaze3d.platform.InputConstants.GLFW_KEY_LEFT_SUPER) == com.mojang.blaze3d.platform.InputConstants.GLFW_PRESS;
+		long w = org.lwjgl.glfw.GLFW.glfwGetCurrentContext();
+		return org.lwjgl.glfw.GLFW.glfwGetKey(w, org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_CONTROL) == org.lwjgl.glfw.GLFW.GLFW_PRESS
+			|| org.lwjgl.glfw.GLFW.glfwGetKey(w, org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT_CONTROL) == org.lwjgl.glfw.GLFW.GLFW_PRESS
+			|| org.lwjgl.glfw.GLFW.glfwGetKey(w, org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_SUPER) == org.lwjgl.glfw.GLFW.GLFW_PRESS;
 	}
 
 	// ------------------------------------------------------------------
@@ -3092,15 +3092,15 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 			if (kc == com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE || kc == com.mojang.blaze3d.platform.InputConstants.KEY_RETURN
 				|| kc == com.mojang.blaze3d.platform.InputConstants.KEY_NUMPADENTER) {
 				this.whatsNew = null;
-			} else if (kc == com.mojang.blaze3d.platform.InputConstants.GLFW_KEY_DOWN) {
+			} else if (kc == org.lwjgl.glfw.GLFW.GLFW_KEY_DOWN) {
 				this.wnScroll += 24;
-			} else if (kc == com.mojang.blaze3d.platform.InputConstants.GLFW_KEY_UP) {
+			} else if (kc == org.lwjgl.glfw.GLFW.GLFW_KEY_UP) {
 				this.wnScroll -= 24;
 			}
 			return true;
 		}
 		// Aus dem Suchfeld mit Pfeil runter in die Karten.
-		if (this.search.focused() && kc == com.mojang.blaze3d.platform.InputConstants.GLFW_KEY_DOWN && onOverview() && !this.cards.isEmpty()) {
+		if (this.search.focused() && kc == org.lwjgl.glfw.GLFW.GLFW_KEY_DOWN && onOverview() && !this.cards.isEmpty()) {
 			this.search.setFocused(false);
 			this.kbFocus = 0;
 			return true;
@@ -3114,7 +3114,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 			return true;
 		}
 		// Strg+K springt in die Suche - wie das Kuerzel in der Seitenleiste sagt.
-		if (input.input() == com.mojang.blaze3d.platform.InputConstants.GLFW_KEY_K && ctrlDown()) {
+		if (input.input() == org.lwjgl.glfw.GLFW.GLFW_KEY_K && ctrlDown()) {
 			selectedId = null;
 			showUpdates = false;
 				showHistory = false;

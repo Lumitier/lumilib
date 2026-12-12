@@ -1,5 +1,6 @@
 package com.lumitier.lumilib.client;
 
+import org.lwjgl.glfw.GLFW;
 import com.lumitier.lumilib.LumiLib;
 import com.lumitier.lumilib.api.SettingsPage;
 import net.minecraft.client.gui.Font;
