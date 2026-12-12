@@ -800,17 +800,27 @@ final class SettingsList {
 		int bh = Metrics.SWATCH_H + 4;
 		int bx = right - CHOICE_W;
 		int by = y + (h - bh) / 2;
-		Draw.roundedRect(ctx, bx, by, CHOICE_W, bh, 4, hover ? Theme.ROW_HOVER : Theme.ROW_SELECTED);
-		Draw.roundedOutline(ctx, bx, by, CHOICE_W, bh, 4, Theme.FIELD_EDGE);
+		// Glatte Kanten wie die Gruppe: Linie als Flaeche darunter.
+		float hv = hov(c.options(), hover);
+		flat(ctx, bx - 1, by - 1, CHOICE_W + 2, bh + 2, 6, Anim.mix(LumiHubScreen.pal(0xFF2A2F38),
+			LumiHubScreen.pal(0xFF3A414D), hv));
+		flat(ctx, bx, by, CHOICE_W, bh, 5, Anim.mix(LumiHubScreen.pal(0xFF1C2027),
+			LumiHubScreen.pal(0xFF22272F), hv));
 		String text = Ui.fitSmall(tr, c.options().get(c.index()).getString(), CHOICE_W - 24);
 		int tw = Ui.widthSmall(tr, text);
 		Ui.drawCenteredIn(ctx, tr, Ui.small(text), bx + (CHOICE_W - tw) / 2, by, bh,
-			Ui.SMALL_H, Ui.SMALL_D, Ui.TOP_SMALL, Theme.TEXT);
-		// Pfeile aus Linien, 3 Pixel hoch - wie die Pfeile der Kategorien.
-		int cy = by + bh / 2;
-		for (int i = 0; i < 3; i++) {
-			ctx.fill(bx + 6 + i, cy - i, bx + 7 + i, cy + i + 1, Theme.TEXT_MUTED);
-			ctx.fill(bx + CHOICE_W - 7 - i, cy - i, bx + CHOICE_W - 6 - i, cy + i + 1, Theme.TEXT_MUTED);
+			Ui.SMALL_H, Ui.SMALL_D, Ui.TOP_SMALL, LumiHubScreen.pal(0xFFF1F3F7));
+		// Pfeile als Zeichen aus dem Icon-Atlas: glatt statt Pixeltreppe.
+		float isz = 11.0F;
+		float iy = by + (bh - isz) / 2.0F;
+		int ac = Anim.mix(LumiHubScreen.pal(0xFF8C94A1), LumiHubScreen.pal(0xFFF1F3F7), hv);
+		if (!com.lumitier.lumilib.client.gpu.SdfIcons.draw(ctx, "chev_left", bx + 4, iy, isz, ac)
+			|| !com.lumitier.lumilib.client.gpu.SdfIcons.draw(ctx, "expand", bx + CHOICE_W - 4 - isz, iy, isz, ac)) {
+			int cy = by + bh / 2;
+			for (int i = 0; i < 3; i++) {
+				ctx.fill(bx + 6 + i, cy - i, bx + 7 + i, cy + i + 1, Theme.TEXT_MUTED);
+				ctx.fill(bx + CHOICE_W - 7 - i, cy - i, bx + CHOICE_W - 6 - i, cy + i + 1, Theme.TEXT_MUTED);
+			}
 		}
 	}
 
