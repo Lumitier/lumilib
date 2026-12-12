@@ -844,23 +844,7 @@ final class SettingsList {
 		// der runden Farbflaeche - in den vier Ecken blitzte es weiss heraus.
 		// Jetzt: Rand als runde Flaeche einen Pixel groesser darunter, das
 		// Karo nur bei durchsichtigen Farben und nur innerhalb der Rundung.
-		int r = Math.max(3, sh / 3);
-		flat(ctx, sx - 1, sy - 1, sw + 2, sh + 2, r + 1, Theme.FIELD_EDGE);
-		if ((argb >>> 24) != 0xFF) {
-			flat(ctx, sx, sy, sw, sh, r, 0xFFFFFFFF);
-			int in = r / 2 + 1;
-			for (int row = 0; in + row * 4 < sh - in; row++) {
-				for (int col = 0; in + col * 4 < sw - in; col++) {
-					if ((row + col) % 2 == 1) {
-						int cx = sx + in + col * 4;
-						int cy = sy + in + row * 4;
-						ctx.fill(cx, cy, Math.min(cx + 4, sx + sw - in), Math.min(cy + 4, sy + sh - in),
-							0xFFBDBDBD);
-					}
-				}
-			}
-		}
-		flat(ctx, sx, sy, sw, sh, r, argb);
+		ColourPopup.colourChip(ctx, sx, sy, sw, sh, argb, LumiHubScreen.pal(0xFF2A2F38));
 
 		String hex = (argb >>> 24) == 0xFF
 			? String.format("#%06X", argb & 0xFFFFFF)

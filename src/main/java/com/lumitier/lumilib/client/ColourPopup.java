@@ -90,8 +90,17 @@ final class ColourPopup {
 	// Oeffnen, Schliessen
 	// ------------------------------------------------------------------
 
+	/**
+	 * Oeffnen unter oder ueber der Zeile.
+	 *
+	 * minX/minY/maxX/maxY: der Bereich, in dem der Waehler ganz zu sehen sein
+	 * muss (das LumiLib-Fenster), in denselben Koordinaten wie die Zeile.
+	 * Frueher wurde nur gegen 4 und die Bildschirmbreite begrenzt - in der
+	 * vergroesserten Seite liegt 4 aber weit ueber dem oberen Bildschirmrand,
+	 * und der Waehler ragte oben aus dem Bild.
+	 */
 	static void openAt(SettingsPage.Colour c, int rowRight, int rowBottom, int rowTop,
-	                   int screenW, int screenH) {
+	                   int minX, int minY, int maxX, int maxY) {
 		open = c;
 		dragPart = 0;
 		focus = -1;
@@ -99,15 +108,26 @@ final class ColourPopup {
 		opaque = SettingsPage.Colour.isOpaque(c);
 		alpha = opaque ? 0xFF : (original >>> 24) & 0xFF;
 		setHsv(original);
-		H = height();
 
-		px = Math.max(4, Math.min(screenW - W - 4, rowRight - W));
-		py = rowBottom + 4;
-		openedUp = false;
-		if (py + H > screenH - 4) {
-			py = Math.max(4, rowTop - H - 4);
+		px = Math.max(minX + 6, Math.min(maxX - W - 6, rowRight - W));
+		// Hoehe haengt an py (alles relativ dazu), also einmal bei 0 messen.
+		py = 0;
+		H = height();
+		int below = rowBottom + 4;
+		int above = rowTop - H - 4;
+		if (below + H <= maxY - 6) {
+			py = below;
+			openedUp = false;
+		} else if (above >= minY + 6) {
+			py = above;
+			openedUp = true;
+		} else {
+			// Passt weder darueber noch darunter: so weit unten wie moeglich,
+			// aber nie ueber den oberen Rand hinaus.
+			py = Math.max(minY + 6, maxY - 6 - H);
 			openedUp = true;
 		}
+		H = height();
 		openedAt = Anim.now();
 	}
 
@@ -217,6 +237,10 @@ final class ColourPopup {
 		}
 		// Der Verlauf "Zuletzt" kann waehrend des Oeffnens entstehen - Hoehe nachziehen.
 		H = height();
+		// EIGENE EBENE: Sonst landen Schrift und Flaechen der Einstellungen
+		// darunter (Minecraft zeichnet gleiche Arten gesammelt) mitten im
+		// Waehler - Regler, Zahlen und Knoepfe schienen durch.
+		ctx.createNewRootLayer();
 		float t = Anim.easeOut(Anim.progress(openedAt, Anim.PAGE_MS));
 		var pose = ctx.getMatrices();
 		pose.pushMatrix();
@@ -236,18 +260,17 @@ final class ColourPopup {
 	}
 
 	private static void renderBody(DrawContext ctx, TextRenderer tr, int mouseX, int mouseY) {
+		// Im Stil des Menues: ruhige Flaeche mit feiner Linie statt Glas.
 		Surface.shadowPanel(ctx, px, py, W, H, Theme.SHADOW_SPREAD, Theme.SHADOW_OFFSET, Theme.SHADOW);
-		if (!Surface.glassPanel(ctx, px, py, W, H, Theme.PANEL)) {
-			Surface.panel(ctx, px, py, W, H, Theme.PANEL);
-		}
-		Surface.rimPanel(ctx, px, py, W, H, Theme.RIM);
+		flat(ctx, px - 1, py - 1, W + 2, H + 2, 11, pal(0xFF2A2F38));
+		flat(ctx, px, py, W, H, 10, pal(0xFF181B21));
 
 		int x = px + PAD;
 		boolean dark = Theme.isDark();
-		int text = Theme.TEXT;
-		int faint = Theme.TEXT_FAINT;
-		int field = dark ? 0xFF1C2027 : 0xFFF0F2F5;
-		int fieldLine = dark ? 0xFF2A2F38 : 0xFFDCE0E6;
+		int text = pal(0xFFF1F3F7);
+		int faint = pal(0xFF8C94A1);
+		int field = pal(0xFF1C2027);
+		int fieldLine = pal(0xFF2A2F38);
 
 		// Titel und Hexwert rechts
 		Ui.drawTop(ctx, tr, Ui.bold(open.label().getString()), x, py + PAD, Ui.TOP_BODY, text);
@@ -262,10 +285,9 @@ final class ColourPopup {
 
 		// Vorher | Nachher
 		int fy = fieldsY();
-		checker(ctx, x, fy, 44, FIELD_H);
-		Draw.roundedRect(ctx, x, fy, 22, FIELD_H, 0, original);
-		Draw.roundedRect(ctx, x + 22, fy, 22, FIELD_H, 0, current());
-		Draw.roundedOutline(ctx, x, fy, 44, FIELD_H, 4, fieldLine);
+		// Vorher und Nachher als zwei eigene, glatte Farbfelder.
+		colourChip(ctx, x, fy, 20, FIELD_H, original, fieldLine);
+		colourChip(ctx, x + 24, fy, 20, FIELD_H, current(), fieldLine);
 
 		// Tippfelder
 		String[] labels = { "HEX", "R", "G", "B" };
@@ -280,8 +302,8 @@ final class ColourPopup {
 			int[] f = fieldX(i);
 			boolean on = focus == i;
 			boolean over = Draw.inside(mouseX, mouseY, f[0], fy, f[1], FIELD_H);
-			Draw.roundedRect(ctx, f[0], fy, f[1], FIELD_H, 5, on ? Theme.TOGGLE_ON : (over ? 0xFF3A404B : fieldLine));
-			Draw.roundedRect(ctx, f[0] + 1, fy + 1, f[1] - 2, FIELD_H - 2, 4, field);
+			flat(ctx, f[0], fy, f[1], FIELD_H, 6, on ? Theme.TOGGLE_ON : (over ? pal(0xFF3A414D) : fieldLine));
+			flat(ctx, f[0] + 1, fy + 1, f[1] - 2, FIELD_H - 2, 5, field);
 			String v = on ? edit.toString() : values[i];
 			String shown = i == 0 ? "#" + v : v;
 			Text tv = Ui.text(shown);
@@ -321,13 +343,13 @@ final class ColourPopup {
 		int[] cancel = cancelButton(tr);
 		boolean overA = Draw.inside(mouseX, mouseY, apply[0], by, apply[1], BTN_H);
 		boolean overC = Draw.inside(mouseX, mouseY, cancel[0], by, cancel[1], BTN_H);
-		Draw.roundedRect(ctx, cancel[0], by, cancel[1], BTN_H, 6, overC ? (dark ? 0xFF262B34 : 0xFFE6E9EE) : field);
-		Draw.roundedOutline(ctx, cancel[0], by, cancel[1], BTN_H, 6, fieldLine);
+		flat(ctx, cancel[0], by, cancel[1], BTN_H, 7, overC ? pal(0xFF3A414D) : fieldLine);
+		flat(ctx, cancel[0] + 1, by + 1, cancel[1] - 2, BTN_H - 2, 6, overC ? pal(0xFF22272F) : field);
 		Text ct = Ui.text(Text.translatable("lumilib.picker.cancel").getString());
 		Ui.drawTop(ctx, tr, ct, cancel[0] + (cancel[1] - Ui.width(tr, ct.getString())) / 2,
 			by + (BTN_H - Ui.BODY_H) / 2, Ui.TOP_BODY, text);
 		int acc = Theme.TOGGLE_ON;
-		Draw.roundedRect(ctx, apply[0], by, apply[1], BTN_H, 6, overA ? Anim.mix(acc, 0xFFFFFFFF, 0.12F) : acc);
+		flat(ctx, apply[0], by, apply[1], BTN_H, 7, overA ? Anim.mix(acc, 0xFFFFFFFF, 0.12F) : acc);
 		Text at = Ui.bold(Text.translatable("lumilib.picker.apply").getString());
 		Ui.drawTop(ctx, tr, at, apply[0] + (apply[1] - Ui.widthBold(tr, at.getString())) / 2,
 			by + (BTN_H - Ui.BODY_H) / 2, Ui.TOP_BODY, 0xFFFFFFFF);
@@ -348,10 +370,10 @@ final class ColourPopup {
 		boolean over = Draw.inside(mouseX, mouseY, x, y, SW, SW);
 		boolean sel = (current() & 0xFFFFFF) == (rgb & 0xFFFFFF);
 		if (sel || over) {
-			Draw.roundedRect(ctx, x - 2, y - 2, SW + 4, SW + 4, 7, sel ? Theme.TEXT : Theme.TEXT_FAINT);
-			Draw.roundedRect(ctx, x - 1, y - 1, SW + 2, SW + 2, 6, Theme.isDark() ? 0xFF14171C : 0xFFFFFFFF);
+			flat(ctx, x - 3, y - 3, SW + 6, SW + 6, 8, sel ? pal(0xFFF1F3F7) : pal(0xFF5F6673));
+			flat(ctx, x - 2, y - 2, SW + 4, SW + 4, 7, pal(0xFF181B21));
 		}
-		Draw.roundedRect(ctx, x, y, SW, SW, 5, 0xFF000000 | rgb);
+		flat(ctx, x, y, SW, SW, 5, 0xFF000000 | rgb);
 	}
 
 	private static void drawArea(DrawContext ctx, int x, int y) {
@@ -394,9 +416,60 @@ final class ColourPopup {
 
 	/** Runder Griff: weisser Ring mit Schatten, innen die Farbe. */
 	private static void knob(DrawContext ctx, int cx, int cy, int argb) {
-		Draw.dot(ctx, cx, cy + 1, 8, 0x40000000);
-		Draw.dot(ctx, cx, cy, 7, 0xFFFFFFFF);
-		Draw.dot(ctx, cx, cy, 5, 0xFF000000 | argb);
+		// Kreise als runde Flaechen: glatt statt Pixeltreppe.
+		flat(ctx, cx - 8, cy - 7, 16, 16, 8, 0x40000000);
+		flat(ctx, cx - 7, cy - 7, 14, 14, 7, 0xFFFFFFFF);
+		flat(ctx, cx - 5, cy - 5, 10, 10, 5, 0xFF000000 | argb);
+	}
+
+	private static int pal(int dark) {
+		return LumiHubScreen.pal(dark);
+	}
+
+	/** Runde Flaeche mit glatter Kante; ohne Shader die alte Pixelform. */
+	private static void flat(DrawContext ctx, int x, int y, int w, int h, int r, int argb) {
+		if (!com.lumitier.lumilib.client.gpu.Sdf.roundedRect(ctx,
+				com.lumitier.lumilib.client.gpu.Sdf.Style.FLAT, x, y, w, h, r, argb)) {
+			Draw.roundedRect(ctx, x, y, w, h, r, argb);
+		}
+	}
+
+	/**
+	 * Ein Farbfeld mit feiner Linie. Durchsichtige Farben: links die Farbe
+	 * voll, rechts ueber einem feinen, hellen Karo - so sieht man Farbe UND
+	 * Deckkraft, ohne dass das ganze Feld grob kariert wirkt.
+	 */
+	static void colourChip(DrawContext ctx, int x, int y, int w, int h, int argb, int line) {
+		int r = Math.min(6, h / 3);
+		flat(ctx, x - 1, y - 1, w + 2, h + 2, r + 1, line);
+		if ((argb >>> 24) == 0xFF) {
+			flat(ctx, x, y, w, h, r, argb);
+			return;
+		}
+		flat(ctx, x, y, w, h, r, 0xFFFFFFFF);
+		int half = w / 2;
+		int in = r / 2 + 1;
+		fineChecker(ctx, x + half, y + in, w - half - in, h - in * 2);
+		flat(ctx, x, y, w, h, r, argb);
+		// Linke Haelfte voll deckend, mit gerader Kante zur Mitte.
+		int solid = 0xFF000000 | argb;
+		flat(ctx, x, y, half, h, r, solid);
+		flat(ctx, x + half - r, y, r, h, 0, solid);
+	}
+
+	/** Feines, kontrastarmes Karo (3 px) fuer Deckkraft. */
+	private static void fineChecker(DrawContext ctx, int x, int y, int w, int h) {
+		for (int row = 0; row * 3 < h; row++) {
+			for (int col = 0; col * 3 < w; col++) {
+				if ((row + col) % 2 == 1) {
+					int cx = x + col * 3;
+					int cy = y + row * 3;
+					// Als Flaeche derselben Art wie das Feld darueber - so bleibt
+					// die Reihenfolge sicher (gleiche Arten werden gesammelt).
+					flat(ctx, cx, cy, Math.min(3, x + w - cx), Math.min(3, y + h - cy), 0, 0xFFD9D9D9);
+				}
+			}
+		}
 	}
 
 	private static int inset(int i, int w, int h, int r) {
