@@ -1,6 +1,5 @@
 package com.lumitier.lumilib.client;
 
-import org.lwjgl.glfw.GLFW;
 import com.lumitier.lumilib.LumiLib;
 import com.lumitier.lumilib.api.LumiLibApi;
 import com.lumitier.lumilib.api.LumiMod;
@@ -74,7 +73,7 @@ public class LumiLibClient implements ClientModInitializer {
 			MOD_KEYS.put(e.modId(), KeyMappingHelper.registerKeyMapping(new KeyMapping(
 				"key.lumilib.open." + e.modId(),
 				InputConstants.Type.KEYBOARD,
-				GLFW.GLFW_KEY_UNKNOWN,
+				com.mojang.blaze3d.platform.InputConstants.UNKNOWN.getValue(),
 				CATEGORY)));
 		}
 

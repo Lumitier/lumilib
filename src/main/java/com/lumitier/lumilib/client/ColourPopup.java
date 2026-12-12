@@ -1,6 +1,5 @@
 package com.lumitier.lumilib.client;
 
-import org.lwjgl.glfw.GLFW;
 import com.lumitier.lumilib.LumiLib;
 import com.lumitier.lumilib.api.SettingsPage;
 import net.minecraft.client.gui.Font;
@@ -626,22 +625,22 @@ final class ColourPopup {
 			return false;
 		}
 		int key = input.input();
-		if (key == GLFW.GLFW_KEY_ESCAPE) {
+		if (key == com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE) {
 			cancel();
 			return true;
 		}
-		if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+		if (key == com.mojang.blaze3d.platform.InputConstants.KEY_RETURN || key == com.mojang.blaze3d.platform.InputConstants.KEY_NUMPADENTER) {
 			commit();
 			return true;
 		}
 		if (focus < 0) {
 			return false;
 		}
-		if (key == GLFW.GLFW_KEY_TAB) {
+		if (key == com.mojang.blaze3d.platform.InputConstants.KEY_TAB) {
 			focusField((focus + 1) % 4);
 			return true;
 		}
-		if (key == GLFW.GLFW_KEY_BACKSPACE) {
+		if (key == com.mojang.blaze3d.platform.InputConstants.KEY_BACKSPACE) {
 			if (!edit.isEmpty()) {
 				edit.setLength(edit.length() - 1);
 			}
