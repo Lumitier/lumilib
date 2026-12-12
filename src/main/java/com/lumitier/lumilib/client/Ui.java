@@ -55,14 +55,25 @@ public final class Ui {
 	 * Minecraft kann das ohne Umwege: pro Groesse ein eigener
 	 * TTF-Provider, alle auf dieselbe Schriftdatei.
 	 */
-	public static final FontDescription.Resource SMALL =
+	public static FontDescription.Resource SMALL =
 		new FontDescription.Resource(Identifier.fromNamespaceAndPath(MOD_ID, "ui_small"));
-	public static final FontDescription.Resource REGULAR =
+	public static FontDescription.Resource REGULAR =
 		new FontDescription.Resource(Identifier.fromNamespaceAndPath(MOD_ID, "ui"));
-	public static final FontDescription.Resource BOLD =
+	public static FontDescription.Resource BOLD =
 		new FontDescription.Resource(Identifier.fromNamespaceAndPath(MOD_ID, "ui_bold"));
-	public static final FontDescription.Resource TITLE =
+	public static FontDescription.Resource TITLE =
 		new FontDescription.Resource(Identifier.fromNamespaceAndPath(MOD_ID, "ui_title"));
+
+	/**
+	 * Schriftfamilie wechseln (siehe Fonts). suffix "" = Poppins, sonst
+	 * "_inter" usw. - die Schriftdateien heissen ui{suffix}.json.
+	 */
+	public static void setFamily(String suffix) {
+		SMALL = new FontDescription.Resource(Identifier.fromNamespaceAndPath(MOD_ID, "ui_small" + suffix));
+		REGULAR = new FontDescription.Resource(Identifier.fromNamespaceAndPath(MOD_ID, "ui" + suffix));
+		BOLD = new FontDescription.Resource(Identifier.fromNamespaceAndPath(MOD_ID, "ui_bold" + suffix));
+		TITLE = new FontDescription.Resource(Identifier.fromNamespaceAndPath(MOD_ID, "ui_title" + suffix));
+	}
 
 	/** Zeichenkette in der Oberflaechenschrift. */
 	public static Component text(String s) {

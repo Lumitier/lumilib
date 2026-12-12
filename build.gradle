@@ -61,6 +61,12 @@ processResources {
 	filesMatching("META-INF/neoforge.mods.toml") {
 		expand "version": project.version
 	}
+
+	// "Was ist neu" im Spiel: dieselben Release Notes wie auf GitHub.
+	from("RELEASE_NOTES.md") {
+		into("assets/lumilib")
+		rename { "whats_new.md" }
+	}
 	exclude "assets/lumilib/textures/gui/sprites/mod_lumilib.png"
 	exclude "assets/lumilib/textures/gui/sprites/mod_lumilib.png.mcmeta"
 	exclude "assets/lumilib/textures/gui/sprites/bevel_lg_dark.png"
@@ -78,7 +84,10 @@ jar {
 	from("LICENSE") { rename { "${it}_lumilib" } }
 	from("NOTICE") { rename { "${it}_lumilib" } }
 	from("LICENSE-sounds.txt")
-	from("LICENSE-Geist.txt")
+	from("LICENSE-Poppins.txt")
+	from("LICENSE-Archivo.txt")
+	from("LICENSE-Inter.txt")
+	from("LICENSE-Nunito.txt")
 }
 
 publishing {

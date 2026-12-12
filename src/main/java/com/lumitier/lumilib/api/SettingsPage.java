@@ -311,6 +311,22 @@ public final class SettingsPage {
 	                     IntSupplier getter, IntConsumer setter)
 		implements Row {
 
+		private static final java.util.Set<Colour> OPAQUE =
+			java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
+
+		/**
+		 * Markiert die Farbe als immer deckend: Der Waehler zeigt dann
+		 * keinen Deckkraftbalken und der Hexwert nur #RRGGBB.
+		 */
+		public Colour opaque() {
+			OPAQUE.add(this);
+			return this;
+		}
+
+		public static boolean isOpaque(Colour c) {
+			return OPAQUE.contains(c);
+		}
+
 		/** Die vier Kanaele als gewoehnliche Regler. */
 		public List<Slider> channels() {
 			return List.of(

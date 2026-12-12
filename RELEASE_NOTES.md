@@ -1,0 +1,28 @@
+**Test version.** Works in our automatic tests (Fabric 1.21.11, real client), but has not been played long enough to be called stable. Please report anything that looks wrong on Discord or as a GitHub issue.
+
+### New LumiLib menu
+- **Top bar** with the pages Mods, Favorites, Updates and Settings, a search field (Ctrl K), your account and a close button.
+- **Sidebar with all your mods**, one click opens a mod's settings. Collapse it to icons with the button top left; hovering an icon shows the name. LumiLib remembers whether it was open.
+- Every mod is a **card**: icon, name, one line of description, version, category and whether it is linked to LumiLib.
+- **Favorites**: click the heart on a card. The Favorites page lists only those.
+- **Categories** as pills above the cards (All, Library, Visuals, Utility, Server, Other; empty ones are hidden) and **sorting** on the right: Recommended, Name A to Z, Name Z to A.
+- **Status line** at the bottom: account, Minecraft version, how many mods are linked, and a link to lumitier.dev.
+- Settings and update pages use the same look and are drawn a size larger, so they match the cards.
+- **Light mode** for the whole menu (Settings, Appearance, Dark Theme off).
+- **New colour picker**: large colour field, hue bar, type HEX or R/G/B, before/after, suggestions and your recently used colours, Apply and Cancel (Escape cancels, Enter applies). Used for the accent colour and every colour option in mods built on LumiLib.
+- **Font choice**: Poppins, Inter or Nunito. All three are under the SIL Open Font License and may be shipped with the mod.
+- **Settings button** (gear) in the top bar opens the LumiLib settings directly.
+- Cleaner setting cards: more room, inset dividers, the same card look as the overview.
+- **Search finds settings**: Ctrl K now also lists matching options of every mod; a click jumps to the option and highlights it.
+- **Share settings**: export all LumiLib settings as a code to the clipboard, import a friend's code (Settings, Sharing & server profiles).
+- **Server profiles**: save your settings for the server you are on; they are loaded when you join it and your normal settings come back when you leave.
+- **History**: the History page lists every change of this session with Undo.
+- **What's new** window after an update (also under "What's new" in the sidebar).
+- **Keyboard**: arrow keys pick a card, Enter opens it, arrow down leaves the search field. Every installed Lumitier mod has its own key under Controls that opens its settings directly (unbound by default).
+- **Updates page connected to lumitier.dev**: available updates, new Lumitier mods you don't have yet, and the changelogs of every mod to expand. Only one file is downloaded, nothing is sent; can be turned off in the settings.
+- Sharper text: LumiLib now renders its menu at whole-pixel sizes. Poppins throughout.
+- Choice fields are wider and step back when you click the left arrow.
+- The menu fonts now include typographic quotes, bullets, degree, euro and common accented letters.
+- Fixes: buttons, tooltips and the colour picker measure text in the font they draw it with; pasted share codes are size-limited.
+
+Works with all current Lumitier mods (2.0.0 and newer). Fabric 1.21.11 only for now; the NeoForge and other Minecraft versions keep LumiLib 2.3.0 until the next port.
