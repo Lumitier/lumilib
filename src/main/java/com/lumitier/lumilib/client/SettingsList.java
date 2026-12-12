@@ -520,6 +520,15 @@ final class SettingsList {
 	// Zeichnen
 	// ------------------------------------------------------------------
 
+	private static String flashLabel;
+	private static long flashUntil;
+
+	/** Zeile mit diesem Namen kurz hervorheben (Sprung aus der Suche). */
+	static void flash(String label) {
+		flashLabel = label;
+		flashUntil = System.currentTimeMillis() + 1800L;
+	}
+
 	static void render(GuiGraphics ctx, Font tr, SettingsPage page,
 	                   int x, int y, int w, int mouseX, int mouseY, String query) {
 		walk(page, x, y, w, query,
@@ -545,7 +554,7 @@ final class SettingsList {
 						|| rows.get(i + 1) instanceof SettingsPage.Note) {
 						continue;
 					}
-					Draw.hLine(ctx, gx, dy, gw, Theme.DIVIDER);
+					Draw.hLine(ctx, gx + Metrics.SET_INSET, dy, gw - Metrics.SET_INSET * 2, Theme.DIVIDER);
 				}
 			},
 			(row, rx, ry, rw, rh) ->
@@ -566,6 +575,14 @@ final class SettingsList {
 
 		boolean hover = Draw.inside(mouseX, mouseY, x, y, w, h);
 		boolean slot = effective(page).canResetAny();
+
+		// Ziel der globalen Suche: kurz in Akzentfarbe hinterlegt.
+		if (flashLabel != null && System.currentTimeMillis() < flashUntil
+			&& flashLabel.equals(row.label().getString())) {
+			float t = (flashUntil - System.currentTimeMillis()) / 1800.0F;
+			int a = Math.round(0x40 * Math.min(1.0F, t * 1.5F));
+			Surface.row(ctx, x + 1, y + 1, w - 2, h - 2, (a << 24) | (Theme.TOGGLE_ON & 0xFFFFFF));
+		}
 		int right = controlRight(page, x, w);
 
 		// Hover nur bei Zeilen, die als GANZES ein Knopf sind. Bei einem
@@ -741,8 +758,8 @@ final class SettingsList {
 	 * halb durchsichtige Farbe genauso aus wie eine helle deckende -
 	 * und gerade die Deckkraft will man hier einstellen koennen.
 	 */
-	/** Breite des Auswahlfelds rechts. Passt "Game language" in kleiner Schrift. */
-	private static final int CHOICE_W = 96;
+	/** Breite des Auswahlfelds rechts. Passt "Spielsprache"/"Game language" in kleiner Schrift. */
+	private static final int CHOICE_W = 124;
 
 	/**
 	 * Auswahlfeld: Rahmen wie ein Eingabefeld, darin der aktuelle Wert,
@@ -787,7 +804,9 @@ final class SettingsList {
 		Draw.roundedRect(ctx, sx, sy, sw, sh, 3, argb);
 		Draw.roundedOutline(ctx, sx, sy, sw, sh, 3, Theme.FIELD_EDGE);
 
-		String hex = String.format("#%08X", argb);
+		String hex = (argb >>> 24) == 0xFF
+			? String.format("#%06X", argb & 0xFFFFFF)
+			: String.format("#%08X", argb);
 		Ui.drawCenteredIn(ctx, tr, Ui.small(hex),
 			sx - 6 - Ui.widthSmall(tr, hex), y, h,
 			Ui.SMALL_H, Ui.SMALL_D, Ui.TOP_SMALL, Theme.TEXT_FAINT);
@@ -844,6 +863,8 @@ final class SettingsList {
 		int knobX = tx + r + (int) Math.round(usable * s.fraction());
 		Draw.roundedRect(ctx, tx, ty, knobX - tx, Metrics.SLIDER_TRACK,
 			Metrics.SLIDER_TRACK / 2, Theme.TOGGLE_ON);
+		// Im hellen Modus ist der weisse Knopf auf hellem Grund sonst unsichtbar.
+		Draw.dot(ctx, knobX, y + h / 2 + 1, r + 1, Theme.isDark() ? 0x55000000 : 0x33000000);
 		Draw.dot(ctx, knobX, y + h / 2, r, Theme.TOGGLE_KNOB);
 
 		String value = format(s);
@@ -997,7 +1018,9 @@ final class SettingsList {
 		} else if (h.row() instanceof SettingsPage.Action a) {
 			a.onClick().run();
 		} else if (h.row() instanceof SettingsPage.Choice ch) {
-			ch.step(1);
+			// Linkes Drittel blaettert zurueck - dort sitzt der Pfeil nach links.
+			boolean back = mx >= h.right() - CHOICE_W && mx < h.right() - CHOICE_W * 2 / 3;
+			ch.step(back ? -1 : 1);
 		} else if (h.row() instanceof SettingsPage.Slider s) {
 			setFromMouse(s, h, mx);
 		} else if (h.row() instanceof SettingsPage.ListRow l) {

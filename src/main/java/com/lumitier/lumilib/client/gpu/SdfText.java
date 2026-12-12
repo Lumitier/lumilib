@@ -42,6 +42,8 @@ public final class SdfText {
 	private static boolean broken;
 	private static SdfFont regular;
 	private static SdfFont bold;
+	/** Anzeigeschrift fuer Wortmarken (Archivo ExtraBold, expanded), nur Grundzeichen. */
+	private static SdfFont display;
 	private static boolean fontsTried;
 
 	/**
@@ -93,14 +95,46 @@ public final class SdfText {
 			return;
 		}
 		fontsTried = true;
-		regular = SdfFont.load("regular");
-		bold = SdfFont.load("bold");
+		regular = SdfFont.load("regular" + family);
+		bold = SdfFont.load("bold" + family);
+		if (regular == null || bold == null) {
+			regular = SdfFont.load("regular");
+			bold = SdfFont.load("bold");
+		}
+		display = SdfFont.load("display");
+	}
+
+	/** Gewaehlte Familie als Dateizusatz ("" = Poppins, "_inter" ...). */
+	private static String family = "";
+
+	/**
+	 * Schriftfamilie wechseln. Vor dem ersten Zeichnen wird nur gemerkt
+	 * (die Ressourcen sind beim Spielstart noch nicht geladen); danach
+	 * sofort neu geladen. Fehlt ein Atlas, bleibt der bisherige stehen.
+	 */
+	public static void setFamily(String suffix) {
+		family = suffix == null ? "" : suffix;
+		if (!fontsTried) {
+			return;
+		}
+		SdfFont r = SdfFont.load("regular" + family);
+		SdfFont b = SdfFont.load("bold" + family);
+		if (r != null && b != null) {
+			regular = r;
+			bold = b;
+		}
 	}
 
 	/** Der passende Schnitt, oder null wenn nicht ladbar. */
 	public static SdfFont font(boolean boldWeight) {
 		loadFonts();
 		return boldWeight ? bold : regular;
+	}
+
+	/** Die Anzeigeschrift fuer Wortmarken, oder null. */
+	public static SdfFont display() {
+		loadFonts();
+		return display;
 	}
 
 	/** True, wenn ueber das Abstandsfeld gezeichnet werden kann. */
@@ -123,11 +157,16 @@ public final class SdfText {
 	 */
 	public static boolean drawTop(GuiGraphics ctx, String s, float x, float top,
 	                              float px, int argb, boolean boldWeight) {
+		return drawTop(ctx, s, x, top, px, argb, font(boldWeight));
+	}
+
+	/** Wie oben, mit ausdruecklich gewaehlter Schrift. */
+	public static boolean drawTop(GuiGraphics ctx, String s, float x, float top,
+	                              float px, int argb, SdfFont f) {
 		if (s == null || s.isEmpty()) {
 			return true;
 		}
 		RenderPipeline p = pipeline();
-		SdfFont f = font(boldWeight);
 		if (p == null || f == null) {
 			return false;
 		}

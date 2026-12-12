@@ -75,6 +75,23 @@ public final class LumiCatalog {
 			"https://lumitier.dev/mods/xporbtweaks")
 	);
 
+	/** Reiter im LumiLib-Menue, in dieser Reihenfolge. "other" fuer fremde Mods. */
+	public static final List<String> CATEGORIES = List.of("library", "visuals", "utility", "server", "other");
+
+	/**
+	 * Kategorie einer Mod fuer die Reiter im LumiLib-Menue - dieselbe
+	 * Einteilung wie auf lumitier.dev. Fremde Mods landen unter "other".
+	 */
+	public static String category(String modId) {
+		return switch (modId) {
+			case "lumilib" -> "library";
+			case "xporbtweaks", "shadowtweaks", "perpetualsnow", "itemdroptweaks" -> "visuals";
+			case "ipaddresshider", "resourcepackstudio" -> "utility";
+			case "lumilibcontrol", "lumilibcontrolplugin" -> "server";
+			default -> "other";
+		};
+	}
+
 	/**
 	 * Platz einer Mod in der Liste, oder eine grosse Zahl fuer Fremde.
 	 *

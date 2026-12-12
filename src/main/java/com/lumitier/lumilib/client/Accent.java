@@ -26,8 +26,35 @@ public final class Accent {
 	}
 
 	/** Setzt die gespeicherte Wahl in Theme um. */
-	public static void apply() {
+	/** Die eingestellte Farbe als 0xRRGGBB (Standard: das Blau der Palette). */
+	public static int current() {
+		if (LumiLib.cfg.accentColor >= 0) {
+			return LumiLib.cfg.accentColor & 0xFFFFFF;
+		}
 		int i = Math.max(0, Math.min(RGB.length - 1, LumiLib.cfg.accentPreset));
-		Theme.setAccent(RGB[i]);
+		return RGB[i] != 0 ? RGB[i] : (Theme.defaultAccent() & 0xFFFFFF);
+	}
+
+	public static void set(int argb) {
+		// Die Grundfarbe nicht festschreiben - sonst bliebe beim Wechsel
+		// auf hell das dunkle Blau stehen statt des hellen.
+		int rgb = argb & 0xFFFFFF;
+		LumiLib.cfg.accentColor = rgb == (Theme.defaultAccent() & 0xFFFFFF) ? -1 : rgb;
+		apply();
+	}
+
+	public static void reset() {
+		LumiLib.cfg.accentColor = -1;
+		LumiLib.cfg.accentPreset = 0;
+		apply();
+	}
+
+	public static boolean isDefault() {
+		return current() == (Theme.defaultAccent() & 0xFFFFFF);
+	}
+
+	public static void apply() {
+		int c = current();
+		Theme.setAccent(c == (Theme.defaultAccent() & 0xFFFFFF) ? 0 : c);
 	}
 }

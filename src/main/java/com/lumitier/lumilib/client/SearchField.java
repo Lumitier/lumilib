@@ -1,6 +1,5 @@
 package com.lumitier.lumilib.client;
 
-import com.lumitier.lumilib.client.gpu.SdfText;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.input.CharacterEvent;
@@ -50,6 +49,12 @@ public final class SearchField {
 	public void clear() {
 		text.setLength(0);
 		cursor = 0;
+	}
+
+	public void setText(String value) {
+		text.setLength(0);
+		text.append(value == null ? "" : value);
+		cursor = text.length();
 	}
 
 	/**
