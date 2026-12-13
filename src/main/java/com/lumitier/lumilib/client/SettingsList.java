@@ -314,6 +314,40 @@ final class SettingsList {
 	private static final Identifier NOTE_SIGN =
 		Identifier.fromNamespaceAndPath(com.lumitier.lumilib.LumiLib.MOD_ID, "info");
 
+	@org.jetbrains.annotations.Nullable
+	private static String tip;
+	private static int tipX, tipY;
+
+	/**
+	 * Den Tooltip des Hinweises unter der Maus zeichnen - nach der Liste und
+	 * ausserhalb ihres Schnittfensters, damit er ueber allem liegt.
+	 * maxX: rechte Grenze, an der er umbricht bzw. nach links ausweicht.
+	 */
+	static void renderTip(GuiGraphicsExtractor ctx, Font tr, int maxX) {
+		if (tip == null) {
+			return;
+		}
+		String t = tip;
+		tip = null;
+		ctx.nextStratum();
+		int maxW = 260;
+		java.util.List<String> lines = Ui.wrap(tr, t, maxW - 20);
+		int w = 0;
+		for (String l : lines) {
+			w = Math.max(w, Ui.width(tr, l));
+		}
+		w += 20;
+		int lead = 13;
+		int h = 14 + Ui.BODY_H + Ui.BODY_D + (lines.size() - 1) * lead;
+		int x = Math.max(4, Math.min(maxX - 4 - w, tipX - w / 2));
+		flat(ctx, x - 1, tipY - 1, w + 2, h + 2, 8, LumiHubScreen.pal(0xFF2F353F));
+		flat(ctx, x, tipY, w, h, 7, LumiHubScreen.pal(0xFF22262E));
+		for (int i = 0; i < lines.size(); i++) {
+			Ui.drawTop(ctx, tr, Ui.text(lines.get(i)), x + 10, tipY + 7 + i * lead, Ui.TOP_BODY,
+				LumiHubScreen.pal(0xFFE6E9EF));
+		}
+	}
+
 	private static java.util.List<String> noteLines(SettingsPage.Note n, int w) {
 		Font tr = Minecraft.getInstance().font;
 		java.util.List<String> out = new java.util.ArrayList<>(
@@ -340,7 +374,9 @@ final class SettingsList {
 	private static void drawNote(GuiGraphicsExtractor ctx, Font tr,
 	                             SettingsPage.Note n, int x, int y, int w, int h) {
 		int colour = n.warning() ? Theme.WARN : Theme.TEXT_MUTED;
-		Draw.roundedRect(ctx, x, y, w, h, 6, (0x24 << 24) | (colour & 0xFFFFFF));
+		// Mit Luft rundherum, mittig in der Gruppe: Bis an den Rand
+		// gezogen stiess die Toenung gegen die Kante der Gruppe.
+		flat(ctx, x + 5, y + 4, w - 10, h - 8, 7, (0x24 << 24) | (colour & 0xFFFFFF));
 
 		java.util.List<String> lines = noteLines(n, w);
 
@@ -586,6 +622,14 @@ final class SettingsList {
 	                            int x, int y, int w, int h, int mouseX, int mouseY) {
 		if (row instanceof SettingsPage.Note n) {
 			drawNote(ctx, tr, n, x, y, w, h);
+			// Hat der Hinweis eine Erklaerung, kommt sie als Tooltip beim
+			// Drueberfahren - statt als zweiter Textblock, der die Seite
+			// unruhig macht.
+			if (n.description() != null && Draw.inside(mouseX, mouseY, x, y, w, h)) {
+				tip = n.description().getString();
+				tipX = mouseX;
+				tipY = y + h + 4;
+			}
 			return;
 		}
 		if (row instanceof SettingsPage.ListRow l) {
