@@ -1659,6 +1659,21 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		return w >= 0.0F ? w : this.font.width(str);
 	}
 
+	/** Leerraum hinter dem letzten Zeichen (Vorschub minus sichtbare Breite). */
+	private float inkTrail(String str, float px) {
+		com.lumitier.lumilib.client.gpu.SdfFont f = com.lumitier.lumilib.client.gpu.SdfText.font(false);
+		if (f == null || str.isEmpty()) {
+			return 0.0F;
+		}
+		com.lumitier.lumilib.client.gpu.SdfFont.Glyph g = f.glyph(str.charAt(str.length() - 1));
+		if (g == null) {
+			return 0.0F;
+		}
+		float sc = f.scale(px);
+		// Der Kasten im Atlas traegt rechts den Rand des Abstandsfeldes mit.
+		return Math.max(0.0F, (g.adv - g.bx - g.w) * sc + f.inkTopOffset(px));
+	}
+
 	private float capH(float px, boolean bold) {
 		com.lumitier.lumilib.client.gpu.SdfFont f = com.lumitier.lumilib.client.gpu.SdfText.font(bold);
 		return f == null ? 7.0F : f.capHeight(px);
@@ -1976,14 +1991,26 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		txtMid(ctx, "LumiLib", lx + ls + 11 * k, mid, bpx, P(C_TEXT), true);
 		float x = lx + ls + 11 * k + txtW("LumiLib", bpx, true) + 30 * k;
 
-		// Seiten
+		// Seiten: mittig in der Kopfleiste. Passen sie da nicht hin, ohne
+		// Marke oder Suche zu beruehren, rutschen sie so weit wie noetig.
+		int favCount = pinnedCount();
+		int updCount = updateCount() + feedUpdateCount();
+		float tabsW = navTabW("lumilib.nav.mods", HubEntry.all().size()) + navTabW("lumilib.nav.favorites", favCount)
+			+ navTabW("lumilib.nav.updates", updCount) + navTabW("lumilib.nav.settings", 0)
+			+ navTabW("lumilib.nav.history", 0) + 4 * 4 * k;
+		// Rechte Grenze: Zahnrad links von Konto und Schliessen, davor die kleinste Suche.
+		int gearX = px + pw - s(20) - s(34) - s(12) - s(34) - s(10) - s(34);
+		float maxStart = gearX - s(14) - s(160) - s(20) - tabsW;
+		float centred = px + pw / 2.0F - tabsW / 2.0F;
+		x = Math.max(x, Math.min(centred, maxStart));
+
 		boolean ov = onOverview();
 		x = navTab(ctx, x, "grid", "lumilib.nav.mods", HubEntry.all().size(), ov && !favView, "mods", mouseX, mouseY);
-		x = navTab(ctx, x, "heart", "lumilib.nav.favorites", pinnedCount(), ov && favView, "favorites", mouseX, mouseY);
-		x = navTab(ctx, x, "download", "lumilib.nav.updates", updateCount() + feedUpdateCount(), showUpdates,
+		x = navTab(ctx, x, "heart", "lumilib.nav.favorites", favCount, ov && favView, "favorites", mouseX, mouseY);
+		x = navTab(ctx, x, "download", "lumilib.nav.updates", updCount, showUpdates,
 			"updates", mouseX, mouseY);
 		x = navTab(ctx, x, "settings", "lumilib.nav.settings", 0, "lumilib".equals(selectedId), "settings", mouseX, mouseY);
-		navTab(ctx, x, "history", "lumilib.nav.history", 0, showHistory, "history", mouseX, mouseY);
+		x = navTab(ctx, x, "history", "lumilib.nav.history", 0, showHistory, "history", mouseX, mouseY);
 
 		// Rechts: Schliessen, Konto, Suche
 		int cb = s(34);
@@ -2077,6 +2104,13 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		this.navHits.add(new NavHit(filterX, filterY, filterW, filterH, "search"));
 	}
 
+	/** Breite eines Seitenreiters - dieselbe Rechnung wie beim Zeichnen. */
+	private float navTabW(String key, int count) {
+		String label = Component.translatable(key).getString();
+		float cw0 = count > 0 ? txtW(Integer.toString(count), 11.5F * k, false) + 14 * k : 0;
+		return 14 * k + 17 * k + 9 * k + txtW(label, 14.5F * k, false) + (count > 0 ? 9 * k + cw0 : 0) + 14 * k;
+	}
+
 	/** Ein Seitenreiter in der Kopfleiste; gibt das naechste x zurueck. */
 	private float navTab(GuiGraphicsExtractor ctx, float x, String iconName, String key, int count, boolean on,
 	                     String action, int mouseX, int mouseY) {
@@ -2107,7 +2141,13 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 			txtMid(ctx, c, bx + 7 * k, mid, cpx, on ? (Theme.isDark() ? 0xFFFFFFFF : ocAccent()) : P(0xFFAAB1BD), false);
 		}
 		if (on) {
-			ctx.fill(ix + s(12), py + topH - s(3), ix + iw - s(12), py + topH, ocAccent());
+			// Links und rechts gleich weit ueber den Inhalt (Symbol bis
+			// letzter Buchstabe bzw. Zahl), gemessen an der sichtbaren Schrift.
+			float left = x + 14 * k;
+			float right = x + w - 14 * k - (c != null ? 0.0F : inkTrail(label, lpx));
+			float over0 = 5 * k;
+			rrect(ctx, Math.round(left - over0), py + topH - s(3), Math.round(right - left + 2 * over0), s(3), s(1),
+				ocAccent());
 		}
 		this.navHits.add(new NavHit(ix, py, iw, topH, action));
 		return x + w + 4 * k;
@@ -2812,6 +2852,9 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		// AUSSERHALB des Schnittfensters: Der Farbwaehler liegt ueber der
 		// Seite und soll ueber deren Rand hinausragen duerfen. Innerhalb
 		// waere er an derselben Kante abgeschnitten wie die Liste.
+		// Mitrollen: Der Waehler haengt an seiner Zeile, nicht am Fenster.
+		SettingsList.renderTip(ctx, this.font, cx + bodyW);
+		ColourPopup.follow(this.pageListY, listTop, listBottom);
 		ColourPopup.render(ctx, this.font, mouseX, mouseY);
 	}
 
@@ -3464,6 +3507,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 			// Farbfelds, und die ist um den Knopf nach links gerueckt.
 			if (h != null && !h.reset() && h.row() instanceof SettingsPage.Colour c) {
 				// Grenzen: das LumiLib-Fenster, umgerechnet in die Koordinaten der Seite.
+				ColourPopup.anchor(this.pageListY);
 				ColourPopup.openAt(c, h.right(), h.y() + h.h(), h.y(),
 					(int) Math.ceil(toPX(this.px)), (int) Math.ceil(toPY(this.py)),
 					(int) Math.floor(toPX(this.px + this.pw)), (int) Math.floor(toPY(this.py + this.ph)));
