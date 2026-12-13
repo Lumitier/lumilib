@@ -230,8 +230,17 @@ final class ColourPopup {
 		return (opaque ? hueY() + BAR_H : alphaY() + BAR_H) + 14;
 	}
 
+	/** Zweite Zeile: R, G, B. */
+	private static int rgbY() {
+		return fieldsY() + FIELD_H + 6;
+	}
+
+	private static int fieldY(int i) {
+		return i == 0 ? fieldsY() : rgbY();
+	}
+
 	private static int presetsY() {
-		return fieldsY() + FIELD_H + 14 + LABEL_H + 7;
+		return rgbY() + FIELD_H + 14 + LABEL_H + 7;
 	}
 
 	private static boolean hasRecent() {
@@ -255,16 +264,17 @@ final class ColourPopup {
 	 * zum rechten Rand (frueher ragte B ein paar Pixel darueber hinaus).
 	 */
 	private static int[] fieldX(int i) {
-		int x = px + PAD + CHIP_W + 6;
-		int right = px + PAD + IW;
-		int rgbW = 40;
-		int gap = 6;
-		int hexW = right - x - 3 * rgbW - 3 * gap;
+		int x = px + PAD;
 		if (i == 0) {
-			return new int[] { x, hexW };
+			// Oben: Vorschau, daneben HEX ueber den Rest der Breite.
+			int hx = x + CHIP_W + 6;
+			return new int[] { hx, IW - CHIP_W - 6 };
 		}
-		int fx = x + hexW + gap + (i - 1) * (rgbW + gap);
-		return new int[] { fx, rgbW };
+		// Darunter: R, G, B gleich breit, zusammen genau so breit wie das Feld.
+		int gap = 6;
+		int w = (IW - 2 * gap) / 3;
+		int fx = x + (i - 1) * (w + gap);
+		return new int[] { fx, i == 3 ? x + IW - fx : w };
 	}
 
 	/** Gleichmaessig ueber die ganze Breite verteilt. */
@@ -354,24 +364,25 @@ final class ColourPopup {
 			Integer.toString((rgb >> 8) & 0xFF),
 			Integer.toString(rgb & 0xFF)
 		};
-		int textTop = fy + (FIELD_H - Ui.BODY_H) / 2;
 		for (int i = 0; i < 4; i++) {
 			int[] f = fieldX(i);
+			int fyi = fieldY(i);
+			int textTop = fyi + (FIELD_H - Ui.BODY_H) / 2;
 			boolean on = focus == i;
-			boolean over = Draw.inside(mouseX, mouseY, f[0], fy, f[1], FIELD_H);
-			flat(ctx, f[0], fy, f[1], FIELD_H, R_CTRL, on ? Theme.TOGGLE_ON : (over ? pal(0xFF3A414D) : fieldLine));
-			flat(ctx, f[0] + 1, fy + 1, f[1] - 2, FIELD_H - 2, R_CTRL - 1, field);
+			boolean over = Draw.inside(mouseX, mouseY, f[0], fyi, f[1], FIELD_H);
+			flat(ctx, f[0], fyi, f[1], FIELD_H, R_CTRL, on ? Theme.TOGGLE_ON : (over ? pal(0xFF3A414D) : fieldLine));
+			flat(ctx, f[0] + 1, fyi + 1, f[1] - 2, FIELD_H - 2, R_CTRL - 1, field);
 			int lw = Ui.width(tr, labels[i]);
-			Ui.drawTop(ctx, tr, Ui.text(labels[i]), f[0] + 8, textTop, Ui.TOP_BODY, faint);
+			Ui.drawTop(ctx, tr, Ui.text(labels[i]), f[0] + (i == 0 ? 8 : 10), textTop, Ui.TOP_BODY, faint);
 			String v = on ? edit.toString() : values[i];
 			int tw = Ui.width(tr, v);
 			// HEX links nach dem #, Zahlen rechtsbuendig: so stehen die
 			// Ziffern von R, G und B sauber untereinander.
-			int tx = i == 0 ? f[0] + 8 + lw + 2 : f[0] + f[1] - 8 - tw;
+			int tx = i == 0 ? f[0] + 8 + lw + 3 : f[0] + f[1] - 10 - tw;
 			Ui.drawTop(ctx, tr, Ui.text(v), tx, textTop, Ui.TOP_BODY, text);
 			if (on && (System.currentTimeMillis() / 530L) % 2L == 0L) {
 				int cx = tx + tw + 1;
-				ctx.fill(cx, fy + 7, cx + 1, fy + FIELD_H - 7, text);
+				ctx.fill(cx, fyi + 7, cx + 1, fyi + FIELD_H - 7, text);
 			}
 		}
 
@@ -663,7 +674,7 @@ final class ColourPopup {
 		int fy = fieldsY();
 		for (int i = 0; i < 4; i++) {
 			int[] f = fieldX(i);
-			if (Draw.inside(mx, my, f[0], fy, f[1], FIELD_H)) {
+			if (Draw.inside(mx, my, f[0], fieldY(i), f[1], FIELD_H)) {
 				focusField(i);
 				return true;
 			}
