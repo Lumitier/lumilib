@@ -2860,6 +2860,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		// Seite und soll ueber deren Rand hinausragen duerfen. Innerhalb
 		// waere er an derselben Kante abgeschnitten wie die Liste.
 		// Mitrollen: Der Waehler haengt an seiner Zeile, nicht am Fenster.
+		SettingsList.renderTip(ctx, this.textRenderer, cx + bodyW);
 		ColourPopup.follow(this.pageListY, listTop, listBottom);
 		ColourPopup.render(ctx, this.textRenderer, mouseX, mouseY);
 	}
