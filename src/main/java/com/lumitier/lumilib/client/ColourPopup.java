@@ -4,6 +4,9 @@ import com.lumitier.lumilib.LumiLib;
 import com.lumitier.lumilib.api.SettingsPage;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import com.mojang.blaze3d.platform.NativeImage;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.resources.Identifier;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
@@ -213,19 +216,29 @@ final class ColourPopup {
 		return buttonsY() + BTN_H + PAD - py;
 	}
 
-	/** x und Breite der vier Tippfelder: HEX, R, G, B. */
+	/**
+	 * x und Breite der vier Tippfelder: HEX, R, G, B. Zusammen genau bis
+	 * zum rechten Rand (frueher ragte B ein paar Pixel darueber hinaus).
+	 */
 	private static int[] fieldX(int i) {
-		int x = px + PAD + 44 + 8;
+		int x = px + PAD + CHIP_W * 2 + 4 + 10;
+		int right = px + PAD + IW;
+		int rgbW = 30;
+		int gap = 4;
+		int hexW = right - x - 3 * rgbW - 2 * gap - 8;
 		if (i == 0) {
-			return new int[] { x, 76 };
+			return new int[] { x, hexW };
 		}
-		int fx = x + 76 + 6 + (i - 1) * (30 + 4);
-		return new int[] { fx, 30 };
+		int fx = x + hexW + 8 + (i - 1) * (rgbW + gap);
+		return new int[] { fx, rgbW };
 	}
 
+	/** Gleichmaessig ueber die ganze Breite verteilt. */
 	private static int swatchX(int i) {
-		return px + PAD + i * (SW + 5);
+		return px + PAD + Math.round(i * (IW - SW) / (float) (PRESETS.length - 1));
 	}
+
+	private static final int CHIP_W = 22;
 
 	// ------------------------------------------------------------------
 	// Zeichnen
@@ -276,18 +289,29 @@ final class ColourPopup {
 		Ui.drawTop(ctx, tr, Ui.bold(open.label().getString()), x, py + PAD, Ui.TOP_BODY, text);
 
 		// Feld
+		ensureTextures();
 		drawArea(ctx, x, areaY());
 		// Farbton, Deckkraft
 		drawHue(ctx, x, hueY());
 		if (!opaque) {
 			drawAlpha(ctx, x, alphaY());
 		}
+		drawKnobs(ctx, x);
 
 		// Vorher | Nachher
 		int fy = fieldsY();
 		// Vorher und Nachher als zwei eigene, glatte Farbfelder.
-		colourChip(ctx, x, fy, 20, FIELD_H, original, fieldLine);
-		colourChip(ctx, x + 24, fy, 20, FIELD_H, current(), fieldLine);
+		colourChip(ctx, x, fy, CHIP_W, FIELD_H, original, fieldLine);
+		colourChip(ctx, x + CHIP_W + 4, fy, CHIP_W, FIELD_H, current(), fieldLine);
+		String[] chipLabels = {
+			Component.translatable("lumilib.picker.before").getString(),
+			Component.translatable("lumilib.picker.after").getString()
+		};
+		for (int i = 0; i < 2; i++) {
+			int cx = x + i * (CHIP_W + 4);
+			Ui.drawTop(ctx, tr, Ui.small(chipLabels[i]),
+				cx + (CHIP_W - Ui.widthSmall(tr, chipLabels[i])) / 2, fy + FIELD_H + 4, Ui.TOP_SMALL, faint);
+		}
 
 		// Tippfelder
 		String[] labels = { "HEX", "R", "G", "B" };
@@ -376,42 +400,121 @@ final class ColourPopup {
 		flat(ctx, x, y, SW, SW, 5, 0xFF000000 | rgb);
 	}
 
-	private static void drawArea(GuiGraphics ctx, int x, int y) {
-		int pure = hsvToRgb(hue, 1.0F, 1.0F);
-		for (int i = 0; i < IW; i++) {
-			float t = i / (float) (IW - 1);
-			int d = inset(i, IW, AREA_H, R);
-			ctx.fill(x + i, y + d, x + i + 1, y + AREA_H - d, 0xFF000000 | lerp(0xFFFFFF, pure, t));
+	// ------------------------------------------------------------------
+	// Feld, Farbton und Deckkraft als kleine Bilder
+	// ------------------------------------------------------------------
+	//
+	// Frueher: 228 einzelne Spalten plus ein Verlauf darueber. In der
+	// vergroesserten Seite liegen die Spalten auf krummen Pixeln - unten
+	// blieb eine gepunktete Linie, und die Ecken waren eckig.
+	// Jetzt ist jeder Teil ein kleines Bild, das mit weichem Filter
+	// gestreckt und mit runden Ecken gezeichnet wird (wie die Mod-Logos).
+	// Saettigung mal Helligkeit ist ein bilinearer Verlauf - den rechnet
+	// der weiche Filter ohnehin exakt nach, 64x64 reicht also.
+
+	private static final int SV_N = 64;
+	private static final int HUE_N = 256;
+	private static final int R_AREA = 8;
+	private static Identifier svTex;
+	private static Identifier hueTex;
+	private static Identifier alphaTex;
+	private static DynamicTexture svImg;
+	private static DynamicTexture alphaImg;
+	private static float svHue = -1.0F;
+	private static int alphaRgb = -1;
+
+	private static Identifier tex(String name, DynamicTexture t) {
+		Identifier id = Identifier.fromNamespaceAndPath(LumiLib.MOD_ID, "picker/" + name);
+		net.minecraft.client.Minecraft.getInstance().getTextureManager().register(id, t);
+		return id;
+	}
+
+	private static void ensureTextures() {
+		if (svTex == null) {
+			svImg = new DynamicTexture(() -> "lumilib/picker/sv", SV_N, SV_N, false);
+			svTex = tex("sv", svImg);
+			DynamicTexture hue = new DynamicTexture(() -> "lumilib/picker/hue", HUE_N, 2, false);
+			NativeImage img = hue.getPixels();
+			for (int i = 0; i < HUE_N; i++) {
+				int c = 0xFF000000 | hsvToRgb(i / (float) (HUE_N - 1) * 359.9F, 1.0F, 1.0F);
+				img.setPixel(i, 0, c);
+				img.setPixel(i, 1, c);
+			}
+			hue.upload();
+			hueTex = tex("hue", hue);
+			alphaImg = new DynamicTexture(() -> "lumilib/picker/alpha", IW, BAR_H, false);
+			alphaTex = tex("alpha", alphaImg);
 		}
-		// Von oben nach unten dunkler: EIN Verlauf statt 128 einzelner
-		// Zeilen. In der vergroesserten Seite liegen die Zeilen auf
-		// krummen Pixeln, und am unteren Rand blieb eine gepunktete Linie.
-		// Die Ecken unten werden auf der dunklen Flaeche nicht sichtbar.
-		ctx.fillGradient(x, y, x + IW, y + AREA_H, 0x00000000, 0xFF000000);
-		int cx = x + Math.round(sat * (IW - 1));
-		int cy = y + Math.round((1.0F - val) * (AREA_H - 1));
-		knob(ctx, cx, cy, 0xFF000000 | hsvToRgb(hue, sat, val));
+		if (svHue != hue) {
+			svHue = hue;
+			int pure = hsvToRgb(hue, 1.0F, 1.0F);
+			NativeImage img = svImg.getPixels();
+			for (int yy = 0; yy < SV_N; yy++) {
+				float v = 1.0F - yy / (float) (SV_N - 1);
+				for (int xx = 0; xx < SV_N; xx++) {
+					int c = lerp(0xFFFFFF, pure, xx / (float) (SV_N - 1));
+					img.setPixel(xx, yy, 0xFF000000 | scale(c, v));
+				}
+			}
+			svImg.upload();
+		}
+		int rgb = hsvToRgb(hue, sat, val);
+		if (!opaque && alphaRgb != rgb) {
+			alphaRgb = rgb;
+			NativeImage img = alphaImg.getPixels();
+			for (int xx = 0; xx < IW; xx++) {
+				float a = xx / (float) (IW - 1);
+				for (int yy = 0; yy < BAR_H; yy++) {
+					int under = ((xx / 4 + yy / 4) % 2 == 0) ? 0xFFFFFF : 0xD0D0D0;
+					img.setPixel(xx, yy, 0xFF000000 | lerp(under, rgb, a));
+				}
+			}
+			alphaImg.upload();
+		}
+	}
+
+	private static int scale(int rgb, float f) {
+		int r = Math.round(((rgb >> 16) & 0xFF) * f);
+		int g = Math.round(((rgb >> 8) & 0xFF) * f);
+		int b = Math.round((rgb & 0xFF) * f);
+		return (r << 16) | (g << 8) | b;
+	}
+
+	/** Bild mit runden Ecken; ohne Shader eckig, aber sauber. */
+	private static void image(GuiGraphics ctx, Identifier id, int x, int y, int w, int h, int r, int texW, int texH) {
+		if (!com.lumitier.lumilib.client.gpu.Sdf.roundedTexture(ctx, id, x, y, w, h, r, 0xFFFFFFFF)) {
+			ctx.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, id, x, y, 0.0F, 0.0F,
+				w, h, texW, texH, texW, texH);
+		}
+	}
+
+	private static void drawArea(GuiGraphics ctx, int x, int y) {
+		image(ctx, svTex, x, y, IW, AREA_H, R_AREA, SV_N, SV_N);
 	}
 
 	private static void drawHue(GuiGraphics ctx, int x, int y) {
-		for (int i = 0; i < IW; i++) {
-			float h = i / (float) (IW - 1) * 360.0F;
-			int d = inset(i, IW, BAR_H, BAR_H / 2);
-			ctx.fill(x + i, y + d, x + i + 1, y + BAR_H - d, 0xFF000000 | hsvToRgb(h, 1.0F, 1.0F));
-		}
-		knob(ctx, x + Math.round(hue / 360.0F * (IW - 1)), y + BAR_H / 2,
-			0xFF000000 | hsvToRgb(hue, 1.0F, 1.0F));
+		image(ctx, hueTex, x, y, IW, BAR_H, BAR_H / 2, HUE_N, 2);
 	}
 
 	private static void drawAlpha(GuiGraphics ctx, int x, int y) {
-		int rgb = hsvToRgb(hue, sat, val);
-		checker(ctx, x, y, IW, BAR_H);
-		for (int i = 0; i < IW; i++) {
-			int a = Math.round(i / (float) (IW - 1) * 255.0F);
-			int d = inset(i, IW, BAR_H, BAR_H / 2);
-			ctx.fill(x + i, y + d, x + i + 1, y + BAR_H - d, (a << 24) | rgb);
+		image(ctx, alphaTex, x, y, IW, BAR_H, BAR_H / 2, IW, BAR_H);
+	}
+
+	/**
+	 * Die Griffe kommen auf eine EIGENE EBENE nach den Bildern: Minecraft
+	 * sortiert Flaechen innerhalb einer Ebene nach Art, ein Griff koennte
+	 * sonst unter dem Feld landen.
+	 */
+	private static void drawKnobs(GuiGraphics ctx, int x) {
+		ctx.nextStratum();
+		int cx = x + Math.round(sat * (IW - 1));
+		int cy = areaY() + Math.round((1.0F - val) * (AREA_H - 1));
+		knob(ctx, cx, cy, 0xFF000000 | hsvToRgb(hue, sat, val));
+		knob(ctx, x + Math.round(hue / 360.0F * (IW - 1)), hueY() + BAR_H / 2,
+			0xFF000000 | hsvToRgb(hue, 1.0F, 1.0F));
+		if (!opaque) {
+			knob(ctx, x + Math.round(alpha / 255.0F * (IW - 1)), alphaY() + BAR_H / 2, current());
 		}
-		knob(ctx, x + Math.round(alpha / 255.0F * (IW - 1)), y + BAR_H / 2, current());
 	}
 
 	/** Runder Griff: weisser Ring mit Schatten, innen die Farbe. */
@@ -472,33 +575,6 @@ final class ColourPopup {
 		}
 	}
 
-	private static int inset(int i, int w, int h, int r) {
-		int rr = Math.min(r, Math.min(w, h) / 2);
-		if (rr <= 0) {
-			return 0;
-		}
-		float dx;
-		if (i < rr) {
-			dx = rr - 0.5F - i;
-		} else if (i >= w - rr) {
-			dx = i - (w - rr) + 0.5F;
-		} else {
-			return 0;
-		}
-		return Math.round(rr - (float) Math.sqrt(Math.max(0.0F, rr * rr - dx * dx)));
-	}
-
-	private static void checker(GuiGraphics ctx, int x, int y, int w, int h) {
-		for (int row = 0; row * 4 < h; row++) {
-			for (int col = 0; col * 4 < w; col++) {
-				int cx = x + col * 4;
-				int cy = y + row * 4;
-				ctx.fill(cx, cy, Math.min(cx + 4, x + w), Math.min(cy + 4, y + h),
-					(row + col) % 2 == 0 ? 0xFFFFFFFF : 0xFFBDBDBD);
-			}
-		}
-	}
-
 	// ------------------------------------------------------------------
 	// Maus
 	// ------------------------------------------------------------------
@@ -537,7 +613,7 @@ final class ColourPopup {
 			}
 		}
 		// Vorher-Haelfte: zurueck auf den alten Wert.
-		if (Draw.inside(mx, my, x, fy, 22, FIELD_H)) {
+		if (Draw.inside(mx, my, x, fy, CHIP_W, FIELD_H)) {
 			focusField(-1);
 			setHsv(original);
 			push();
