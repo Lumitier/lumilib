@@ -337,13 +337,13 @@ final class SettingsList {
 			w = Math.max(w, Ui.width(tr, l));
 		}
 		w += 20;
-		int lead = 13;
-		int h = 14 + Ui.BODY_H + Ui.BODY_D + (lines.size() - 1) * lead;
+		int lead = 17;
+		int h = 16 + Ui.BODY_H + Ui.BODY_D + (lines.size() - 1) * lead;
 		int x = Math.max(4, Math.min(maxX - 4 - w, tipX - w / 2));
 		flat(ctx, x - 1, tipY - 1, w + 2, h + 2, 8, LumiHubScreen.pal(0xFF2F353F));
 		flat(ctx, x, tipY, w, h, 7, LumiHubScreen.pal(0xFF22262E));
 		for (int i = 0; i < lines.size(); i++) {
-			Ui.drawTop(ctx, tr, Ui.text(lines.get(i)), x + 10, tipY + 7 + i * lead, Ui.TOP_BODY,
+			Ui.drawTop(ctx, tr, Ui.text(lines.get(i)), x + 10, tipY + 8 + i * lead, Ui.TOP_BODY,
 				LumiHubScreen.pal(0xFFE6E9EF));
 		}
 	}
