@@ -140,6 +140,8 @@
   "lumilib.picker.cancel": "Cancel",
   "lumilib.picker.presets": "Suggestions",
   "lumilib.picker.recent": "Recent",
+  "lumilib.picker.before": "Old",
+  "lumilib.picker.after": "New",
   "lumilib.picker.compare": "Before / after",
   "lumilib.option.site_feed": "News from lumitier.dev",
   "lumilib.option.site_feed.desc": "Loads versions, new mods and changelogs for the updates page. Only one file is downloaded, nothing is sent.",

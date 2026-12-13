@@ -140,6 +140,8 @@
   "lumilib.picker.cancel": "Abbrechen",
   "lumilib.picker.presets": "Vorschläge",
   "lumilib.picker.recent": "Zuletzt benutzt",
+  "lumilib.picker.before": "Alt",
+  "lumilib.picker.after": "Neu",
   "lumilib.picker.compare": "Vorher / Nachher",
   "lumilib.option.site_feed": "Neuigkeiten von lumitier.dev",
   "lumilib.option.site_feed.desc": "Lädt Versionen, neue Mods und Changelogs für die Update-Seite. Es wird nur eine Datei abgerufen, nichts gesendet.",
