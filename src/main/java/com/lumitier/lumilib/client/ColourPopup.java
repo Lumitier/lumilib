@@ -46,17 +46,18 @@ final class ColourPopup {
 	// Masse (logische Pixel der Seite)
 	// ------------------------------------------------------------------
 
-	private static final int PAD = 12;
-	private static final int IW = 228;
+	private static final int PAD = 14;
+	private static final int IW = 236;
 	static final int W = PAD * 2 + IW;
 	private static final int TITLE_H = 12;
 	private static final int AREA_H = 128;
 	private static final int BAR_H = 10;
-	private static final int FIELD_H = 22;
+	private static final int FIELD_H = 26;
 	private static final int LABEL_H = 7;
 	private static final int SW = 18;
-	private static final int BTN_H = 22;
-	private static final int R = 6;
+	private static final int BTN_H = 26;
+	/** Rundung von Feldern und Knoepfen - wie im Rest von LumiLib. */
+	private static final int R_CTRL = 8;
 
 	/** Vorschlaege: LumiLib-Blau zuerst, dann einmal um den Farbkreis, zuletzt Grau. */
 	private static final int[] PRESETS = {
@@ -112,6 +113,8 @@ final class ColourPopup {
 		alpha = opaque ? 0xFF : (original >>> 24) & 0xFF;
 		setHsv(original);
 
+		ColourPopup.rowTop = rowTop;
+		ColourPopup.rowBottom = rowBottom;
 		px = Math.max(minX + 6, Math.min(maxX - W - 6, rowRight - W));
 		// Hoehe haengt an py (alles relativ dazu), also einmal bei 0 messen.
 		py = 0;
@@ -132,6 +135,37 @@ final class ColourPopup {
 		}
 		H = height();
 		openedAt = Anim.now();
+	}
+
+	private static int anchorY;
+
+	/** Lage der Liste beim Oeffnen merken - davon aus rollt der Waehler mit. */
+	static void anchor(int listY) {
+		anchorY = listY;
+	}
+
+	private static int rowTop, rowBottom;
+
+	/**
+	 * Mitrollen: Hat sich die Liste seit dem Oeffnen verschoben, wandert der
+	 * Waehler um genau so viel mit. Rollt seine Zeile aus dem sichtbaren
+	 * Bereich, geht er zu (und behaelt die Farbe, wie ein Klick daneben).
+	 */
+	static void follow(int listY, int viewTop, int viewBottom) {
+		if (open == null) {
+			return;
+		}
+		int d = listY - anchorY;
+		if (d == 0) {
+			return;
+		}
+		anchorY = listY;
+		py += d;
+		rowTop += d;
+		rowBottom += d;
+		if (rowBottom < viewTop || rowTop > viewBottom) {
+			commit();
+		}
 	}
 
 	/** Klick daneben: behalten (wie Uebernehmen). */
@@ -181,7 +215,7 @@ final class ColourPopup {
 	// ------------------------------------------------------------------
 
 	private static int areaY() {
-		return py + PAD + TITLE_H + 8;
+		return py + PAD + TITLE_H + 10;
 	}
 
 	private static int hueY() {
@@ -197,7 +231,7 @@ final class ColourPopup {
 	}
 
 	private static int presetsY() {
-		return fieldsY() + FIELD_H + 4 + LABEL_H + 12 + LABEL_H + 6;
+		return fieldsY() + FIELD_H + 14 + LABEL_H + 7;
 	}
 
 	private static boolean hasRecent() {
@@ -205,11 +239,11 @@ final class ColourPopup {
 	}
 
 	private static int recentY() {
-		return presetsY() + SW + 10 + LABEL_H + 6;
+		return presetsY() + SW + 12 + LABEL_H + 7;
 	}
 
 	private static int buttonsY() {
-		return (hasRecent() ? recentY() : presetsY()) + SW + 14;
+		return (hasRecent() ? recentY() : presetsY()) + SW + 16;
 	}
 
 	private static int height() {
@@ -221,15 +255,15 @@ final class ColourPopup {
 	 * zum rechten Rand (frueher ragte B ein paar Pixel darueber hinaus).
 	 */
 	private static int[] fieldX(int i) {
-		int x = px + PAD + CHIP_W * 2 + 4 + 10;
+		int x = px + PAD + CHIP_W + 6;
 		int right = px + PAD + IW;
-		int rgbW = 30;
-		int gap = 4;
-		int hexW = right - x - 3 * rgbW - 2 * gap - 8;
+		int rgbW = 40;
+		int gap = 6;
+		int hexW = right - x - 3 * rgbW - 3 * gap;
 		if (i == 0) {
 			return new int[] { x, hexW };
 		}
-		int fx = x + hexW + 8 + (i - 1) * (rgbW + gap);
+		int fx = x + hexW + gap + (i - 1) * (rgbW + gap);
 		return new int[] { fx, rgbW };
 	}
 
@@ -238,7 +272,8 @@ final class ColourPopup {
 		return px + PAD + Math.round(i * (IW - SW) / (float) (PRESETS.length - 1));
 	}
 
-	private static final int CHIP_W = 22;
+	/** Vorschau: links die alte, rechts die neue Farbe in einem Feld. */
+	private static final int CHIP_W = 34;
 
 	// ------------------------------------------------------------------
 	// Zeichnen
@@ -298,23 +333,20 @@ final class ColourPopup {
 		}
 		drawKnobs(ctx, x);
 
-		// Vorher | Nachher
+		// Vorschau: ein Feld, links alt, rechts neu. Ohne Beschriftung
+		// darunter - die kleinen Woerter unter jedem Feld machten die
+		// Zeile unruhig. Was was ist, sagt der Tooltip.
 		int fy = fieldsY();
-		// Vorher und Nachher als zwei eigene, glatte Farbfelder.
-		colourChip(ctx, x, fy, CHIP_W, FIELD_H, original, fieldLine);
-		colourChip(ctx, x + CHIP_W + 4, fy, CHIP_W, FIELD_H, current(), fieldLine);
-		String[] chipLabels = {
-			Component.translatable("lumilib.picker.before").getString(),
-			Component.translatable("lumilib.picker.after").getString()
-		};
-		for (int i = 0; i < 2; i++) {
-			int cx = x + i * (CHIP_W + 4);
-			Ui.drawTop(ctx, tr, Ui.small(chipLabels[i]),
-				cx + (CHIP_W - Ui.widthSmall(tr, chipLabels[i])) / 2, fy + FIELD_H + 4, Ui.TOP_SMALL, faint);
+		previewChip(ctx, x, fy, CHIP_W, FIELD_H, original, current(), fieldLine);
+		if (Draw.inside(mouseX, mouseY, x, fy, CHIP_W, FIELD_H)) {
+			boolean left = mouseX < x + CHIP_W / 2;
+			tip = Component.translatable(left ? "lumilib.picker.before" : "lumilib.picker.after").getString();
+			tipX = mouseX;
+			tipY = fy + FIELD_H + 6;
 		}
 
-		// Tippfelder
-		String[] labels = { "HEX", "R", "G", "B" };
+		// Tippfelder: HEX mit #, R G B mit dem Buchstaben leise vorne
+		String[] labels = { "#", "R", "G", "B" };
 		int rgb = current() & 0xFFFFFF;
 		String[] values = {
 			String.format(Locale.ROOT, "%06X", rgb),
@@ -322,25 +354,25 @@ final class ColourPopup {
 			Integer.toString((rgb >> 8) & 0xFF),
 			Integer.toString(rgb & 0xFF)
 		};
+		int textTop = fy + (FIELD_H - Ui.BODY_H) / 2;
 		for (int i = 0; i < 4; i++) {
 			int[] f = fieldX(i);
 			boolean on = focus == i;
 			boolean over = Draw.inside(mouseX, mouseY, f[0], fy, f[1], FIELD_H);
-			flat(ctx, f[0], fy, f[1], FIELD_H, 6, on ? Theme.TOGGLE_ON : (over ? pal(0xFF3A414D) : fieldLine));
-			flat(ctx, f[0] + 1, fy + 1, f[1] - 2, FIELD_H - 2, 5, field);
+			flat(ctx, f[0], fy, f[1], FIELD_H, R_CTRL, on ? Theme.TOGGLE_ON : (over ? pal(0xFF3A414D) : fieldLine));
+			flat(ctx, f[0] + 1, fy + 1, f[1] - 2, FIELD_H - 2, R_CTRL - 1, field);
+			int lw = Ui.width(tr, labels[i]);
+			Ui.drawTop(ctx, tr, Ui.text(labels[i]), f[0] + 8, textTop, Ui.TOP_BODY, faint);
 			String v = on ? edit.toString() : values[i];
-			String shown = i == 0 ? "#" + v : v;
-			Component tv = Ui.text(shown);
-			int tw = Ui.width(tr, shown);
-			int tx = i == 0 ? f[0] + 7 : f[0] + (f[1] - tw) / 2;
-			Ui.drawTop(ctx, tr, tv, tx, fy + (FIELD_H - Ui.BODY_H) / 2, Ui.TOP_BODY, text);
+			int tw = Ui.width(tr, v);
+			// HEX links nach dem #, Zahlen rechtsbuendig: so stehen die
+			// Ziffern von R, G und B sauber untereinander.
+			int tx = i == 0 ? f[0] + 8 + lw + 2 : f[0] + f[1] - 8 - tw;
+			Ui.drawTop(ctx, tr, Ui.text(v), tx, textTop, Ui.TOP_BODY, text);
 			if (on && (System.currentTimeMillis() / 530L) % 2L == 0L) {
 				int cx = tx + tw + 1;
-				ctx.fill(cx, fy + 5, cx + 1, fy + FIELD_H - 5, text);
+				ctx.fill(cx, fy + 7, cx + 1, fy + FIELD_H - 7, text);
 			}
-			Component lt = Ui.small(labels[i]);
-			int lx = i == 0 ? f[0] + 2 : f[0] + (f[1] - Ui.widthSmall(tr, labels[i])) / 2;
-			Ui.drawTop(ctx, tr, lt, lx, fy + FIELD_H + 4, Ui.TOP_SMALL, faint);
 		}
 
 		// Vorschlaege
@@ -367,26 +399,38 @@ final class ColourPopup {
 		int[] cancel = cancelButton(tr);
 		boolean overA = Draw.inside(mouseX, mouseY, apply[0], by, apply[1], BTN_H);
 		boolean overC = Draw.inside(mouseX, mouseY, cancel[0], by, cancel[1], BTN_H);
-		flat(ctx, cancel[0], by, cancel[1], BTN_H, 7, overC ? pal(0xFF3A414D) : fieldLine);
-		flat(ctx, cancel[0] + 1, by + 1, cancel[1] - 2, BTN_H - 2, 6, overC ? pal(0xFF22272F) : field);
+		flat(ctx, cancel[0], by, cancel[1], BTN_H, R_CTRL, overC ? pal(0xFF2A303A) : pal(0xFF22262E));
 		Component ct = Ui.text(Component.translatable("lumilib.picker.cancel").getString());
 		Ui.drawTop(ctx, tr, ct, cancel[0] + (cancel[1] - Ui.width(tr, ct.getString())) / 2,
 			by + (BTN_H - Ui.BODY_H) / 2, Ui.TOP_BODY, text);
 		int acc = Theme.TOGGLE_ON;
-		flat(ctx, apply[0], by, apply[1], BTN_H, 7, overA ? Anim.mix(acc, 0xFFFFFFFF, 0.12F) : acc);
+		flat(ctx, apply[0], by, apply[1], BTN_H, R_CTRL, overA ? Anim.mix(acc, 0xFFFFFFFF, 0.12F) : acc);
 		Component at = Ui.bold(Component.translatable("lumilib.picker.apply").getString());
 		Ui.drawTop(ctx, tr, at, apply[0] + (apply[1] - Ui.widthBold(tr, at.getString())) / 2,
 			by + (BTN_H - Ui.BODY_H) / 2, Ui.TOP_BODY, 0xFFFFFFFF);
+
+		if (tip != null) {
+			ctx.nextStratum();
+			int tw = Ui.width(tr, tip) + 16;
+			int th = 22;
+			int tx = Math.max(px + 4, Math.min(px + W - 4 - tw, tipX - tw / 2));
+			flat(ctx, tx, tipY, tw, th, 6, pal(0xFF2A2F38));
+			Ui.drawTop(ctx, tr, Ui.text(tip), tx + 8, tipY + (th - Ui.BODY_H) / 2, Ui.TOP_BODY, text);
+			tip = null;
+		}
 	}
 
+	private static String tip;
+	private static int tipX, tipY;
+
 	private static int[] applyButton(Font tr) {
-		int w = Ui.widthBold(tr, Component.translatable("lumilib.picker.apply").getString()) + 26;
+		int w = Ui.widthBold(tr, Component.translatable("lumilib.picker.apply").getString()) + 32;
 		return new int[] { px + W - PAD - w, w };
 	}
 
 	private static int[] cancelButton(Font tr) {
 		int[] a = applyButton(tr);
-		int w = Ui.width(tr, Component.translatable("lumilib.picker.cancel").getString()) + 26;
+		int w = Ui.width(tr, Component.translatable("lumilib.picker.cancel").getString()) + 32;
 		return new int[] { a[0] - 8 - w, w };
 	}
 
@@ -394,10 +438,10 @@ final class ColourPopup {
 		boolean over = Draw.inside(mouseX, mouseY, x, y, SW, SW);
 		boolean sel = (current() & 0xFFFFFF) == (rgb & 0xFFFFFF);
 		if (sel || over) {
-			flat(ctx, x - 3, y - 3, SW + 6, SW + 6, 8, sel ? pal(0xFFF1F3F7) : pal(0xFF5F6673));
-			flat(ctx, x - 2, y - 2, SW + 4, SW + 4, 7, pal(0xFF181B21));
+			flat(ctx, x - 3, y - 3, SW + 6, SW + 6, (SW + 6) / 2, sel ? pal(0xFFF1F3F7) : pal(0xFF5F6673));
+			flat(ctx, x - 2, y - 2, SW + 4, SW + 4, (SW + 4) / 2, pal(0xFF181B21));
 		}
-		flat(ctx, x, y, SW, SW, 5, 0xFF000000 | rgb);
+		flat(ctx, x, y, SW, SW, SW / 2, 0xFF000000 | rgb);
 	}
 
 	// ------------------------------------------------------------------
@@ -560,6 +604,18 @@ final class ColourPopup {
 		flat(ctx, x + half - r, y, r, h, 0, solid);
 	}
 
+	/** Alt | Neu in einem runden Feld, mit gerader Kante in der Mitte. */
+	private static void previewChip(GuiGraphics ctx, int x, int y, int w, int h, int before, int after, int line) {
+		int r = R_CTRL;
+		flat(ctx, x - 1, y - 1, w + 2, h + 2, r + 1, line);
+		int half = w / 2;
+		int a = 0xFF000000 | before;
+		int b = 0xFF000000 | after;
+		flat(ctx, x, y, w, h, r, b);
+		flat(ctx, x, y, half, h, r, a);
+		flat(ctx, x + half - r, y, r, h, 0, a);
+	}
+
 	/** Feines, kontrastarmes Karo (3 px) fuer Deckkraft. */
 	private static void fineChecker(GuiGraphics ctx, int x, int y, int w, int h) {
 		for (int row = 0; row * 3 < h; row++) {
@@ -613,7 +669,7 @@ final class ColourPopup {
 			}
 		}
 		// Vorher-Haelfte: zurueck auf den alten Wert.
-		if (Draw.inside(mx, my, x, fy, CHIP_W, FIELD_H)) {
+		if (Draw.inside(mx, my, x, fy, CHIP_W / 2, FIELD_H)) {
 			focusField(-1);
 			setHsv(original);
 			push();
