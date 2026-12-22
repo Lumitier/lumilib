@@ -1,5 +1,5 @@
 {
- "atlasH": 1280,
+ "atlasH": 1344,
  "atlasW": 256,
  "cell": 64,
  "icons": {
@@ -261,29 +261,35 @@
    "x": 192,
    "y": 1152
   },
-  "mod_perpetualsnow": {
+  "mod_lumiplanoverlay": {
    "h": 64,
    "w": 64,
    "x": 0,
    "y": 1216
   },
-  "mod_resourcepackstudio": {
+  "mod_perpetualsnow": {
    "h": 64,
    "w": 64,
    "x": 64,
    "y": 1216
   },
-  "mod_shadowtweaks": {
+  "mod_resourcepackstudio": {
    "h": 64,
    "w": 64,
    "x": 128,
    "y": 1216
   },
-  "mod_xporbtweaks": {
+  "mod_shadowtweaks": {
    "h": 64,
    "w": 64,
    "x": 192,
    "y": 1216
+  },
+  "mod_xporbtweaks": {
+   "h": 64,
+   "w": 64,
+   "x": 0,
+   "y": 1280
   },
   "move": {
    "h": 64,

@@ -2937,7 +2937,8 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		int bottom = renderModBody(ctx, mod, cx, listTop - scroll, bodyW, mouseX, mouseY);
 		Sdf.clip(null);
 		ctx.disableScissor();
-		contentHeight = bottom - (listTop - scroll);
+		// Etwas Luft unten, sonst schneidet das Fenster die Randlinie der letzten Gruppe ab.
+		contentHeight = bottom - (listTop - scroll) + 6;
 
 		if (this.previewShown) {
 			Preview.render(ctx, this.textRenderer, previewX, previewY, previewW, previewH,

@@ -65,6 +65,7 @@ public final class LumiCatalog {
 			"https://lumitier.dev/mods/ipaddresshider"),
 		// Noch ohne eigene Seite: kein Link, bis es eine gibt.
 		new Entry("lumikeys", "LumiKeys", null),
+		new Entry("lumiplanoverlay", "LumiPlan Overlay", null),
 
 		// Dann die Mods, die am Aussehen des Spiels drehen.
 		new Entry("perpetualsnow", "Perpetual Snow",
@@ -88,7 +89,7 @@ public final class LumiCatalog {
 		return switch (modId) {
 			case "lumilib" -> "library";
 			case "xporbtweaks", "shadowtweaks", "perpetualsnow", "itemdroptweaks" -> "visuals";
-			case "ipaddresshider", "resourcepackstudio", "lumikeys" -> "utility";
+			case "ipaddresshider", "resourcepackstudio", "lumikeys", "lumiplanoverlay" -> "utility";
 			case "lumilibcontrol", "lumilibcontrolplugin" -> "server";
 			default -> "other";
 		};
