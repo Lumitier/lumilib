@@ -92,12 +92,39 @@ public final class Draw {
 
 	/** Waagerechte Haarlinie. */
 	public static void hLine(DrawContext ctx, int x, int y, int w, int argb) {
-		ctx.fill(x, y, x + w, y + 1, argb);
+		hair(ctx, x, y, w, 1, argb);
 	}
 
 	/** Senkrechte Haarlinie. */
 	public static void vLine(DrawContext ctx, int x, int y, int h, int argb) {
-		ctx.fill(x, y, x + 1, y + h, argb);
+		hair(ctx, x, y, 1, h, argb);
+	}
+
+	/**
+	 * Linie auf ganze Bildpunkte gesetzt, immer gleich dick.
+	 *
+	 * WARUM NICHT EINFACH fill: Seiten werden mit krummem Massstab
+	 * gezeichnet (etwa 1,4). Eine 1 Einheit dicke Linie ist dann je nach
+	 * Lage mal einen, mal zwei Bildpunkte stark - in einer Liste sah jeder
+	 * zweite Trennstrich fetter aus als der davor.
+	 */
+	private static void hair(DrawContext ctx, int x, int y, int w, int h, int argb) {
+		var pose = ctx.getMatrices();
+		if (pose.m01 != 0.0F || pose.m10 != 0.0F) {
+			ctx.fill(x, y, x + w, y + h, argb);
+			return;
+		}
+		int gui = Math.max(1, net.minecraft.client.MinecraftClient.getInstance().getWindow().getScaleFactor());
+		int l = Math.round((pose.m00 * x + pose.m20) * gui);
+		int t = Math.round((pose.m11 * y + pose.m21) * gui);
+		int thick = Math.max(1, (int) Math.floor(Math.min(pose.m00, pose.m11) * gui + 0.25F));
+		int r = w == 1 ? l + thick : Math.round((pose.m00 * (x + w) + pose.m20) * gui);
+		int b = h == 1 ? t + thick : Math.round((pose.m11 * (y + h) + pose.m21) * gui);
+		pose.pushMatrix();
+		pose.identity();
+		pose.scale(1.0F / gui, 1.0F / gui);
+		ctx.fill(l, t, r, b, argb);
+		pose.popMatrix();
 	}
 
 	/**

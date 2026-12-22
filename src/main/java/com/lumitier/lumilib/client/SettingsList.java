@@ -316,21 +316,21 @@ final class SettingsList {
 
 	@org.jetbrains.annotations.Nullable
 	private static String tip;
-	private static int tipX, tipY;
+	private static int tipX, tipY, tipTop;
 
 	/**
 	 * Den Tooltip des Hinweises unter der Maus zeichnen - nach der Liste und
 	 * ausserhalb ihres Schnittfensters, damit er ueber allem liegt.
 	 * maxX: rechte Grenze, an der er umbricht bzw. nach links ausweicht.
 	 */
-	static void renderTip(DrawContext ctx, TextRenderer tr, int maxX) {
+	static void renderTip(DrawContext ctx, TextRenderer tr, int maxX, int maxY) {
 		if (tip == null) {
 			return;
 		}
 		String t = tip;
 		tip = null;
 		ctx.createNewRootLayer();
-		int maxW = 260;
+		int maxW = 330;
 		java.util.List<String> lines = Ui.wrap(tr, t, maxW - 20);
 		int w = 0;
 		for (String l : lines) {
@@ -340,8 +340,12 @@ final class SettingsList {
 		int lead = 17;
 		int h = 16 + Ui.BODY_H + Ui.BODY_D + (lines.size() - 1) * lead;
 		int x = Math.max(4, Math.min(maxX - 4 - w, tipX - w / 2));
+		// Unten kein Platz mehr: ueber die Zeile statt aus dem Fenster.
+		if (tipY + h > maxY) {
+			tipY = tipTop - h - 4;
+		}
 		flat(ctx, x - 1, tipY - 1, w + 2, h + 2, 8, LumiHubScreen.pal(0xFF2F353F));
-		flat(ctx, x, tipY, w, h, 7, LumiHubScreen.pal(0xFF22262E));
+		flat(ctx, x, tipY, w, h, 7, LumiHubScreen.pal(0xFF1F242C));
 		for (int i = 0; i < lines.size(); i++) {
 			Ui.drawTop(ctx, tr, Ui.text(lines.get(i)), x + 10, tipY + 8 + i * lead, Ui.TOP_BODY,
 				LumiHubScreen.pal(0xFFE6E9EF));
@@ -617,6 +621,14 @@ final class SettingsList {
 				drawRow(ctx, tr, page, row, rx, ry, rw, rh, mouseX, mouseY));
 	}
 
+	/** Zeile, auf der die Maus gerade ruht, und seit wann. */
+	private static SettingsPage.Row restRow;
+	private static long restAt;
+
+	private static long now() {
+		return System.currentTimeMillis();
+	}
+
 	private static void drawRow(DrawContext ctx, TextRenderer tr, SettingsPage page,
 	                            SettingsPage.Row row,
 	                            int x, int y, int w, int h, int mouseX, int mouseY) {
@@ -629,6 +641,7 @@ final class SettingsList {
 				tip = n.description().getString();
 				tipX = mouseX;
 				tipY = y + h + 4;
+				tipTop = y;
 			}
 			return;
 		}
@@ -686,8 +699,25 @@ final class SettingsList {
 			Ui.drawTop(ctx, tr,
 				Ui.text(Ui.fit(tr, row.label().getString(), room)),
 				tx, top, Ui.TOP_BODY, labelColour);
+			String full = row.description().getString();
+			// Passt die Erklaerung nicht in die Zeile, steht sie nach kurzem
+			// Verweilen ganz im Tooltip - vorher war der Rest nirgends zu lesen.
+			boolean cut = Ui.widthSmall(tr, full) > room;
+			if (cut && hover && mouseX < tx + room) {
+				if (restRow != row) {
+					restRow = row;
+					restAt = now();
+				} else if (now() - restAt > 350L) {
+					tip = full;
+					tipX = tx + room / 2;
+					tipY = y + h + 2;
+					tipTop = y;
+				}
+			} else if (restRow == row) {
+				restRow = null;
+			}
 			Ui.drawTop(ctx, tr,
-				Ui.small(Ui.fitSmall(tr, row.description().getString(), room)),
+				Ui.small(Ui.fitSmall(tr, full, room)),
 				tx, top + Metrics.SET_DESC_GAP, Ui.TOP_SMALL, LumiHubScreen.pal(0xFF8C94A1));
 		}
 
@@ -888,7 +918,7 @@ final class SettingsList {
 		// der runden Farbflaeche - in den vier Ecken blitzte es weiss heraus.
 		// Jetzt: Rand als runde Flaeche einen Pixel groesser darunter, das
 		// Karo nur bei durchsichtigen Farben und nur innerhalb der Rundung.
-		ColourPopup.colourChip(ctx, sx, sy, sw, sh, argb, LumiHubScreen.pal(0xFF2A2F38));
+		ColourPopup.colourChip(ctx, sx, sy, sw, sh, argb, LumiHubScreen.pal(0xFF323844));
 
 		String hex = (argb >>> 24) == 0xFF
 			? String.format("#%06X", argb & 0xFFFFFF)

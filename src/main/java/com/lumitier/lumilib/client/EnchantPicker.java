@@ -67,6 +67,7 @@ public final class EnchantPicker extends ScaledScreen implements LumiScreen {
 	private static final int LEVEL_PANEL_W = 210;
 	private static final int LEVEL_FIELD_W = 72;
 	private static final int LEVEL_FIELD_H = 30;
+	private static final int BTN_H = 26;
 
 	private final Screen parent;
 	private final BiConsumer<Identifier, Integer> onPick;
@@ -317,7 +318,7 @@ public final class EnchantPicker extends ScaledScreen implements LumiScreen {
 
 	private int panelH() {
 		if (pending != null) {
-			return PANEL_PAD * 2 + Ui.HEAD_H + GAP + LEVEL_FIELD_H;
+			return PANEL_PAD * 2 + Ui.HEAD_H + GAP + LEVEL_FIELD_H + GAP + BTN_H;
 		}
 		return PANEL_PAD * 2 + Ui.HEAD_H + GAP + FIELD_H + GAP + ROWS * ROW_H;
 	}
@@ -327,15 +328,25 @@ public final class EnchantPicker extends ScaledScreen implements LumiScreen {
 	}
 
 	private int panelX() {
-		return (ScaledScreen.DESIGN_W - panelW()) / 2;
+		return (this.width - panelW()) / 2;
 	}
 
 	private int panelY() {
-		return (ScaledScreen.DESIGN_H - panelH()) / 2;
+		return (this.height - panelH()) / 2;
 	}
 
 	private int fieldY() {
 		return panelY() + PANEL_PAD + Ui.HEAD_H + GAP;
+	}
+
+	/** Linke Kante von Minus (0) und Plus (1). */
+	private int stepX(int i) {
+		int mid = panelX() + panelW() / 2;
+		return i == 0 ? mid - LEVEL_FIELD_W / 2 - 8 - LEVEL_FIELD_H : mid + LEVEL_FIELD_W / 2 + 8;
+	}
+
+	private int applyY() {
+		return fieldY() + LEVEL_FIELD_H + GAP;
 	}
 
 	private int listY() {
@@ -354,7 +365,7 @@ public final class EnchantPicker extends ScaledScreen implements LumiScreen {
 	protected void renderScaled(DrawContext ctx, int mouseX, int mouseY, float delta) {
 		int px = panelX();
 		int py = panelY();
-		int pw = PANEL_W;
+		int pw = panelW();
 
 		if (!Surface.glassPanel(ctx, px, py, pw, panelH(), Theme.PANEL)) {
 			Surface.panel(ctx, px, py, pw, panelH(), Theme.PANEL);
@@ -390,14 +401,24 @@ public final class EnchantPicker extends ScaledScreen implements LumiScreen {
 			boolean used = blocked.test(c.id());
 
 			if (!used && Draw.inside(mouseX, mouseY, left, y, width, ROW_H)) {
-				Draw.roundedRect(ctx, left, y, width, ROW_H, 6, Theme.ROW_HOVER);
+				PickerUi.hover(ctx, left, y, width, ROW_H);
 			}
 
-			Ui.drawCenteredIn(ctx, this.textRenderer,
-				Ui.text(Ui.fit(this.textRenderer, c.name(), width - 12)),
-				left + 6, y, ROW_H, Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY,
+			Ui.drawTop(ctx, this.textRenderer,
+				Ui.text(Ui.fit(this.textRenderer, c.name(), width - 60)),
+				left + 8, Ui.capTopIn(y, ROW_H, Ui.TOP_BODY, false), Ui.TOP_BODY,
 				used ? Theme.TEXT_FAINT : Theme.TEXT);
+			// Hoechste normale Stufe rechts, leise.
+			String max = Text.translatable("lumilib.enchant.max", c.max()).getString();
+			Ui.drawTop(ctx, this.textRenderer, Ui.small(max),
+				left + width - 8 - Ui.widthSmall(this.textRenderer, max),
+				Ui.capTopIn(y, ROW_H, Ui.TOP_SMALL, false), Ui.TOP_SMALL, Theme.TEXT_FAINT);
 		}
+		if (shown.isEmpty()) {
+			PickerUi.empty(ctx, this.textRenderer, "search",
+				Text.translatable("lumilib.picker.empty").getString(), left, top, width, ROWS * ROW_H);
+		}
+		PickerUi.scrollbar(ctx, left + width + 5, top, ROWS * ROW_H, scroll, ROWS, shown.size());
 	}
 
 	/**
@@ -423,10 +444,21 @@ public final class EnchantPicker extends ScaledScreen implements LumiScreen {
 		int fx = mid - LEVEL_FIELD_W / 2;
 		int fy = fieldY();
 
-		if (!Surface.glassCard(ctx, fx, fy, LEVEL_FIELD_W, LEVEL_FIELD_H,
-			Theme.FIELD_FOCUS)) {
-			Surface.row(ctx, fx, fy, LEVEL_FIELD_W, LEVEL_FIELD_H, Theme.FIELD_FOCUS);
+		PickerUi.flat(ctx, fx, fy, LEVEL_FIELD_W, LEVEL_FIELD_H, 8, Theme.TOGGLE_ON);
+		PickerUi.flat(ctx, fx + 1, fy + 1, LEVEL_FIELD_W - 2, LEVEL_FIELD_H - 2, 7, PickerUi.pal(0xFF1C2027));
+
+		// Minus und Plus daneben, Uebernehmen darunter: Vorher ging hier
+		// alles nur ueber die Tastatur, und nichts sagte einem das.
+		for (int i = 0; i < 2; i++) {
+			int bx = stepX(i);
+			boolean over = Draw.inside(mouseX, mouseY, bx, fy, LEVEL_FIELD_H, LEVEL_FIELD_H);
+			PickerUi.flat(ctx, bx, fy, LEVEL_FIELD_H, LEVEL_FIELD_H, 8, PickerUi.pal(over ? 0xFF2A303A : 0xFF22262E));
+			com.lumitier.lumilib.client.gpu.SdfIcons.draw(ctx, i == 0 ? "minus" : "plus",
+				bx + (LEVEL_FIELD_H - 14) / 2.0F, fy + (LEVEL_FIELD_H - 14) / 2.0F, 14, PickerUi.pal(0xFFF1F3F7));
 		}
+		PickerUi.button(ctx, this.textRenderer, Text.translatable("lumilib.picker.apply").getString(),
+			px + PANEL_PAD, applyY(), pw - PANEL_PAD * 2, BTN_H, true,
+			Draw.inside(mouseX, mouseY, px + PANEL_PAD, applyY(), pw - PANEL_PAD * 2, BTN_H));
 
 		// DIE ZAHL MITTIG IM FELD, und der Strich haengt rechts daneben
 		// statt mitzuwandern: Blinkt er innerhalb der Zentrierung, springt
@@ -439,8 +471,7 @@ public final class EnchantPicker extends ScaledScreen implements LumiScreen {
 			vx, fy, LEVEL_FIELD_H, Ui.TITLE_H, Ui.TITLE_D, Ui.TOP_TITLE, Theme.TEXT);
 
 		if ((System.currentTimeMillis() / 500) % 2 == 0) {
-			int cy = fy + LEVEL_FIELD_H / 2 + Ui.TITLE_H / 2 + 2;
-			Draw.hLine(ctx, vx + vw + 2, cy, 7, Theme.TEXT_MUTED);
+			Draw.vLine(ctx, vx + vw + 2, fy + 8, LEVEL_FIELD_H - 16, Theme.TEXT);
 		}
 
 		// KEINE HINWEISZEILEN. Hier standen Grenzen und Tastenbelegung -
@@ -487,7 +518,18 @@ public final class EnchantPicker extends ScaledScreen implements LumiScreen {
 		if (pending != null) {
 			// Nur zwei Flaechen: das Feld (tut nichts, es hat immer den
 			// Fokus) und alles ausserhalb des Fensters (schliesst).
-			if (!Draw.inside(mx, my, panelX(), panelY(), PANEL_W, panelH())) {
+			int fy = fieldY();
+			for (int i = 0; i < 2; i++) {
+				if (Draw.inside(mx, my, stepX(i), fy, LEVEL_FIELD_H, LEVEL_FIELD_H)) {
+					step(i == 0 ? -1 : 1);
+					return true;
+				}
+			}
+			if (Draw.inside(mx, my, panelX() + PANEL_PAD, applyY(), panelW() - PANEL_PAD * 2, BTN_H)) {
+				confirmLevel();
+				return true;
+			}
+			if (!Draw.inside(mx, my, panelX(), panelY(), panelW(), panelH())) {
 				close();
 			}
 			return true;

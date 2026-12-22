@@ -1,5 +1,14 @@
 **Test version.** Works in our automatic tests (Fabric 1.21.11, real client), but has not been played long enough to be called stable. Please report anything that looks wrong on Discord or as a GitHub issue.
 
+### New in beta 2
+- **Choosing an item, enchantment or player** now looks like the rest of the menu. Items show their name while you point at them, lists show how far they go, and the enchantment level has minus, plus and an Apply button.
+- **Light mode**: the colour picker and tooltips stayed dark with dark text on them. Fixed.
+- **Scroll bar** on every page, you can also drag it.
+- Descriptions that don't fit their row appear in full when you rest the mouse on them.
+- Every mod has a short description in English and German that fits its card.
+- Card borders were cut off on the right, divider lines had different thickness, and text sat a little too low next to icons. Fixed.
+- One accent blue in dark and light mode.
+
 ### New LumiLib menu
 - **Top bar** with the pages Mods, Favorites, Updates and Settings, a search field (Ctrl K), your account and a close button.
 - **Sidebar with all your mods**, one click opens a mod's settings. Collapse it to icons with the button top left; hovering an icon shows the name. LumiLib remembers whether it was open.

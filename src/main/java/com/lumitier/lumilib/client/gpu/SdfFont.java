@@ -161,6 +161,19 @@ public final class SdfFont {
 		return (data.ascent - capTopOffset) * scale(px);
 	}
 
+	/**
+	 * Hoehe der SICHTBAREN Versalien, ohne den Rand des Abstandsfeldes.
+	 *
+	 * capHeight() misst ab der Oberkante des Atlas-Kastens. Seit der
+	 * Atlas ringsum acht Einheiten Rand traegt, steckt der dort mit drin -
+	 * wer damit mittet, setzt jede Zeile um den halben Rand zu tief
+	 * (bei 17 Bildpunkten Schrift anderthalb). capHeight() bleibt trotzdem
+	 * wie es ist, weil andere Mods damit rechnen.
+	 */
+	public float capInk(float px) {
+		return capHeight(px) - inkTopOffset(px);
+	}
+
 	/** Unterlaenge bei dieser Groesse. */
 	public float descent(float px) { return data.descent * scale(px); }
 

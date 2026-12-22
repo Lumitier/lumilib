@@ -376,10 +376,10 @@ final class Preview {
 	private static void buttonText(DrawContext ctx, TextRenderer tr, int x, int y, int w, int h,
 	                               int mouseX, int mouseY, String text, boolean active) {
 		boolean hover = Draw.inside(mouseX, mouseY, x, y, w, h);
-		int fill = hover || active ? Theme.CARD_HOVER : Theme.CARD;
-		if (!Surface.glassCard(ctx, x, y, w, h, fill)) {
-			Surface.card(ctx, x, y, w, h, fill);
-		}
+		// glassCard kennt nur eine Farbe - damit reagierte kein Knopf auf die
+		// Maus, und im hellen Modus stand weiss auf weiss.
+		PickerUi.flat(ctx, x, y, w, h, 6, active ? Theme.TOGGLE_ON : PickerUi.pal(hover ? 0xFF323844 : 0xFF2A2F38));
+		PickerUi.flat(ctx, x + 1, y + 1, w - 2, h - 2, 5, PickerUi.pal(hover ? 0xFF2A303A : 0xFF1C2027));
 		String label = Ui.fitSmall(tr, text, w - 8);
 		int lw = Ui.widthSmall(tr, label);
 		Ui.drawCenteredLine(ctx, tr, Ui.small(label), x + (w - lw) / 2, y + h / 2,

@@ -150,11 +150,11 @@ public final class PlayerPicker extends ScaledScreen implements LumiScreen {
 	}
 
 	private int panelX() {
-		return (ScaledScreen.DESIGN_W - panelW()) / 2;
+		return (this.width - panelW()) / 2;
 	}
 
 	private int panelY() {
-		return (ScaledScreen.DESIGN_H - panelH()) / 2;
+		return (this.height - panelH()) / 2;
 	}
 
 	private int listY() {
@@ -196,18 +196,11 @@ public final class PlayerPicker extends ScaledScreen implements LumiScreen {
 
 	private void drawList(DrawContext ctx, int left, int top, int mouseX, int mouseY) {
 		if (shown.isEmpty()) {
-			List<String> lines = Ui.wrap(this.textRenderer,
-				Text.translatable("lumilib.players.empty").getString(), LIST_W - 40);
-			int lineH = Ui.advance(Ui.BODY_H, Ui.BODY_D, 3);
-			int ty = top + (ROWS * ROW_H - lines.size() * lineH) / 2;
-			for (String line : lines) {
-				int tw = Ui.width(this.textRenderer, line);
-				Ui.drawTop(ctx, this.textRenderer, Ui.text(line), left + (LIST_W - tw) / 2, ty,
-					Ui.TOP_BODY, Theme.TEXT_MUTED);
-				ty += lineH;
-			}
+			PickerUi.empty(ctx, this.textRenderer, "search",
+				Text.translatable("lumilib.players.empty").getString(), left, top, LIST_W, ROWS * ROW_H);
 			return;
 		}
+		PickerUi.scrollbar(ctx, left + LIST_W + 5, top, ROWS * ROW_H, scroll, ROWS, shown.size());
 
 		for (int i = 0; i < ROWS; i++) {
 			int index = scroll + i;
@@ -219,7 +212,7 @@ public final class PlayerPicker extends ScaledScreen implements LumiScreen {
 			boolean used = blocked.test(row.name());
 			boolean hover = !used && Draw.inside(mouseX, mouseY, left, y, LIST_W, ROW_H);
 			if (hover) {
-				Draw.roundedRect(ctx, left, y, LIST_W, ROW_H, 6, Theme.ROW_HOVER);
+				PickerUi.hover(ctx, left, y, LIST_W, ROW_H);
 			}
 
 			int ix = left + 6;

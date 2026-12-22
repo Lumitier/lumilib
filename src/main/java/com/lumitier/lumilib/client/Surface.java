@@ -87,7 +87,14 @@ public final class Surface {
 	}
 
 	public static boolean glassPanel(DrawContext ctx, int x, int y, int w, int h, int argb) {
-		return Sdf.roundedRect(ctx, Sdf.Style.PANEL, x, y, w, h, 9, argb);
+		// Bis 2.3 Glas mit breitem Saum. Seit das Menue flach ist, stachen die
+		// Auswahlfenster (Item, Verzauberung, Spieler) damit heraus.
+		if (!Sdf.available()) {
+			return false;
+		}
+		shadowPanel(ctx, x, y, w, h, Theme.SHADOW_SPREAD, Theme.SHADOW_OFFSET, Theme.SHADOW);
+		Sdf.roundedRect(ctx, Sdf.Style.FLAT, x - 1, y - 1, w + 2, h + 2, 13, LumiHubScreen.pal(0xFF262A32));
+		return Sdf.roundedRect(ctx, Sdf.Style.FLAT, x, y, w, h, 12, LumiHubScreen.pal(0xFF14171C));
 	}
 
 	/**

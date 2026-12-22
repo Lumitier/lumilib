@@ -240,7 +240,7 @@ final class ColourPopup {
 	}
 
 	private static int presetsY() {
-		return rgbY() + FIELD_H + 14 + LABEL_H + 7;
+		return rgbY() + FIELD_H + 14 + LABEL_H + 11;
 	}
 
 	private static boolean hasRecent() {
@@ -248,7 +248,7 @@ final class ColourPopup {
 	}
 
 	private static int recentY() {
-		return presetsY() + SW + 12 + LABEL_H + 7;
+		return presetsY() + SW + 12 + LABEL_H + 11;
 	}
 
 	private static int buttonsY() {
@@ -389,7 +389,7 @@ final class ColourPopup {
 		// Vorschlaege
 		int sy = presetsY();
 		Ui.drawTop(ctx, tr, Ui.small(Text.translatable("lumilib.picker.presets").getString()),
-			x, sy - LABEL_H - 6, Ui.TOP_SMALL, faint);
+			x, sy - LABEL_H - 10, Ui.TOP_SMALL, faint);
 		for (int i = 0; i < PRESETS.length; i++) {
 			drawSwatch(ctx, swatchX(i), sy, PRESETS[i], mouseX, mouseY);
 		}
@@ -397,7 +397,7 @@ final class ColourPopup {
 		if (hasRecent()) {
 			int ry = recentY();
 			Ui.drawTop(ctx, tr, Ui.small(Text.translatable("lumilib.picker.recent").getString()),
-				x, ry - LABEL_H - 6, Ui.TOP_SMALL, faint);
+				x, ry - LABEL_H - 10, Ui.TOP_SMALL, faint);
 			List<Integer> rec = LumiLib.cfg.recentColours;
 			for (int i = 0; i < Math.min(10, rec.size()); i++) {
 				drawSwatch(ctx, swatchX(i), ry, rec.get(i), mouseX, mouseY);

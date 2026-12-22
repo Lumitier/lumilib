@@ -67,6 +67,8 @@ public final class ItemPicker extends ScaledScreen implements LumiScreen {
 	private final SearchField search = new SearchField();
 	private final List<Item> shown = new ArrayList<>();
 	private String lastQuery = "";
+	/** Item unter der Maus im letzten Bild, fuer die Namenszeile unten. */
+	private Item hovered;
 	private int scroll;
 
 	private ItemPicker(Screen parent, Consumer<Item> onPick, Predicate<Item> blocked) {
@@ -140,11 +142,11 @@ public final class ItemPicker extends ScaledScreen implements LumiScreen {
 	}
 
 	private int panelX() {
-		return (ScaledScreen.DESIGN_W - panelW()) / 2;
+		return (this.width - panelW()) / 2;
 	}
 
 	private int panelY() {
-		return (ScaledScreen.DESIGN_H - panelH()) / 2;
+		return (this.height - panelH()) / 2;
 	}
 
 	private int gridY() {
@@ -196,6 +198,7 @@ public final class ItemPicker extends ScaledScreen implements LumiScreen {
 	}
 
 	private void drawGrid(DrawContext ctx, int left, int top, int mouseX, int mouseY) {
+		this.hovered = null;
 		int first = scroll * COLUMNS;
 		for (int i = 0; i < COLUMNS * ROWS; i++) {
 			int index = first + i;
@@ -209,7 +212,8 @@ public final class ItemPicker extends ScaledScreen implements LumiScreen {
 			boolean used = blocked.test(item);
 			boolean hover = !used && Draw.inside(mouseX, mouseY, x, y, CELL, CELL);
 			if (hover) {
-				Draw.roundedRect(ctx, x, y, CELL, CELL, 5, Theme.ROW_HOVER);
+				PickerUi.hover(ctx, x, y, CELL, CELL);
+				this.hovered = item;
 			}
 
 			int ix = x + (CELL - ITEM) / 2;
@@ -223,22 +227,33 @@ public final class ItemPicker extends ScaledScreen implements LumiScreen {
 		}
 
 		if (shown.isEmpty()) {
-			Ui.drawCentered(ctx, this.textRenderer,
-				Ui.text(Text.translatable("lumilib.picker.empty").getString()),
-				left + gridW() / 2, top + ROWS * CELL / 2,
-				Ui.BODY_H, Ui.TOP_BODY, Theme.TEXT_MUTED);
+			PickerUi.empty(ctx, this.textRenderer, "search",
+				Text.translatable("lumilib.picker.empty").getString(), left, top, gridW(), ROWS * CELL);
 		}
+		PickerUi.scrollbar(ctx, left + gridW() + 5, top, ROWS * CELL, scroll, ROWS,
+			(shown.size() + COLUMNS - 1) / COLUMNS);
 	}
 
 	private void drawHeld(DrawContext ctx, int left, int top, int mouseX, int mouseY) {
+		// Unter der Maus liegt ein Item: Sein Name steht hier unten. Ein Bild
+		// von 16 Pixeln allein verraet nicht, welche der zwanzig Platten es ist.
+		if (this.hovered != null) {
+			ctx.drawItem(this.hovered.getDefaultStack(), left + 4, top + (CELL - ITEM) / 2);
+			Ui.drawTop(ctx, this.textRenderer,
+				Ui.text(Ui.fit(this.textRenderer, this.hovered.getName().getString(), gridW() - ITEM - 16)),
+				left + 4 + ITEM + 7, Ui.capTopIn(top, CELL, Ui.TOP_BODY, false), Ui.TOP_BODY, Theme.TEXT);
+			return;
+		}
 		ItemStack held = heldStack();
 		if (held.isEmpty()) {
+			Ui.drawTop(ctx, this.textRenderer, Ui.small(Text.translatable("lumilib.picker.count",
+				shown.size()).getString()), left + 4, Ui.capTopIn(top, CELL, Ui.TOP_SMALL, false), Ui.TOP_SMALL,
+				PickerUi.pal(0xFF8C94A1));
 			return;
 		}
 		boolean used = blocked.test(held.getItem());
 		boolean hover = !used && Draw.inside(mouseX, mouseY, left, top, gridW(), CELL);
-		Draw.roundedRect(ctx, left, top, gridW(), CELL, 6,
-			hover ? Theme.ROW_HOVER : Theme.CARD);
+		PickerUi.flat(ctx, left, top, gridW(), CELL, 6, PickerUi.pal(hover ? 0xFF2A303A : 0xFF1C2027));
 
 		ctx.drawItem(held, left + 4, top + (CELL - ITEM) / 2);
 		String label = Text.translatable("lumilib.picker.held",

@@ -600,6 +600,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		pose.translate((1.0F - pg) * 10.0F, 0.0F);
 		try {
 			renderContentInner(ctx, mouseX, mouseY);
+			renderScrollbar(ctx, mouseX, mouseY);
 			// Im selben Zeichenzug wie der Inhalt - so liegen die Hinweise
 			// zuverlaessig darueber (wie der Farbwaehler auf einer Seite).
 			pose.pushMatrix();
@@ -661,6 +662,65 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 			listBottom = sBot;
 			colW = sColW;
 		}
+	}
+
+	// ------------------------------------------------------------------
+	// ROLLBALKEN
+	//
+	// Bis hierher gab es keinen: Dass eine Seite weitergeht, sah man nur an
+	// der angeschnittenen Zeile unten. Er steht im Rand rechts neben dem
+	// Inhalt, nimmt also nichts weg, und laesst sich ziehen.
+	// ------------------------------------------------------------------
+
+	private boolean barDrag;
+	private float barGrab;
+	private int barX, barTop, barH, barThumbY, barThumbH;
+
+	private int maxScroll() {
+		boolean ov = onOverview();
+		return Math.max(0, contentHeight - (ov ? listBottom - gridTop() : pBottom - pTop));
+	}
+
+	private void renderScrollbar(DrawContext ctx, int mouseX, int mouseY) {
+		int max = maxScroll();
+		this.barH = 0;
+		if (max <= 0) {
+			this.barDrag = false;
+			return;
+		}
+		boolean ov = onOverview();
+		int top = ov ? gridTop() : listTop;
+		int h = listBottom - top;
+		int view = ov ? h : pBottom - pTop;
+		int w = Math.max(2, s(4));
+		this.barX = px + pw - s(13) - w / 2;
+		this.barTop = top;
+		this.barH = h;
+		this.barThumbH = Math.max(s(30), Math.round(h * (view / (float) (view + max))));
+		if (this.barDrag && this.mouseDown) {
+			float t = (mouseY - this.barGrab - top) / (float) Math.max(1, h - this.barThumbH);
+			this.scroll = Math.round(Math.max(0.0F, Math.min(1.0F, t)) * max);
+		} else {
+			this.barDrag = false;
+		}
+		this.barThumbY = top + Math.round((h - this.barThumbH) * (Math.min(scroll, max) / (float) max));
+		float hv = hov("page.bar", this.barDrag || onBar(mouseX, mouseY));
+		rrect(ctx, barX, barThumbY, w, barThumbH, w / 2, Anim.mix(P(0xFF3A414D), P(0xFF7A818D), hv));
+	}
+
+	private boolean onBar(double mx, double my) {
+		return this.barH > 0 && Draw.inside(mx, my, this.barX - s(6), this.barTop, s(16), this.barH);
+	}
+
+	/** Klick auf den Balken: fassen, oder daneben dorthin springen. */
+	private boolean clickBar(double mx, double my) {
+		if (!onBar(mx, my)) {
+			return false;
+		}
+		boolean onThumb = my >= this.barThumbY && my < this.barThumbY + this.barThumbH;
+		this.barGrab = onThumb ? (float) (my - this.barThumbY) : this.barThumbH / 2.0F;
+		this.barDrag = true;
+		return true;
 	}
 
 	private void renderContentInner(DrawContext ctx, int mouseX, int mouseY) {
@@ -735,13 +795,39 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		// Knoepfe im Kopf liegen ueber dem Rollfenster und zaehlen immer.
 		boolean inView = y < pTop || (mouseY >= pTop && mouseY < pBottom);
 		boolean over = Draw.inside(mouseX, mouseY, x, y, w, h) && inView;
-		int fill = primary ? (over ? Anim.mix(Theme.TOGGLE_ON, 0xFFFFFFFF, 0.12F) : Theme.TOGGLE_ON)
-			: (over ? Theme.FIELD_HOVER : Theme.FIELD);
-		prect(ctx, x, y, w, h, 6, fill);
-		Ui.drawCenteredLine(ctx, this.textRenderer, t, x + 11, y + h / 2, Ui.BODY_H, Ui.BODY_D,
-			Ui.TOP_BODY, primary ? 0xFFFFFFFF : Theme.TEXT);
+		int fill = over ? Anim.mix(Theme.TOGGLE_ON, 0xFFFFFFFF, 0.12F) : Theme.TOGGLE_ON;
+		if (primary) {
+			prect(ctx, x, y, w, h, 6, fill);
+		} else {
+			// Mit Linie: Im hellen Modus lag die Flaeche sonst unsichtbar
+			// auf dem fast gleich hellen Hintergrund.
+			prect(ctx, x, y, w, h, 6, P(over ? 0xFF353B46 : 0xFF2A2F38));
+			prect(ctx, x + 1, y + 1, w - 2, h - 2, 5, P(over ? 0xFF22272F : 0xFF1C2027));
+		}
+		Ui.drawTop(ctx, this.textRenderer, t, x + 11, Ui.capTopIn(y, h, Ui.TOP_BODY, true), Ui.TOP_BODY,
+			primary ? 0xFFFFFFFF : Theme.TEXT);
 		this.pageHits.add(new PageHit(x, y, w, h, action));
 		return w;
+	}
+
+	/**
+	 * Rollfenster einer Seite, ringsum einen Pixel weiter als der Inhalt:
+	 * Die Randlinie der Karten liegt genau auf dieser Kante und wurde rechts
+	 * und links abgeschnitten.
+	 */
+	private void clipPage(DrawContext ctx, int w) {
+		ctx.enableScissor(cx - 2, listTop - 1, cx + w + 2, listBottom);
+		Sdf.clip(new ScreenRect(cx - 2, listTop - 1, w + 4, listBottom - listTop + 1));
+	}
+
+	/** Eine Zeile Zustand in einer Karte ("Alles aktuell"); gibt die Unterkante zurueck. */
+	private int statusRow(DrawContext ctx, String iconName, int iconColour, String key, int y) {
+		int h = 38;
+		Surface.glassCard(ctx, cx, y, cw, h, Theme.CARD);
+		icon(ctx, iconName, cx + Metrics.SET_INSET, y + (h - 14) / 2.0F, 14, iconColour);
+		txtMid(ctx, Text.translatable(key).getString(), cx + Metrics.SET_INSET + 24, y + h / 2.0F, 12.5F,
+			P(C_BODY), false);
+		return y + h + 6;
 	}
 
 	private void pageTitle(DrawContext ctx, String key) {
@@ -750,7 +836,9 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 	}
 
 	private int sectionHead(DrawContext ctx, String key, int x, int y) {
-		Ui.drawTop(ctx, this.textRenderer, Ui.headOf(Text.translatable(key)), x, y, Ui.TOP_HEAD, Theme.TEXT);
+		// Wie die Ueberschriften der Einstellungen: leise und klein.
+		Ui.drawTop(ctx, this.textRenderer, Ui.text(Text.translatable(key).getString()), x + 2, y + 3, Ui.TOP_BODY,
+			P(C_MUTED));
 		return y + Ui.HEAD_H + Metrics.SET_HEAD_GAP + 2;
 	}
 
@@ -913,10 +1001,14 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		pageTitle(ctx, "lumilib.history.title");
 		List<History.Change> list = History.list();
 		if (list.isEmpty()) {
-			Ui.drawTop(ctx, this.textRenderer, Ui.text(Text.translatable("lumilib.history.empty").getString()),
-				cx, listTop + 4, Ui.TOP_BODY, Theme.TEXT_MUTED);
-			Ui.drawTop(ctx, this.textRenderer, Ui.small(Text.translatable("lumilib.history.hint").getString()),
-				cx, listTop + 4 + Ui.advance(Ui.BODY_H, Ui.BODY_D, 3), Ui.TOP_SMALL, Theme.TEXT_FAINT);
+			// Mittig mit Zeichen, wie die leere Favoritenseite.
+			float mid = cx + cw / 2.0F;
+			int ey = listTop + 30;
+			icon(ctx, "history", mid - 11, ey, 22, P(C_FAINT));
+			String title = Text.translatable("lumilib.history.empty").getString();
+			String hint = Text.translatable("lumilib.history.hint").getString();
+			txt(ctx, title, mid - txtW(title, 12.5F, false) / 2.0F, ey + 34, 12.5F, P(C_BODY), false);
+			txt(ctx, hint, mid - txtW(hint, 10.5F, false) / 2.0F, ey + 52, 10.5F, P(C_MUTED), false);
 			this.contentHeight = 0;
 			return;
 		}
@@ -925,8 +1017,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		this.contentHeight = list.size() * (rowH + gap);
 		int maxScroll = Math.max(0, contentHeight - (listBottom - listTop));
 		scroll = Math.min(scroll, maxScroll);
-		ctx.enableScissor(cx, listTop, cx + cw, listBottom);
-		Sdf.clip(new ScreenRect(cx, listTop, cw, listBottom - listTop));
+		clipPage(ctx, cw);
 		long now = System.currentTimeMillis();
 		String undo = Text.translatable("lumilib.history.undo").getString();
 		for (int i = 0; i < list.size(); i++) {
@@ -1102,8 +1193,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 					}
 				});
 		}
-		ctx.enableScissor(cx, listTop, cx + cw, listBottom);
-		Sdf.clip(new ScreenRect(cx, listTop, cw, listBottom - listTop));
+		clipPage(ctx, cw);
 		int y = listTop - scroll;
 		int pad = Metrics.SET_INSET;
 		String lang = net.minecraft.client.MinecraftClient.getInstance().getLanguageManager().getLanguage();
@@ -1130,9 +1220,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 			ups.add(new Object[] { it.id(), it.name(), it.installed(), it.latest(), !"RELEASE".equals(it.channel()), it.link() });
 		}
 		if (ups.isEmpty()) {
-			Ui.drawTop(ctx, this.textRenderer, Ui.text(Text.translatable("lumilib.updates.all_current").getString()),
-				cx, y, Ui.TOP_BODY, Theme.TEXT_MUTED);
-			y += Ui.advance(Ui.BODY_H, Ui.BODY_D, 3) + 10;
+			y = statusRow(ctx, "check_circle", P(C_OK), "lumilib.updates.all_current", y);
 		}
 		int rowH = 42;
 		for (Object[] u : ups) {
@@ -1176,9 +1264,8 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 			: SiteFeed.mods().isEmpty() ? (SiteFeed.failed() ? "lumilib.updates.feed_offline" : "lumilib.updates.feed_loading")
 			: fresh.isEmpty() ? "lumilib.updates.all_installed" : null;
 		if (status != null) {
-			Ui.drawTop(ctx, this.textRenderer, Ui.text(Text.translatable(status).getString()), cx, y, Ui.TOP_BODY,
-				Theme.TEXT_MUTED);
-			y += Ui.advance(Ui.BODY_H, Ui.BODY_D, 3) + 10;
+			boolean done = "lumilib.updates.all_installed".equals(status);
+			y = statusRow(ctx, done ? "check_circle" : "cloud", done ? P(C_OK) : P(C_MUTED), status, y);
 		}
 		int newH = 48;
 		for (SiteFeed.Mod m : fresh) {
@@ -1633,6 +1720,12 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		LIGHT.put(0xFF222730, 0xFFF4F5F8);
 		LIGHT.put(0xFF22272F, 0xFFE9ECF0);
 		LIGHT.put(0xFF1F2430, 0xFFE8ECFB);
+		// Farbwaehler und Hinweise: fehlten hier und blieben im hellen Modus
+		// dunkel - mit dunkler Schrift darauf, also unlesbar.
+		LIGHT.put(0xFF181B21, 0xFFFFFFFF);
+		LIGHT.put(0xFF22262E, 0xFFEEF0F4);
+		LIGHT.put(0xFF2F353F, 0xFFC8CDD5);
+		LIGHT.put(0xFFE6E9EF, 0xFF23272F);
 	}
 
 	/** Farbe der Menue-Palette, im hellen Thema umgesetzt - auch fuer SettingsList. */
@@ -1680,9 +1773,15 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		return f == null ? 7.0F : f.capHeight(px);
 	}
 
+	/** Abstand von der Stelle, die txt bekommt, zur Mitte der sichtbaren Grossbuchstaben. */
+	private float capMid(float px, boolean bold) {
+		com.lumitier.lumilib.client.gpu.SdfFont f = com.lumitier.lumilib.client.gpu.SdfText.font(bold);
+		return f == null ? 3.5F : f.inkTopOffset(px) + f.capInk(px) / 2.0F;
+	}
+
 	/** Text senkrecht mittig auf centerY. */
 	private void txtMid(DrawContext ctx, String str, float x, float centerY, float px, int argb, boolean bold) {
-		txt(ctx, str, x, centerY - capH(px, bold) / 2.0F, px, argb, bold);
+		txt(ctx, str, x, centerY - capMid(px, bold), px, argb, bold);
 	}
 
 	/** Kuerzt mit "…", bis der Text in maxW passt. */
@@ -1694,7 +1793,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		while (s0.length() > 1 && txtW(s0 + "…", px, bold) > maxW) {
 			s0 = s0.substring(0, s0.length() - 1);
 		}
-		return s0.stripTrailing() + "…";
+		return Ui.trimEnd(s0) + "…";
 	}
 
 	// ------------------------------------------------------------------
@@ -2165,7 +2264,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		// Unten fest: Website, Anleitung
 		int rowH = s(38);
 		int linksTop = py + ph - s(14) - rowH * 3;
-		ctx.fill(x + s(6), linksTop - s(10), x + w - s(6), linksTop - s(9), P(C_LINE));
+		Draw.hLine(ctx, x + s(6), linksTop - s(10), w - s(12), P(C_LINE));
 
 		this.sideListTop = y;
 		this.sideListBottom = linksTop - s(18);
@@ -2213,6 +2312,14 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		}
 		Sdf.clip(null);
 		ctx.disableScissor();
+		if (maxScroll > 0) {
+			// Schmaler Strich am Rand, wenn nicht alle Mods hineinpassen.
+			int vh = sideListBottom - sideListTop;
+			int th = Math.max(s(24), Math.round(vh * (vh / (float) sideListHeight)));
+			int tw = Math.max(2, s(3));
+			rrect(ctx, px + sw - s(5), sideListTop + Math.round((vh - th) * (sideScroll / (float) maxScroll)),
+				tw, th, tw / 2, P(0xFF3A414D));
+		}
 
 		sideLink(ctx, x, linksTop, w, rowH, wide, labelAlpha, "bell", "lumilib.nav.whats_new", "whatsnew", mouseX, mouseY);
 		sideLink(ctx, x, linksTop + rowH, w, rowH, wide, labelAlpha, "globe", "lumilib.nav.website", "website", mouseX, mouseY);
@@ -2247,7 +2354,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 
 	private void renderStatus(DrawContext ctx, int mouseX, int mouseY) {
 		int y = this.statusY;
-		ctx.fill(cx, y, cx + cw, y + 1, P(C_LINE));
+		Draw.hLine(ctx, cx, y, cw, P(C_LINE));
 		float mid = y + statusH / 2.0F;
 		float spx = 12 * k;
 		float x = cx;
@@ -2543,7 +2650,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		int y = cy;
 		int h = s(32);
 		float mid = y + h / 2.0F;
-		int sw0 = Math.round(10 * k + 15 * k + 8 * k + txtW(sortLabel, spx, false) + 8 * k + 14 * k + 10 * k);
+		int sw0 = Math.round(10 * k + 15 * k + 8 * k + txtW(sortLabel, spx, false) + 12 * k);
 		this.sortW = sw0;
 		this.sortH = h;
 		this.sortX = cx + cw - sw0;
@@ -2555,7 +2662,6 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		int sc = overSort ? P(C_TEXT) : P(0xFF9BA2AE);
 		icon(ctx, "sort", sortX + 10 * k, mid - 7.5F * k, 15 * k, sc);
 		txtMid(ctx, sortLabel, sortX + 33 * k, mid, spx, sc, false);
-		icon(ctx, "open", sortX + sortW - 10 * k - 14 * k, mid - 7 * k, 14 * k, sc);
 
 		float x = cx;
 		float lpx = 13.5F * k;
@@ -2827,8 +2933,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 			Preview.updateDrag(mouseX, mouseY, mouseDown());
 		}
 
-		ctx.enableScissor(cx, listTop, cx + bodyW, listBottom);
-		Sdf.clip(new ScreenRect(cx, listTop, bodyW, listBottom - listTop));
+		clipPage(ctx, bodyW);
 		int bottom = renderModBody(ctx, mod, cx, listTop - scroll, bodyW, mouseX, mouseY);
 		Sdf.clip(null);
 		ctx.disableScissor();
@@ -2844,7 +2949,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		// Seite und soll ueber deren Rand hinausragen duerfen. Innerhalb
 		// waere er an derselben Kante abgeschnitten wie die Liste.
 		// Mitrollen: Der Waehler haengt an seiner Zeile, nicht am Fenster.
-		SettingsList.renderTip(ctx, this.textRenderer, cx + bodyW);
+		SettingsList.renderTip(ctx, this.textRenderer, cx + bodyW, listBottom + 12);
 		ColourPopup.follow(this.pageListY, listTop, listBottom);
 		ColourPopup.render(ctx, this.textRenderer, mouseX, mouseY);
 	}
@@ -2936,6 +3041,10 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 			// Lage MERKEN statt beim Klick neu ausrechnen. Genau diese
 			// zweite Rechnung hat im Hub schon einmal Klickflaechen um acht
 			// Pixel verschoben.
+			//
+			// Erster Abschnitt so weit von der Kopfkarte weg wie die
+			// Abschnitte untereinander.
+			y += Metrics.SET_SECTION_GAP - Metrics.CARD_GAP - 4;
 			this.pageListX = x;
 			this.pageListY = y;
 			this.pageListW = w;
@@ -3433,6 +3542,9 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 			return true;
 		}
 		if (super.scaledMouseClicked(click, doubled)) {
+			return true;
+		}
+		if (clickBar(mx, my)) {
 			return true;
 		}
 

@@ -71,10 +71,12 @@ public final class SearchField {
 		this.h = h;
 
 		boolean hover = Draw.inside(mouseX, mouseY, x, y, w, h);
-		int fill = focused ? Theme.FIELD_FOCUS : (hover ? Theme.FIELD_HOVER : Theme.FIELD);
-		if (!Surface.glassCard(ctx, x, y, w, h, fill)) {
-			Surface.row(ctx, x, y, w, h, fill);
-		}
+		// Wie das Suchfeld in der Kopfleiste: Linie rundherum, beim Tippen in
+		// der Akzentfarbe. Vorher sah man dem Feld nicht an, ob es aktiv ist.
+		int r = h / 2;
+		PickerUi.flat(ctx, x, y, w, h, r, focused ? Theme.TOGGLE_ON
+			: PickerUi.pal(hover ? 0xFF353B46 : 0xFF2A2F38));
+		PickerUi.flat(ctx, x + 1, y + 1, w - 2, h - 2, r - 1, PickerUi.pal(0xFF1C2027));
 
 		int icon = Metrics.SEARCH_ICON;
 		int mid = y + h / 2;
@@ -85,28 +87,30 @@ public final class SearchField {
 		// nicht, dass es ein Suchfeld ist. Bei Walksy ist sie durchgehend
 		// kraeftig, und das ist der Grund dafuer.
 		Surface.icon(ctx, Identifier.of(MOD_ID, "search"),
-			x + 7, mid - icon / 2, icon, focused ? Theme.TOGGLE_ON : Theme.TEXT);
+			x + 8, mid - icon / 2, icon, PickerUi.pal(focused ? 0xFFF1F3F7 : 0xFF8C94A1));
 
-		int tx = x + 7 + icon + 5;
-		int room = x + w - 7 - tx;
+		int tx = x + 8 + icon + 6;
+		int room = x + w - 9 - tx;
+		int top = Ui.capTopIn(y, h, Ui.TOP_BODY, false);
 		String shown = text.toString();
 
-		if (shown.isEmpty() && !focused) {
-			Ui.drawCenteredLine(ctx, tr,
-				Ui.of(Text.translatable("lumilib.search")),
-				tx, mid, Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY, Theme.TEXT_FAINT);
-			return;
+		if (shown.isEmpty()) {
+			// Auch im aktiven Feld: In einem Auswahlfenster ist es das sofort,
+			// und ein leeres Feld ohne Wort erklaert sich nicht.
+			Ui.drawTop(ctx, tr, Ui.of(Text.translatable("lumilib.search")), tx, top, Ui.TOP_BODY, Theme.TEXT_FAINT);
+			if (!focused) {
+				return;
+			}
 		}
 
-		Ui.drawCenteredLine(ctx, tr, Ui.text(Ui.fit(tr, shown, room)),
-			tx, mid, Ui.BODY_H, Ui.BODY_D, Ui.TOP_BODY, Theme.TEXT);
+		Ui.drawTop(ctx, tr, Ui.text(Ui.fit(tr, shown, room)), tx, top, Ui.TOP_BODY, Theme.TEXT);
 
 		// Schreibmarke: blinkt im Sekundentakt, sitzt hinter dem Text bis
 		// zur Marke. Gemessen wird ueber dieselbe Quelle wie gezeichnet.
 		if (focused && (System.currentTimeMillis() / 500) % 2 == 0) {
 			int cx = tx + Ui.width(tr, shown.substring(0, Math.min(cursor, shown.length())));
 			Draw.vLine(ctx, Math.min(cx, x + w - 8),
-				mid - (Ui.BODY_H + Ui.BODY_D) / 2, Ui.BODY_H + Ui.BODY_D, Theme.TOGGLE_ON);
+				mid - 6, 12, Theme.TEXT);
 		}
 	}
 

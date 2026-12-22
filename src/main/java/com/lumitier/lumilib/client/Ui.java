@@ -351,7 +351,7 @@ public final class Ui {
 		SdfFont f = SdfText.font(boldWeight);
 		float px = pxFor(topOffset);
 		float ink = top + (f == null ? 0.0F : f.inkTopOffset(px));
-		float cap = f == null ? capHeight : f.capHeight(px);
+		float cap = f == null ? capHeight : f.capInk(px);
 		return ink + cap / 2.0F;
 	}
 
@@ -386,7 +386,7 @@ public final class Ui {
 		SdfFont f = SdfText.font(boldWeight);
 		float px = pxFor(topOffset);
 		float ink = f == null ? 0.0F : f.inkTopOffset(px);
-		float cap = f == null ? 9.0F : f.capHeight(px);
+		float cap = f == null ? 9.0F : f.capInk(px);
 		return top + ink + cap / 2.0F;
 	}
 
@@ -406,7 +406,7 @@ public final class Ui {
 		// gesetzt haengt ein Symbol zu tief, ganz auf den Versalblock zu
 		// hoch. Gemessen bei 12,5 Pixeln: Versalblock 10,51, x-Band 11,55,
 		// Ziel 11,03.
-		return cap + (f.capHeight(px) - f.xHeight(px)) / 4.0F;
+		return cap + (f.capInk(px) - f.xHeight(px)) / 4.0F;
 	}
 
 	/**
@@ -422,7 +422,7 @@ public final class Ui {
 	                               int descender, int topOffset, boolean boldWeight) {
 		SdfFont f = SdfText.font(boldWeight);
 		float px = pxFor(topOffset);
-		float cap = f == null ? capHeight : f.capHeight(px);
+		float cap = f == null ? capHeight : f.capInk(px);
 		float ink = f == null ? 0.0F : f.inkTopOffset(px);
 		// Gewuenschte Oberkante der Tinte, dann zurueck auf das centerY,
 		// das drawCenteredLine daraus macht.
@@ -503,7 +503,16 @@ public final class Ui {
 	 */
 	public static float capHeightOf(int topOffset, boolean boldWeight) {
 		SdfFont f = SdfText.font(boldWeight);
-		return f == null ? 9.0F : f.capHeight(pxFor(topOffset));
+		return f == null ? 9.0F : f.capInk(pxFor(topOffset));
+	}
+
+	/**
+	 * Wert fuer drawTop, damit die Grossbuchstaben mittig in einem Rechteck
+	 * sitzen - unabhaengig davon, welche Buchstaben vorkommen.
+	 */
+	public static int capTopIn(int top, int height, int topOffset, boolean boldWeight) {
+		return Math.round(top + (height - capHeightOf(topOffset, boldWeight)) / 2.0F
+			- inkTopOffsetOf(topOffset, boldWeight));
 	}
 
 	/** Fliesstext, normal. */
@@ -588,7 +597,7 @@ public final class Ui {
 		if (s == null || s.isEmpty() || width(tr, s, px, boldWeight) <= maxWidth) {
 			return s;
 		}
-		int room = maxWidth - width(tr, "...", px, boldWeight);
+		int room = maxWidth - width(tr, "…", px, boldWeight);
 		if (room <= 0) {
 			return "";
 		}
@@ -596,7 +605,16 @@ public final class Ui {
 		while (end > 0 && width(tr, s.substring(0, end), px, boldWeight) > room) {
 			end--;
 		}
-		return s.substring(0, end).stripTrailing() + "...";
+		return trimEnd(s.substring(0, end)) + "…";
+	}
+
+	/** Haengende Satzzeichen vor den Auslassungspunkten weg: "Farbe –…" sieht kaputt aus. */
+	static String trimEnd(String s) {
+		int end = s.length();
+		while (end > 0 && " ,;:-–—(/".indexOf(s.charAt(end - 1)) >= 0) {
+			end--;
+		}
+		return s.substring(0, end);
 	}
 
 	/** Fliesstext, normal. */

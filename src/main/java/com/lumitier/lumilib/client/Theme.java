@@ -124,7 +124,7 @@ public final class Theme {
 
 	/** Der Akzent der Palette, bevor jemand etwas gewaehlt hat. */
 	public static int defaultAccent() {
-		return variant == Variant.DARK ? 0xFF2B4BFF : 0xFF0084E8;
+		return 0xFF2B4BFF;
 	}
 
 	private static void applyAccent() {
@@ -319,7 +319,7 @@ public final class Theme {
 		DIVIDER = 0xFFEDEFF2;
 		ICON_BG = 0xFFEEF0F4;
 		WARN = 0xFFB3261E;
-		TOGGLE_ON = 0xFF0084E8;
+		TOGGLE_ON = 0xFF2B4BFF;
 		TOGGLE_OFF = 0xFFC5CAD2;
 		TOGGLE_KNOB = 0xFFFFFFFF;
 		TEXT = 0xFF14171C;

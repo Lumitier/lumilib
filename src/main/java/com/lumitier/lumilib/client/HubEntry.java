@@ -59,7 +59,7 @@ record HubEntry(
 		Set<String> seen = new HashSet<>();
 
 		for (LumiMod m : LumiLibApi.mods()) {
-			out.add(new HubEntry(m.id(), m.name(), m.version(), m.description(),
+			out.add(new HubEntry(m.id(), m.name(), m.version(), describe(m.id(), m.description()),
 				State.REGISTERED, modrinthFor(m.id()), m));
 			seen.add(m.id());
 		}
@@ -78,8 +78,8 @@ record HubEntry(
 				e.modId(),
 				Text.literal(e.name()),
 				loaded ? installedVersion(e.modId()) : "",
-				Text.translatable(loaded
-					? "lumilib.entry.present" : "lumilib.entry.missing"),
+				describe(e.modId(), Text.translatable(loaded
+					? "lumilib.entry.present" : "lumilib.entry.missing")),
 				loaded ? State.PRESENT : State.MISSING,
 				e.modrinth(),
 				null));
@@ -112,6 +112,18 @@ record HubEntry(
 			.thenComparingInt(h -> LumiCatalog.order(h.id()))
 			.thenComparing(h -> h.name().getString(), String.CASE_INSENSITIVE_ORDER));
 		return out;
+	}
+
+	/**
+	 * Ein kurzer Satz in der Sprache des Menues, sonst der Text der Mod.
+	 *
+	 * Die Beschreibung aus fabric.mod.json gibt es nur auf Englisch, und sie
+	 * ist fuer Modrinth geschrieben: In der Karte stand davon die halbe
+	 * erste Zeile, im deutschen Menue mitten zwischen deutschen Texten.
+	 */
+	private static Text describe(String modId, Text fallback) {
+		String key = "lumilib.desc." + modId;
+		return net.minecraft.util.Language.getInstance().hasTranslation(key) ? Text.translatable(key) : fallback;
 	}
 
 	private static @Nullable String modrinthFor(String modId) {
