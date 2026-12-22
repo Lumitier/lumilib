@@ -176,6 +176,8 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		// ScaledScreen). Alles darunter rechnet damit.
 		super.init();
 		layoutLauncher();
+		// Neue Fenstergroesse: Der Farbwaehler stuende sonst an der alten Stelle.
+		ColourPopup.close();
 
 		// Die Klangschleife startet nicht mehr hier, sondern in
 		// HubSound.updateMusic - fuer jedes LumiLib-Fenster gleich.
@@ -265,6 +267,11 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 
 	@Override
 	protected void renderScaled(DrawContext ctx, int mouseX, int mouseY, float delta) {
+		// Pipette: kein Menue, nur das Spiel (siehe ColourPopup).
+		if (ColourPopup.pipette()) {
+			ColourPopup.renderPipette(this, ctx, this.textRenderer, this.width, this.height, mouseX, mouseY, k);
+			return;
+		}
 		// ZUERST, vor allem anderen: Der Bildschirm wird kopiert, solange
 		// nur die Welt darauf ist. Danach zeichnet der Hub darueber, und
 		// die Glasflaeche liest in dieser Kopie nach, was hinter ihr
@@ -324,6 +331,28 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		} finally {
 			pose.popMatrix();
 		}
+	}
+
+	/** Label fuer den Farbwaehler: Schrift in krummer Groesse, senkrecht auf die Mitte gesetzt. */
+	void label(DrawContext ctx, String s, float x, float mid, float px, int argb) {
+		txtMid(ctx, s, x, mid, px, argb, false);
+	}
+
+	/** Waehrend der Pipette ohne Unschaerfe und Abdunkeln - sonst stimmten die Farben nicht. */
+	@Override
+	public void renderBackground(DrawContext ctx, int mouseX, int mouseY, float delta) {
+		if (!ColourPopup.pipette()) {
+			super.renderBackground(ctx, mouseX, mouseY, delta);
+		} else if (this.client != null && this.client.world == null) {
+			renderPanoramaBackground(ctx, delta);
+		}
+	}
+
+	/** Geht der Hub anders zu als ueber Escape (Tod, Rauswurf), nichts offen lassen. */
+	@Override
+	public void removed() {
+		ColourPopup.close();
+		super.removed();
 	}
 
 	/**
@@ -805,7 +834,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 			prect(ctx, x + 1, y + 1, w - 2, h - 2, 5, P(over ? 0xFF22272F : 0xFF1C2027));
 		}
 		Ui.drawTop(ctx, this.textRenderer, t, x + 11, Ui.capTopIn(y, h, Ui.TOP_BODY, true), Ui.TOP_BODY,
-			primary ? 0xFFFFFFFF : Theme.TEXT);
+			primary ? Theme.onAccent() : Theme.TEXT);
 		this.pageHits.add(new PageHit(x, y, w, h, action));
 		return w;
 	}
@@ -1496,7 +1525,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 			boolean over = Draw.inside(lmx, lmy, wnBtnX, wnBtnY, wnBtnW, wnBtnH);
 			float hb = hov("wn.ok", over);
 			rrect(ctx, wnBtnX, wnBtnY, wnBtnW, wnBtnH, 8, Anim.mix(ocAccent(), Anim.mix(ocAccent(), 0xFFFFFFFF, 0.14F), hb));
-			txtMid(ctx, ok, wnBtnX + 16, wnBtnY + wnBtnH / 2.0F, bpx, 0xFFFFFFFF, true);
+			txtMid(ctx, ok, wnBtnX + 16, wnBtnY + wnBtnH / 2.0F, bpx, Theme.onAccent(), true);
 			txtMid(ctx, Text.translatable("lumilib.whatsnew.more").getString(), x, wnBtnY + wnBtnH / 2.0F,
 				12.0F, P(C_MUTED), false);
 		} finally {
@@ -1878,7 +1907,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 	private int sideScroll;
 	private int sideListTop, sideListBottom, sideListHeight;
 
-	private static final float SIDE_OPEN = 232.0F;
+	private static final float SIDE_OPEN = 224.0F;
 	private static final float SIDE_SHUT = 64.0F;
 
 	/** Fenster, Seitenleiste und Inhaltsbereich - laeuft jedes Bild, weil die Leiste animiert. */
@@ -1916,7 +1945,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		this.sw = sideW;
 		this.sh = this.ph - this.topH;
 
-		this.cx = this.px + sideW + s(26);
+		this.cx = this.px + sideW + s(20);
 		this.cy = this.py + this.topH + s(22);
 		this.cw = this.px + this.pw - s(26) - this.cx;
 		this.statusY = this.py + this.ph - this.statusH;
@@ -2091,7 +2120,10 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		txtMid(ctx, "LumiLib", lx + ls + 11 * k, mid, bpx, P(C_TEXT), true);
 		float x = lx + ls + 11 * k + txtW("LumiLib", bpx, true) + 30 * k;
 
-		// Seiten: links, direkt nach der Marke.
+		// Seiten: links nach der Marke, aber nie weiter links als der Inhalt.
+		// Mit offener Seitenleiste beginnen so der Strich unter "Mods", die
+		// Kategorien und die Karten auf derselben senkrechten Linie.
+		x = Math.max(x, cx - 9 * k);
 		int favCount = pinnedCount();
 		int updCount = updateCount() + feedUpdateCount();
 
@@ -2294,7 +2326,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 				drawModIcon(ctx, e, ix, ry + (rowH - is) / 2, is);
 				if (wide) {
 					float npx = 13.5F * k;
-					String n = fit(e.name().getString(), npx, false, w - s(46) - s(8));
+					String n = fit(e.name().getString(), npx, false, w - s(46) - s(2));
 					int col = e.state() == HubEntry.State.MISSING ? P(C_FAINT) : (sel ? P(C_TEXT) : P(C_BODY));
 					if (!sel && e.state() != HubEntry.State.MISSING) {
 						col = Anim.mix(col, P(C_TEXT), h);
@@ -2643,6 +2675,19 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		ids.add("all");
 		ids.addAll(com.lumitier.lumilib.api.LumiCatalog.CATEGORIES);
 		List<HubEntry> pool = base(this.visible);
+		boolean searching = !this.search.text().trim().isEmpty();
+		// Die Favoriten haben vielleicht nichts in der gewaehlten Kategorie. Dann
+		// zurueck auf "Alle", statt eine leere Seite ohne Auswahl zu zeigen.
+		if (!searching && !"all".equals(tab) && pool.stream().noneMatch(e -> inTab(e, tab))) {
+			tab = "all";
+			this.cards = tabbed(this.visible);
+		}
+		// Nichts da, nichts zu filtern oder zu sortieren.
+		if (pool.isEmpty()) {
+			this.sortW = 0;
+			this.segW = 0.0F;
+			return;
+		}
 
 		// Sortierung rechts
 		String sortLabel = Text.translatable(SORT_KEYS[sortMode]).getString();
@@ -2663,9 +2708,16 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		icon(ctx, "sort", sortX + 10 * k, mid - 7.5F * k, 15 * k, sc);
 		txtMid(ctx, sortLabel, sortX + 33 * k, mid, spx, sc, false);
 
-		float x = cx;
+		// EINE LEISTE statt einzelner Pillen: Fuenf Umrisse nebeneinander
+		// waren unruhig. Umrandet ist jetzt nur das Ganze, die Auswahl ist
+		// eine Flaeche darin und gleitet beim Wechsel hinueber.
 		float lpx = 13.5F * k;
 		float cpx = 12 * k;
+		int in = Math.max(1, s(3));
+		List<String> labels = new ArrayList<>();
+		List<String> counts = new ArrayList<>();
+		List<int[]> segs = new ArrayList<>();
+		float x = cx + in;
 		for (String id : ids) {
 			int n = 0;
 			for (HubEntry e : pool) {
@@ -2678,31 +2730,57 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 			}
 			String label = Text.translatable("lumilib.tabs." + id).getString();
 			String count = Integer.toString(n);
-			boolean on = id.equals(tab);
-			float w = 15 * k + txtW(label, lpx, false) + 8 * k + txtW(count, cpx, false) + 15 * k;
-			if (x + w > sortX - s(12)) {
+			float w = 14 * k + txtW(label, lpx, false) + 7 * k + txtW(count, cpx, false) + 14 * k;
+			if (x + w + in > sortX - s(12)) {
 				break;
 			}
 			int ix = Math.round(x);
-			int iw = Math.round(w);
-			boolean over = Draw.inside(mouseX, mouseY, ix, y, iw, h);
-			float hp = hov("pill." + id, over);
-			pressIn(ctx, ix, y, iw, h);
-			if (on) {
-				rrect(ctx, ix, y, iw, h, h / 2, P(0xFFE9ECF3));
-			} else {
-				outline(ctx, ix, y, iw, h, h / 2, Anim.mix(P(0xFF262B33), P(0xFF323844), hp),
-					Anim.mix(P(C_FIELD), P(0xFF222730), hp), 1);
-			}
-			txtMid(ctx, label, x + 15 * k, mid, lpx, on ? P(0xFF111318) : Anim.mix(P(0xFFB3B9C4), P(C_TEXT), hp), false);
-			txtMid(ctx, count, x + 15 * k + txtW(label, lpx, false) + 8 * k, mid, cpx,
-				on ? P(0xFF5A5F68) : P(0xFF737B88), false);
-			pressOut(ctx);
-			this.tabHits.add(new int[] { ix, y, iw, h });
+			segs.add(new int[] { ix, Math.round(x + w) - ix });
+			labels.add(label);
+			counts.add(count);
+			this.tabHits.add(new int[] { ix, y, Math.round(x + w) - ix, h });
 			this.tabIds.add(id);
-			x += w + 8 * k;
+			x += w;
+		}
+		// Eine einzige Kategorie ist keine Auswahl.
+		if (segs.size() < 2) {
+			this.tabHits.clear();
+			this.tabIds.clear();
+			this.segW = 0.0F;
+			return;
+		}
+		outline(ctx, cx, y, Math.round(x) + in - cx, h, s(9), P(C_CARD_LINE), P(C_CARD), 1);
+
+		int sel = this.tabIds.indexOf(tab);
+		if (sel >= 0) {
+			float tx = segs.get(sel)[0] - cx;
+			float tw = segs.get(sel)[1];
+			if (this.segW <= 0.0F || !Anim.enabled()) {
+				this.segX = tx;
+				this.segW = tw;
+			} else {
+				this.segX = Anim.approach(this.segX, tx, this.frameDt, Anim.SLIDE_MS);
+				this.segW = Anim.approach(this.segW, tw, this.frameDt, Anim.SLIDE_MS);
+			}
+			int gx = cx + Math.round(this.segX);
+			rrect(ctx, gx, y + in, cx + Math.round(this.segX + this.segW) - gx, h - 2 * in, s(7), P(0xFF2A303A));
+		} else {
+			this.segW = 0.0F;
+		}
+		for (int i = 0; i < segs.size(); i++) {
+			String id = this.tabIds.get(i);
+			int ix = segs.get(i)[0];
+			boolean on = i == sel;
+			float hp = hov("pill." + id, Draw.inside(mouseX, mouseY, ix, y, segs.get(i)[1], h));
+			txtMid(ctx, labels.get(i), ix + 14 * k, mid, lpx,
+				on ? P(C_TEXT) : Anim.mix(P(0xFFB3B9C4), P(C_TEXT), hp), false);
+			txtMid(ctx, counts.get(i), ix + 21 * k + txtW(labels.get(i), lpx, false), mid, cpx,
+				on ? P(C_MUTED) : P(0xFF737B88), false);
 		}
 	}
+
+	/** Lage der Auswahl in der Kategorien-Leiste, relativ zu cx; laeuft ihrem Ziel nach. */
+	private float segX, segW;
 
 	private boolean clickTabs(double mx, double my) {
 		for (int i = 0; i < tabHits.size(); i++) {
@@ -2934,7 +3012,11 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		}
 
 		clipPage(ctx, bodyW);
-		int bottom = renderModBody(ctx, mod, cx, listTop - scroll, bodyW, mouseX, mouseY);
+		// Liegt der Farbwaehler darueber, reagiert die Seite nicht auf die Maus -
+		// sonst leuchten unter ihm Zeilen auf und ihre Erklaerungen klappen aus.
+		boolean covered = ColourPopup.isOpen();
+		int bottom = renderModBody(ctx, mod, cx, listTop - scroll, bodyW,
+			covered ? -10000 : mouseX, covered ? -10000 : mouseY);
 		Sdf.clip(null);
 		ctx.disableScissor();
 		// Etwas Luft unten, sonst schneidet das Fenster die Randlinie der letzten Gruppe ab.
@@ -2949,9 +3031,8 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		// AUSSERHALB des Schnittfensters: Der Farbwaehler liegt ueber der
 		// Seite und soll ueber deren Rand hinausragen duerfen. Innerhalb
 		// waere er an derselben Kante abgeschnitten wie die Liste.
-		// Mitrollen: Der Waehler haengt an seiner Zeile, nicht am Fenster.
 		SettingsList.renderTip(ctx, this.textRenderer, cx + bodyW, listBottom + 12);
-		ColourPopup.follow(this.pageListY, listTop, listBottom);
+		ColourPopup.watch(this.pageListY);
 		ColourPopup.render(ctx, this.textRenderer, mouseX, mouseY);
 	}
 
@@ -3523,6 +3604,10 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		if (this.closingAt >= 0L) {
 			return true;
 		}
+		if (ColourPopup.pipette()) {
+			ColourPopup.pipetteClick(mx, my, this.width, this.height, click.button());
+			return true;
+		}
 		if (clickWhatsNew(mx, my)) {
 			return true;
 		}
@@ -3667,6 +3752,11 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 
 	@Override
 	protected boolean scaledMouseScrolled(double mouseX, double mouseY, double horizontal, double vertical) {
+		if (ColourPopup.pipette() || ColourPopup.dragging()) {
+			return true;
+		}
+		// Rollen macht den Farbwaehler zu, auch wenn die Seite schon am Ende ist.
+		ColourPopup.close();
 		if (this.whatsNew != null) {
 			this.wnScroll -= (int) (vertical * 24);
 			return true;

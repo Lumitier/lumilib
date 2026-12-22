@@ -55,6 +55,7 @@ public final class Accent {
 
 	public static void apply() {
 		int c = current();
-		Theme.setAccent(c == (Theme.defaultAccent() & 0xFFFFFF) ? 0 : c);
+		// Mit Deckkraft: setAccent versteht 0 als "Standard", reines Schwarz wurde sonst Blau.
+		Theme.setAccent(c == (Theme.defaultAccent() & 0xFFFFFF) ? 0 : 0xFF000000 | c);
 	}
 }

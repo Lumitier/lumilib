@@ -2,41 +2,49 @@ package com.lumitier.lumilib.client;
 
 import com.lumitier.lumilib.LumiLib;
 import com.lumitier.lumilib.api.SettingsPage;
+import com.lumitier.lumilib.client.gpu.Sdf;
+import com.lumitier.lumilib.client.gpu.SdfIcons;
+import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.texture.NativeImage;
-import net.minecraft.client.texture.NativeImageBackedTexture;
-import net.minecraft.util.Identifier;
 import net.minecraft.client.input.CharInput;
 import net.minecraft.client.input.KeyInput;
+import net.minecraft.client.texture.NativeImage;
+import net.minecraft.client.texture.NativeImageBackedTexture;
 import net.minecraft.text.Text;
+import net.minecraft.util.Identifier;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.List;
 import java.util.Locale;
 
 /**
- * Der Farbwaehler: haengt an einer Farbzeile und schwebt ueber der Seite.
+ * Der Farbwaehler: oeffnet an einer Farbzeile und schwebt ueber der Seite.
  *
  * AUFBAU von oben nach unten:
  *
  *     Name der Einstellung
- *     Feld Saettigung (waagrecht) x Helligkeit (senkrecht)
- *     Farbton-Leiste, darunter ggf. Deckkraft
- *     Vorher/Nachher | HEX | R | G | B   (alle Felder tippbar)
- *     Vorschlaege
- *     Zuletzt benutzt (nur wenn es welche gibt)
+ *     Farbrad: Winkel = Farbton, Abstand zur Mitte = Saettigung
+ *     Helligkeit, darunter ggf. Deckkraft
+ *     Alt|Neu   HEX   Pipette
+ *     Vorschlaege, darunter die zuletzt benutzten
  *     Abbrechen  Uebernehmen
  *
- * VERHALTEN: Jede Aenderung wirkt sofort (man sieht die Farbe gleich im
- * Menue). "Uebernehmen", Enter oder ein Klick daneben behalten sie und
- * merken sie unter "Zuletzt benutzt". "Abbrechen" und Escape setzen auf
- * den Wert beim Oeffnen zurueck.
+ * Bewusst ohne R/G/B-Felder: Vier Tippfelder uebereinander haben den
+ * Waehler vollgestopft, und wer Zahlen hat, hat fast immer einen Hexwert.
  *
- * GEZEICHNET NUR MIT MINECRAFTS EIGENEN FLAECHEN (Draw.*), nicht mit dem
- * Abstandsfeld-Shader: Die Glasflaeche des Waehlers kommt beim Zeichnen
- * nach den Shader-Flaechen der Seite an die Reihe - alles, was darauf
- * liegen soll, muss deshalb denselben Weg nehmen wie sie.
+ * VERHALTEN: Jede Aenderung wirkt sofort (man sieht die Farbe gleich im
+ * Menue). "Uebernehmen", Enter, ein Klick daneben oder Rollen behalten sie
+ * und merken sie unten in der zweiten Reihe. "Abbrechen" und Escape setzen
+ * auf den Wert beim Oeffnen zurueck.
+ *
+ * ER STEHT FEST. Frueher rollte er mit seiner Zeile mit und hing dann
+ * mitten im Bild. Jetzt blendet er aus, sobald die Seite rollt.
+ *
+ * PIPETTE: Das Menue verschwindet fuer ein Bild, dieses Bild wird
+ * festgehalten und gezeigt. Darueber laeuft eine Lupe mit der Maus mit.
+ * Eingefroren, weil man sonst die Lupe selbst mit abgreifen wuerde - und
+ * weil sich ein stehendes Bild leichter treffen laesst.
  */
 final class ColourPopup {
 
@@ -46,23 +54,25 @@ final class ColourPopup {
 	// Masse (logische Pixel der Seite)
 	// ------------------------------------------------------------------
 
-	private static final int PAD = 14;
-	private static final int IW = 236;
+	private static final int PAD = 17;
+	private static final int IW = 218;
 	static final int W = PAD * 2 + IW;
 	private static final int TITLE_H = 12;
-	private static final int AREA_H = 128;
+	private static final int WHEEL = 164;
 	private static final int BAR_H = 10;
-	private static final int FIELD_H = 26;
-	private static final int LABEL_H = 7;
+	private static final int CTRL_H = 28;
+	private static final int CHIP_W = 44;
 	private static final int SW = 18;
-	private static final int BTN_H = 26;
+	private static final int COLS = 9;
 	/** Rundung von Feldern und Knoepfen - wie im Rest von LumiLib. */
 	private static final int R_CTRL = 8;
+	private static final int R_SW = 6;
+	private static final int FADE_MS = 120;
 
-	/** Vorschlaege: LumiLib-Blau zuerst, dann einmal um den Farbkreis, zuletzt Grau. */
+	/** Vorschlaege: LumiLib-Blau zuerst, dann einmal um den Farbkreis. */
 	private static final int[] PRESETS = {
 		0x2B4BFF, 0x0084E8, 0x7C4DFF, 0xE040FB, 0xFF4D6D,
-		0xFF8A3D, 0xFFC53D, 0x3DD68C, 0x1FC8C8, 0x9AA3B5
+		0xFF8A3D, 0xFFC53D, 0x3DD68C, 0x1FC8C8
 	};
 
 	// ------------------------------------------------------------------
@@ -70,21 +80,31 @@ final class ColourPopup {
 	// ------------------------------------------------------------------
 
 	private static SettingsPage.Colour open;
+	/** Name der Einstellung - bleibt fuers Ausblenden, wenn open schon weg ist. */
+	private static String title = "";
 	private static int original;
 	private static boolean opaque;
-	private static int px, py, H;
+	private static int px, py;
 	private static long openedAt;
+	private static long closedAt = -1L;
 	private static boolean openedUp;
+	/** Deckkraft des ganzen Waehlers, 0 bis 1 - nur beim Ein- und Ausblenden unter 1. */
+	private static float shown = 1.0F;
 
 	private static float hue, sat, val;
 	private static int alpha;
 
-	/** 1 Feld, 2 Farbton, 3 Deckkraft. */
+	/** 1 Farbrad, 2 Helligkeit, 3 Deckkraft. */
 	private static int dragPart;
 
-	/** Tippfeld: -1 keins, 0 HEX, 1 R, 2 G, 3 B. */
-	private static int focus = -1;
+	/** Wird gerade ein Hexwert getippt? */
+	private static boolean typing;
+	/** Alles markiert: Das naechste Zeichen ersetzt den ganzen Wert. */
+	private static boolean marked;
 	private static final StringBuilder edit = new StringBuilder();
+
+	private static String tip;
+	private static int tipX, tipY;
 
 	static boolean isOpen() {
 		return open != null;
@@ -99,29 +119,24 @@ final class ColourPopup {
 	 *
 	 * minX/minY/maxX/maxY: der Bereich, in dem der Waehler ganz zu sehen sein
 	 * muss (das LumiLib-Fenster), in denselben Koordinaten wie die Zeile.
-	 * Frueher wurde nur gegen 4 und die Bildschirmbreite begrenzt - in der
-	 * vergroesserten Seite liegt 4 aber weit ueber dem oberen Bildschirmrand,
-	 * und der Waehler ragte oben aus dem Bild.
 	 */
 	static void openAt(SettingsPage.Colour c, int rowRight, int rowBottom, int rowTop,
 	                   int minX, int minY, int maxX, int maxY) {
 		open = c;
+		title = c.label().getString();
 		dragPart = 0;
-		focus = -1;
+		typing = false;
+		closedAt = -1L;
 		original = c.getter().getAsInt();
 		opaque = SettingsPage.Colour.isOpaque(c);
 		alpha = opaque ? 0xFF : (original >>> 24) & 0xFF;
 		setHsv(original);
 
-		ColourPopup.rowTop = rowTop;
-		ColourPopup.rowBottom = rowBottom;
+		int h = height();
 		px = Math.max(minX + 6, Math.min(maxX - W - 6, rowRight - W));
-		// Hoehe haengt an py (alles relativ dazu), also einmal bei 0 messen.
-		py = 0;
-		H = height();
 		int below = rowBottom + 4;
-		int above = rowTop - H - 4;
-		if (below + H <= maxY - 6) {
+		int above = rowTop - h - 4;
+		if (below + h <= maxY - 6) {
 			py = below;
 			openedUp = false;
 		} else if (above >= minY + 6) {
@@ -130,58 +145,40 @@ final class ColourPopup {
 		} else {
 			// Passt weder darueber noch darunter: so weit unten wie moeglich,
 			// aber nie ueber den oberen Rand hinaus.
-			py = Math.max(minY + 6, maxY - 6 - H);
+			py = Math.max(minY + 6, maxY - 6 - h);
 			openedUp = true;
 		}
-		H = height();
 		openedAt = Anim.now();
 	}
 
 	private static int anchorY;
 
-	/** Lage der Liste beim Oeffnen merken - davon aus rollt der Waehler mit. */
+	/** Lage der Liste beim Oeffnen merken. */
 	static void anchor(int listY) {
 		anchorY = listY;
 	}
 
-	private static int rowTop, rowBottom;
-
-	/**
-	 * Mitrollen: Hat sich die Liste seit dem Oeffnen verschoben, wandert der
-	 * Waehler um genau so viel mit. Rollt seine Zeile aus dem sichtbaren
-	 * Bereich, geht er zu (und behaelt die Farbe, wie ein Klick daneben).
-	 */
-	static void follow(int listY, int viewTop, int viewBottom) {
-		if (open == null) {
-			return;
-		}
-		int d = listY - anchorY;
-		if (d == 0) {
-			return;
-		}
-		anchorY = listY;
-		py += d;
-		rowTop += d;
-		rowBottom += d;
-		if (rowBottom < viewTop || rowTop > viewBottom) {
+	/** Hat sich die Liste darunter bewegt (Rad, Balken, Tasten), geht er zu und behaelt die Farbe. */
+	static void watch(int listY) {
+		if (open != null && listY != anchorY) {
 			commit();
 		}
 	}
 
 	/** Klick daneben: behalten (wie Uebernehmen). */
 	static void close() {
-		if (open != null) {
-			commit();
-		}
+		commit();
 	}
 
-	/** Uebernehmen: behalten, unter "Zuletzt" merken, zu. */
+	/** Uebernehmen: behalten, merken, zu. */
 	static void commit() {
 		if (open == null) {
 			return;
 		}
 		applyEdit();
-		remember(current() & 0xFFFFFF);
+		if ((current() & 0xFFFFFF) != (original & 0xFFFFFF)) {
+			remember(current() & 0xFFFFFF);
+		}
 		LumiLib.save();
 		shut();
 	}
@@ -198,14 +195,16 @@ final class ColourPopup {
 	private static void shut() {
 		open = null;
 		dragPart = 0;
-		focus = -1;
+		typing = false;
+		closedAt = Anim.now();
+		stopPipette();
 	}
 
 	private static void remember(int rgb) {
 		List<Integer> r = LumiLib.cfg.recentColours;
 		r.removeIf(v -> (v & 0xFFFFFF) == rgb);
 		r.add(0, rgb);
-		while (r.size() > 10) {
+		while (r.size() > COLS) {
 			r.remove(r.size() - 1);
 		}
 	}
@@ -214,98 +213,102 @@ final class ColourPopup {
 	// Lage der Teile - EINE Quelle fuer Zeichnen und Klicken
 	// ------------------------------------------------------------------
 
-	private static int areaY() {
-		return py + PAD + TITLE_H + 10;
+	private static int wheelX() {
+		return px + (W - WHEEL) / 2;
 	}
 
-	private static int hueY() {
-		return areaY() + AREA_H + 12;
+	private static int wheelY() {
+		return py + PAD + TITLE_H + 13;
+	}
+
+	private static int valY() {
+		return wheelY() + WHEEL + 16;
 	}
 
 	private static int alphaY() {
-		return hueY() + BAR_H + 10;
+		return valY() + BAR_H + 12;
 	}
 
-	private static int fieldsY() {
-		return (opaque ? hueY() + BAR_H : alphaY() + BAR_H) + 14;
+	private static int ctrlY() {
+		return (opaque ? valY() : alphaY()) + BAR_H + 16;
 	}
 
-	/** Zweite Zeile: R, G, B. */
-	private static int rgbY() {
-		return fieldsY() + FIELD_H + 6;
+	private static int hexX() {
+		return px + PAD + CHIP_W + 8;
 	}
 
-	private static int fieldY(int i) {
-		return i == 0 ? fieldsY() : rgbY();
+	private static int hexW() {
+		return pipX() - 8 - hexX();
+	}
+
+	private static int pipX() {
+		return px + PAD + IW - CTRL_H;
 	}
 
 	private static int presetsY() {
-		return rgbY() + FIELD_H + 14 + LABEL_H + 11;
-	}
-
-	private static boolean hasRecent() {
-		return !LumiLib.cfg.recentColours.isEmpty();
+		return ctrlY() + CTRL_H + 15;
 	}
 
 	private static int recentY() {
-		return presetsY() + SW + 12 + LABEL_H + 11;
+		return presetsY() + SW + 8;
 	}
 
 	private static int buttonsY() {
-		return (hasRecent() ? recentY() : presetsY()) + SW + 16;
+		return recentY() + SW + 17;
+	}
+
+	private static int buttonW() {
+		return (IW - 8) / 2;
 	}
 
 	private static int height() {
-		return buttonsY() + BTN_H + PAD - py;
-	}
-
-	/**
-	 * x und Breite der vier Tippfelder: HEX, R, G, B. Zusammen genau bis
-	 * zum rechten Rand (frueher ragte B ein paar Pixel darueber hinaus).
-	 */
-	private static int[] fieldX(int i) {
-		int x = px + PAD;
-		if (i == 0) {
-			// Oben: Vorschau, daneben HEX ueber den Rest der Breite.
-			int hx = x + CHIP_W + 6;
-			return new int[] { hx, IW - CHIP_W - 6 };
-		}
-		// Darunter: R, G, B gleich breit, zusammen genau so breit wie das Feld.
-		int gap = 6;
-		int w = (IW - 2 * gap) / 3;
-		int fx = x + (i - 1) * (w + gap);
-		return new int[] { fx, i == 3 ? x + IW - fx : w };
+		return buttonsY() + CTRL_H + PAD - py;
 	}
 
 	/** Gleichmaessig ueber die ganze Breite verteilt. */
 	private static int swatchX(int i) {
-		return px + PAD + Math.round(i * (IW - SW) / (float) (PRESETS.length - 1));
+		return px + PAD + Math.round(i * (IW - SW) / (float) (COLS - 1));
 	}
 
-	/** Vorschau: links die alte, rechts die neue Farbe in einem Feld. */
-	private static final int CHIP_W = 34;
+	/** Der Griff bleibt ganz auf der Leiste, statt an den Enden halb daneben zu haengen. */
+	private static int barKnobX(float t) {
+		return px + PAD + BAR_H / 2 + Math.round(t * (IW - BAR_H));
+	}
+
+	private static float barValue(double mx) {
+		return clamp01((float) (mx - px - PAD - BAR_H / 2.0) / (IW - BAR_H));
+	}
 
 	// ------------------------------------------------------------------
 	// Zeichnen
 	// ------------------------------------------------------------------
 
 	static void render(DrawContext ctx, TextRenderer tr, int mouseX, int mouseY) {
-		if (open == null) {
-			return;
+		boolean closing = open == null;
+		if (closing) {
+			if (closedAt < 0L) {
+				return;
+			}
+			float out = Anim.progress(closedAt, FADE_MS);
+			if (out >= 1.0F) {
+				closedAt = -1L;
+				return;
+			}
+			shown = 1.0F - out;
+			mouseX = mouseY = Integer.MIN_VALUE / 2;
+		} else {
+			shown = Anim.easeOut(Anim.progress(openedAt, Anim.PAGE_MS));
 		}
-		// Der Verlauf "Zuletzt" kann waehrend des Oeffnens entstehen - Hoehe nachziehen.
-		H = height();
 		// EIGENE EBENE: Sonst landen Schrift und Flaechen der Einstellungen
 		// darunter (Minecraft zeichnet gleiche Arten gesammelt) mitten im
 		// Waehler - Regler, Zahlen und Knoepfe schienen durch.
 		ctx.createNewRootLayer();
-		float t = Anim.easeOut(Anim.progress(openedAt, Anim.PAGE_MS));
 		var pose = ctx.getMatrices();
 		pose.pushMatrix();
-		if (t < 1.0F) {
-			float k = 0.94F + 0.06F * t;
+		if (shown < 1.0F) {
+			float k = 0.96F + 0.04F * shown;
 			float ax = px + W;
-			float ay = openedUp ? py + H : py;
+			float ay = openedUp ? py + height() : py;
 			pose.translate(ax, ay);
 			pose.scale(k, k);
 			pose.translate(-ax, -ay);
@@ -314,111 +317,77 @@ final class ColourPopup {
 			renderBody(ctx, tr, mouseX, mouseY);
 		} finally {
 			pose.popMatrix();
+			shown = 1.0F;
 		}
 	}
 
 	private static void renderBody(DrawContext ctx, TextRenderer tr, int mouseX, int mouseY) {
-		// Im Stil des Menues: ruhige Flaeche mit feiner Linie statt Glas.
-		Surface.shadowPanel(ctx, px, py, W, H, Theme.SHADOW_SPREAD, Theme.SHADOW_OFFSET, Theme.SHADOW);
-		flat(ctx, px - 1, py - 1, W + 2, H + 2, 11, pal(0xFF2A2F38));
-		flat(ctx, px, py, W, H, 10, pal(0xFF181B21));
+		int h = height();
+		Surface.shadowPanel(ctx, px, py, W, h, Theme.SHADOW_SPREAD, Theme.SHADOW_OFFSET, fade(Theme.SHADOW));
+		int line = pal(0xFF2A2F38);
+		flat(ctx, px - 1, py - 1, W + 2, h + 2, 13, line);
+		flat(ctx, px, py, W, h, 12, pal(0xFF181B21));
 
 		int x = px + PAD;
-		boolean dark = Theme.isDark();
 		int text = pal(0xFFF1F3F7);
 		int faint = pal(0xFF8C94A1);
-		int field = pal(0xFF1C2027);
-		int fieldLine = pal(0xFF2A2F38);
+		Ui.drawTop(ctx, tr, Ui.bold(Ui.fitBold(tr, title, IW)), x, py + PAD, Ui.TOP_BODY, fade(text));
 
-		// Titel und Hexwert rechts
-		Ui.drawTop(ctx, tr, Ui.bold(open.label().getString()), x, py + PAD, Ui.TOP_BODY, text);
-
-		// Feld
+		// Farbrad und Leisten
 		ensureTextures();
-		drawArea(ctx, x, areaY());
-		// Farbton, Deckkraft
-		drawHue(ctx, x, hueY());
+		image(ctx, wheelTex, wheelX(), wheelY(), WHEEL, WHEEL, 0);
+		// Feine Linie darum: Sonst verschwindet das weisse Ende auf hellem Grund.
+		flat(ctx, x - 1, valY() - 1, IW + 2, BAR_H + 2, BAR_H / 2 + 1, line);
+		image(ctx, valTex, x, valY(), IW, BAR_H, BAR_H / 2);
 		if (!opaque) {
-			drawAlpha(ctx, x, alphaY());
+			flat(ctx, x - 1, alphaY() - 1, IW + 2, BAR_H + 2, BAR_H / 2 + 1, line);
+			image(ctx, alphaTex, x, alphaY(), IW, BAR_H, BAR_H / 2);
 		}
-		drawKnobs(ctx, x);
+		drawKnobs(ctx);
 
-		// Vorschau: ein Feld, links alt, rechts neu. Ohne Beschriftung
-		// darunter - die kleinen Woerter unter jedem Feld machten die
-		// Zeile unruhig. Was was ist, sagt der Tooltip.
-		int fy = fieldsY();
-		previewChip(ctx, x, fy, CHIP_W, FIELD_H, original, current(), fieldLine);
-		if (Draw.inside(mouseX, mouseY, x, fy, CHIP_W, FIELD_H)) {
+		// Alt | Neu, HEX, Pipette
+		int cy = ctrlY();
+		drawChip(ctx, x, cy, line);
+		if (Draw.inside(mouseX, mouseY, x, cy, CHIP_W, CTRL_H)) {
 			boolean left = mouseX < x + CHIP_W / 2;
-			tip = Text.translatable(left ? "lumilib.picker.before" : "lumilib.picker.after").getString();
-			tipX = mouseX;
-			tipY = fy + FIELD_H + 6;
+			tipAt(x + (left ? CHIP_W / 4 : CHIP_W * 3 / 4), cy + CTRL_H + 6,
+				Text.translatable(left ? "lumilib.picker.before" : "lumilib.picker.after").getString());
+		}
+		drawHex(ctx, tr, mouseX, mouseY, text, faint, line);
+		boolean overP = Draw.inside(mouseX, mouseY, pipX(), cy, CTRL_H, CTRL_H);
+		control(ctx, pipX(), cy, CTRL_H, overP ? pal(0xFF3A414D) : line);
+		SdfIcons.draw(ctx, "pipette", pipX() + (CTRL_H - 15) / 2.0F, cy + (CTRL_H - 15) / 2.0F, 15,
+			fade(overP ? text : pal(0xFFB3B9C4)));
+		if (overP) {
+			tipAt(pipX() + CTRL_H / 2, cy + CTRL_H + 6, Text.translatable("lumilib.picker.pipette").getString());
 		}
 
-		// Tippfelder: HEX mit #, R G B mit dem Buchstaben leise vorne
-		String[] labels = { "#", "R", "G", "B" };
-		int rgb = current() & 0xFFFFFF;
-		String[] values = {
-			String.format(Locale.ROOT, "%06X", rgb),
-			Integer.toString((rgb >> 16) & 0xFF),
-			Integer.toString((rgb >> 8) & 0xFF),
-			Integer.toString(rgb & 0xFF)
-		};
-		for (int i = 0; i < 4; i++) {
-			int[] f = fieldX(i);
-			int fyi = fieldY(i);
-			int textTop = fyi + (FIELD_H - Ui.BODY_H) / 2;
-			boolean on = focus == i;
-			boolean over = Draw.inside(mouseX, mouseY, f[0], fyi, f[1], FIELD_H);
-			flat(ctx, f[0], fyi, f[1], FIELD_H, R_CTRL, on ? Theme.TOGGLE_ON : (over ? pal(0xFF3A414D) : fieldLine));
-			flat(ctx, f[0] + 1, fyi + 1, f[1] - 2, FIELD_H - 2, R_CTRL - 1, field);
-			int lw = Ui.width(tr, labels[i]);
-			Ui.drawTop(ctx, tr, Ui.text(labels[i]), f[0] + (i == 0 ? 8 : 10), textTop, Ui.TOP_BODY, faint);
-			String v = on ? edit.toString() : values[i];
-			int tw = Ui.width(tr, v);
-			// HEX links nach dem #, Zahlen rechtsbuendig: so stehen die
-			// Ziffern von R, G und B sauber untereinander.
-			int tx = i == 0 ? f[0] + 8 + lw + 3 : f[0] + f[1] - 10 - tw;
-			Ui.drawTop(ctx, tr, Ui.text(v), tx, textTop, Ui.TOP_BODY, text);
-			if (on && (System.currentTimeMillis() / 530L) % 2L == 0L) {
-				int cx = tx + tw + 1;
-				ctx.fill(cx, fyi + 7, cx + 1, fyi + FIELD_H - 7, text);
+		// Vorschlaege und zuletzt benutzte, freie Plaetze als leise Felder
+		List<Integer> rec = LumiLib.cfg.recentColours;
+		for (int i = 0; i < COLS; i++) {
+			drawSwatch(ctx, swatchX(i), presetsY(), PRESETS[i], mouseX, mouseY);
+			if (i < rec.size()) {
+				drawSwatch(ctx, swatchX(i), recentY(), rec.get(i), mouseX, mouseY);
+			} else {
+				flat(ctx, swatchX(i), recentY(), SW, SW, R_SW, line);
+				flat(ctx, swatchX(i) + 1, recentY() + 1, SW - 2, SW - 2, R_SW - 1, pal(0xFF1C2027));
 			}
 		}
 
-		// Vorschlaege
-		int sy = presetsY();
-		Ui.drawTop(ctx, tr, Ui.small(Text.translatable("lumilib.picker.presets").getString()),
-			x, sy - LABEL_H - 10, Ui.TOP_SMALL, faint);
-		for (int i = 0; i < PRESETS.length; i++) {
-			drawSwatch(ctx, swatchX(i), sy, PRESETS[i], mouseX, mouseY);
-		}
-		// Zuletzt benutzt
-		if (hasRecent()) {
-			int ry = recentY();
-			Ui.drawTop(ctx, tr, Ui.small(Text.translatable("lumilib.picker.recent").getString()),
-				x, ry - LABEL_H - 10, Ui.TOP_SMALL, faint);
-			List<Integer> rec = LumiLib.cfg.recentColours;
-			for (int i = 0; i < Math.min(10, rec.size()); i++) {
-				drawSwatch(ctx, swatchX(i), ry, rec.get(i), mouseX, mouseY);
-			}
-		}
-
-		// Knoepfe rechts unten
+		// Knoepfe: zwei gleich breite, zusammen so breit wie alles darueber
 		int by = buttonsY();
-		int[] apply = applyButton(tr);
-		int[] cancel = cancelButton(tr);
-		boolean overA = Draw.inside(mouseX, mouseY, apply[0], by, apply[1], BTN_H);
-		boolean overC = Draw.inside(mouseX, mouseY, cancel[0], by, cancel[1], BTN_H);
-		flat(ctx, cancel[0], by, cancel[1], BTN_H, R_CTRL, overC ? pal(0xFF2A303A) : pal(0xFF22262E));
-		Text ct = Ui.text(Text.translatable("lumilib.picker.cancel").getString());
-		Ui.drawTop(ctx, tr, ct, cancel[0] + (cancel[1] - Ui.width(tr, ct.getString())) / 2,
-			by + (BTN_H - Ui.BODY_H) / 2, Ui.TOP_BODY, text);
+		int bw = buttonW();
+		boolean overC = Draw.inside(mouseX, mouseY, x, by, bw, CTRL_H);
+		boolean overA = Draw.inside(mouseX, mouseY, x + IW - bw, by, bw, CTRL_H);
 		int acc = Theme.TOGGLE_ON;
-		flat(ctx, apply[0], by, apply[1], BTN_H, R_CTRL, overA ? Anim.mix(acc, 0xFFFFFFFF, 0.12F) : acc);
+		flat(ctx, x, by, bw, CTRL_H, R_CTRL, overC ? pal(0xFF2A303A) : pal(0xFF22262E));
+		flat(ctx, x + IW - bw, by, bw, CTRL_H, R_CTRL, overA ? Anim.mix(acc, 0xFFFFFFFF, 0.12F) : acc);
+		Text ct = Ui.text(Text.translatable("lumilib.picker.cancel").getString());
 		Text at = Ui.bold(Text.translatable("lumilib.picker.apply").getString());
-		Ui.drawTop(ctx, tr, at, apply[0] + (apply[1] - Ui.widthBold(tr, at.getString())) / 2,
-			by + (BTN_H - Ui.BODY_H) / 2, Ui.TOP_BODY, 0xFFFFFFFF);
+		Ui.drawTop(ctx, tr, ct, x + (bw - Ui.width(tr, ct.getString())) / 2,
+			Ui.capTopIn(by, CTRL_H, Ui.TOP_BODY, false), Ui.TOP_BODY, fade(text));
+		Ui.drawTop(ctx, tr, at, x + IW - bw + (bw - Ui.widthBold(tr, at.getString())) / 2,
+			Ui.capTopIn(by, CTRL_H, Ui.TOP_BODY, true), Ui.TOP_BODY, fade(Theme.onAccent()));
 
 		if (tip != null) {
 			ctx.createNewRootLayer();
@@ -426,92 +395,172 @@ final class ColourPopup {
 			int th = 22;
 			int tx = Math.max(px + 4, Math.min(px + W - 4 - tw, tipX - tw / 2));
 			flat(ctx, tx, tipY, tw, th, 6, pal(0xFF2A2F38));
-			Ui.drawTop(ctx, tr, Ui.text(tip), tx + 8, tipY + (th - Ui.BODY_H) / 2, Ui.TOP_BODY, text);
+			Ui.drawTop(ctx, tr, Ui.text(tip), tx + 8, Ui.capTopIn(tipY, th, Ui.TOP_BODY, false), Ui.TOP_BODY, fade(text));
 			tip = null;
 		}
 	}
 
-	private static String tip;
-	private static int tipX, tipY;
-
-	private static int[] applyButton(TextRenderer tr) {
-		int w = Ui.widthBold(tr, Text.translatable("lumilib.picker.apply").getString()) + 32;
-		return new int[] { px + W - PAD - w, w };
+	private static void tipAt(int x, int y, String s) {
+		tip = s;
+		tipX = x;
+		tipY = y;
 	}
 
-	private static int[] cancelButton(TextRenderer tr) {
-		int[] a = applyButton(tr);
-		int w = Ui.width(tr, Text.translatable("lumilib.picker.cancel").getString()) + 32;
-		return new int[] { a[0] - 8 - w, w };
+	/** Umrandetes Feld in Hoehe der Bedienzeile. */
+	private static void control(DrawContext ctx, int x, int y, int w, int line) {
+		flat(ctx, x, y, w, CTRL_H, R_CTRL, line);
+		flat(ctx, x + 1, y + 1, w - 2, CTRL_H - 2, R_CTRL - 1, pal(0xFF1C2027));
+	}
+
+	private static void drawHex(DrawContext ctx, TextRenderer tr, int mouseX, int mouseY,
+	                            int text, int faint, int line) {
+		int x = hexX();
+		int y = ctrlY();
+		int w = hexW();
+		boolean over = Draw.inside(mouseX, mouseY, x, y, w, CTRL_H);
+		control(ctx, x, y, w, typing ? Theme.TOGGLE_ON : (over ? pal(0xFF3A414D) : line));
+		int top = Ui.capTopIn(y, CTRL_H, Ui.TOP_BODY, false);
+		Ui.drawTop(ctx, tr, Ui.text("#"), x + 10, top, Ui.TOP_BODY, fade(faint));
+		String v = typing ? edit.toString() : String.format(Locale.ROOT, "%06X", current() & 0xFFFFFF);
+		int tx = x + 10 + Ui.width(tr, "#") + 4;
+		int tw = Ui.width(tr, v);
+		if (typing && marked && !v.isEmpty()) {
+			flat(ctx, tx - 2, y + 6, tw + 4, CTRL_H - 12, 3, Anim.alpha(Theme.TOGGLE_ON, 0.45F));
+		}
+		Ui.drawTop(ctx, tr, Ui.text(v), tx, top, Ui.TOP_BODY, fade(text));
+		if (typing && !marked && (System.currentTimeMillis() / 530L) % 2L == 0L) {
+			ctx.fill(tx + tw + 1, y + 7, tx + tw + 2, y + CTRL_H - 7, text);
+		}
 	}
 
 	private static void drawSwatch(DrawContext ctx, int x, int y, int rgb, int mouseX, int mouseY) {
 		boolean over = Draw.inside(mouseX, mouseY, x, y, SW, SW);
 		boolean sel = (current() & 0xFFFFFF) == (rgb & 0xFFFFFF);
 		if (sel || over) {
-			flat(ctx, x - 3, y - 3, SW + 6, SW + 6, (SW + 6) / 2, sel ? pal(0xFFF1F3F7) : pal(0xFF5F6673));
-			flat(ctx, x - 2, y - 2, SW + 4, SW + 4, (SW + 4) / 2, pal(0xFF181B21));
+			flat(ctx, x - 3, y - 3, SW + 6, SW + 6, R_SW + 3, sel ? pal(0xFFF1F3F7) : pal(0xFF5F6673));
+			flat(ctx, x - 2, y - 2, SW + 4, SW + 4, R_SW + 2, pal(0xFF181B21));
 		}
-		flat(ctx, x, y, SW, SW, SW / 2, 0xFF000000 | rgb);
+		flat(ctx, x, y, SW, SW, R_SW, 0xFF000000 | rgb);
+	}
+
+	/** Alt | Neu in einem runden Feld, mit gerader Kante in der Mitte. */
+	private static void drawChip(DrawContext ctx, int x, int y, int line) {
+		int half = CHIP_W / 2;
+		int a = 0xFF000000 | original;
+		flat(ctx, x, y, CHIP_W, CTRL_H, R_CTRL, line);
+		flat(ctx, x + 1, y + 1, CHIP_W - 2, CTRL_H - 2, R_CTRL - 1, 0xFF000000 | current());
+		flat(ctx, x + 1, y + 1, half - 1, CTRL_H - 2, R_CTRL - 1, a);
+		flat(ctx, x + half - R_CTRL, y + 1, R_CTRL, CTRL_H - 2, 0, a);
+	}
+
+	/**
+	 * Die Griffe kommen auf eine EIGENE EBENE nach den Bildern: Minecraft
+	 * sortiert Flaechen innerhalb einer Ebene nach Art, ein Griff koennte
+	 * sonst unter dem Farbrad landen.
+	 */
+	private static void drawKnobs(DrawContext ctx) {
+		ctx.createNewRootLayer();
+		double a = Math.toRadians(hue);
+		float r = sat * (WHEEL / 2.0F - 1.0F);
+		knob(ctx, wheelX() + Math.round(WHEEL / 2.0F + (float) Math.cos(a) * r),
+			wheelY() + Math.round(WHEEL / 2.0F - (float) Math.sin(a) * r), hsvToRgb(hue, sat, 1.0F));
+		knob(ctx, barKnobX(val), valY() + BAR_H / 2, current());
+		if (!opaque) {
+			knob(ctx, barKnobX(alpha / 255.0F), alphaY() + BAR_H / 2, current());
+		}
+		if (dragPart == 2 || dragPart == 3) {
+			float t = dragPart == 2 ? val : alpha / 255.0F;
+			tipAt(barKnobX(t), (dragPart == 2 ? valY() : alphaY()) - 30, Math.round(t * 100) + " %");
+		}
+	}
+
+	/** Runder Griff: weisser Ring mit Schatten, innen die Farbe. */
+	private static void knob(DrawContext ctx, int cx, int cy, int rgb) {
+		disc(ctx, cx - 8, cy - 7, 16, 0x48000000);
+		disc(ctx, cx - 7, cy - 7, 14, 0xFFFFFFFF);
+		disc(ctx, cx - 5, cy - 5, 10, 0xFF000000 | rgb);
+	}
+
+	/** Kreis aus einem kleinen Bild: So klein sahen gerundete Rechtecke leicht eckig aus. */
+	private static void disc(DrawContext ctx, int x, int y, int d, int argb) {
+		if (!Sdf.roundedTexture(ctx, discTex, x, y, d, d, 0, fade(argb))) {
+			flat(ctx, x, y, d, d, d / 2, argb);
+		}
 	}
 
 	// ------------------------------------------------------------------
-	// Feld, Farbton und Deckkraft als kleine Bilder
+	// Farbrad und Leisten als kleine Bilder
 	// ------------------------------------------------------------------
 	//
-	// Frueher: 228 einzelne Spalten plus ein Verlauf darueber. In der
-	// vergroesserten Seite liegen die Spalten auf krummen Pixeln - unten
-	// blieb eine gepunktete Linie, und die Ecken waren eckig.
-	// Jetzt ist jeder Teil ein kleines Bild, das mit weichem Filter
-	// gestreckt und mit runden Ecken gezeichnet wird (wie die Mod-Logos).
-	// Saettigung mal Helligkeit ist ein bilinearer Verlauf - den rechnet
-	// der weiche Filter ohnehin exakt nach, 64x64 reicht also.
+	// Das Rad ist groesser gerechnet, als es gezeichnet wird, mit weicher
+	// Kante im Alphakanal - so bleibt es auch auf 4K rund. Die Farbe laeuft
+	// ausserhalb der Kante weiter, sonst zoege der weiche Filter dort einen
+	// dunklen Saum hinein.
 
-	private static final int SV_N = 64;
-	private static final int HUE_N = 256;
-	private static final int R_AREA = 8;
-	private static Identifier svTex;
-	private static Identifier hueTex;
+	private static final int WHEEL_N = 512;
+	private static final int BAR_N = 256;
+	private static final int DISC_N = 48;
+	private static Identifier discTex;
+	private static Identifier wheelTex;
+	private static Identifier valTex;
 	private static Identifier alphaTex;
-	private static NativeImageBackedTexture svImg;
+	private static NativeImageBackedTexture valImg;
 	private static NativeImageBackedTexture alphaImg;
-	private static float svHue = -1.0F;
+	private static int valRgb = -1;
 	private static int alphaRgb = -1;
 
 	private static Identifier tex(String name, NativeImageBackedTexture t) {
 		Identifier id = Identifier.of(LumiLib.MOD_ID, "picker/" + name);
-		net.minecraft.client.MinecraftClient.getInstance().getTextureManager().registerTexture(id, t);
+		MinecraftClient.getInstance().getTextureManager().registerTexture(id, t);
 		return id;
 	}
 
 	private static void ensureTextures() {
-		if (svTex == null) {
-			svImg = new NativeImageBackedTexture(() -> "lumilib/picker/sv", SV_N, SV_N, false);
-			svTex = tex("sv", svImg);
-			NativeImageBackedTexture hue = new NativeImageBackedTexture(() -> "lumilib/picker/hue", HUE_N, 2, false);
-			NativeImage img = hue.getImage();
-			for (int i = 0; i < HUE_N; i++) {
-				int c = 0xFF000000 | hsvToRgb(i / (float) (HUE_N - 1) * 359.9F, 1.0F, 1.0F);
-				img.setColorArgb(i, 0, c);
-				img.setColorArgb(i, 1, c);
+		if (wheelTex == null) {
+			NativeImageBackedTexture wheel =
+				new NativeImageBackedTexture(() -> "lumilib/picker/wheel", WHEEL_N, WHEEL_N, false);
+			NativeImage img = wheel.getImage();
+			float mid = WHEEL_N / 2.0F;
+			float edge = mid - 2.0F;
+			// Kante so weich wie ein gezeichneter Pixel, nicht wie einer im Bild.
+			float soft = 2.0F;
+			for (int yy = 0; yy < WHEEL_N; yy++) {
+				for (int xx = 0; xx < WHEEL_N; xx++) {
+					float u = xx + 0.5F - mid;
+					float v = yy + 0.5F - mid;
+					float d = (float) Math.sqrt(u * u + v * v);
+					int a = Math.round(clamp01((edge - d) / soft + 0.5F) * 255.0F);
+					img.setColorArgb(xx, yy, (a << 24) | hsvToRgb(angle(u, v), Math.min(1.0F, d / edge), 1.0F));
+				}
 			}
-			hue.upload();
-			hueTex = tex("hue", hue);
+			wheel.upload();
+			wheelTex = tex("wheel", wheel);
+			NativeImageBackedTexture disc =
+				new NativeImageBackedTexture(() -> "lumilib/picker/disc", DISC_N, DISC_N, false);
+			for (int yy = 0; yy < DISC_N; yy++) {
+				for (int xx = 0; xx < DISC_N; xx++) {
+					float d = (float) Math.hypot(xx + 0.5F - DISC_N / 2.0F, yy + 0.5F - DISC_N / 2.0F);
+					int a = Math.round(clamp01((DISC_N / 2.0F - 1.0F - d) / 2.0F + 0.5F) * 255.0F);
+					disc.getImage().setColorArgb(xx, yy, (a << 24) | 0xFFFFFF);
+				}
+			}
+			disc.upload();
+			discTex = tex("disc", disc);
+			valImg = new NativeImageBackedTexture(() -> "lumilib/picker/value", BAR_N, 2, false);
+			valTex = tex("value", valImg);
 			alphaImg = new NativeImageBackedTexture(() -> "lumilib/picker/alpha", IW, BAR_H, false);
 			alphaTex = tex("alpha", alphaImg);
 		}
-		if (svHue != hue) {
-			svHue = hue;
-			int pure = hsvToRgb(hue, 1.0F, 1.0F);
-			NativeImage img = svImg.getImage();
-			for (int yy = 0; yy < SV_N; yy++) {
-				float v = 1.0F - yy / (float) (SV_N - 1);
-				for (int xx = 0; xx < SV_N; xx++) {
-					int c = lerp(0xFFFFFF, pure, xx / (float) (SV_N - 1));
-					img.setColorArgb(xx, yy, 0xFF000000 | scale(c, v));
-				}
+		int full = hsvToRgb(hue, sat, 1.0F);
+		if (valRgb != full) {
+			valRgb = full;
+			NativeImage img = valImg.getImage();
+			for (int xx = 0; xx < BAR_N; xx++) {
+				int c = 0xFF000000 | lerp(0, full, xx / (float) (BAR_N - 1));
+				img.setColorArgb(xx, 0, c);
+				img.setColorArgb(xx, 1, c);
 			}
-			svImg.upload();
+			valImg.upload();
 		}
 		int rgb = hsvToRgb(hue, sat, val);
 		if (!opaque && alphaRgb != rgb) {
@@ -520,7 +569,7 @@ final class ColourPopup {
 			for (int xx = 0; xx < IW; xx++) {
 				float a = xx / (float) (IW - 1);
 				for (int yy = 0; yy < BAR_H; yy++) {
-					int under = ((xx / 4 + yy / 4) % 2 == 0) ? 0xFFFFFF : 0xD0D0D0;
+					int under = ((xx / 5 + yy / 5) % 2 == 0) ? 0xFFFFFF : 0xD0D0D0;
 					img.setColorArgb(xx, yy, 0xFF000000 | lerp(under, rgb, a));
 				}
 			}
@@ -528,67 +577,33 @@ final class ColourPopup {
 		}
 	}
 
-	private static int scale(int rgb, float f) {
-		int r = Math.round(((rgb >> 16) & 0xFF) * f);
-		int g = Math.round(((rgb >> 8) & 0xFF) * f);
-		int b = Math.round((rgb & 0xFF) * f);
-		return (r << 16) | (g << 8) | b;
+	/** Farbton zu einem Punkt neben der Mitte: rechts Rot, gegen den Uhrzeigersinn. */
+	private static float angle(float dx, float dy) {
+		float a = (float) Math.toDegrees(Math.atan2(-dy, dx));
+		return a < 0.0F ? a + 360.0F : a;
 	}
 
 	/** Bild mit runden Ecken; ohne Shader eckig, aber sauber. */
-	private static void image(DrawContext ctx, Identifier id, int x, int y, int w, int h, int r, int texW, int texH) {
-		if (!com.lumitier.lumilib.client.gpu.Sdf.roundedTexture(ctx, id, x, y, w, h, r, 0xFFFFFFFF)) {
+	private static void image(DrawContext ctx, Identifier id, int x, int y, int w, int h, int r) {
+		if (!Sdf.roundedTexture(ctx, id, x, y, w, h, r, fade(0xFFFFFFFF))) {
 			ctx.drawTexture(net.minecraft.client.gl.RenderPipelines.GUI_TEXTURED, id, x, y, 0.0F, 0.0F,
-				w, h, texW, texH, texW, texH);
+				w, h, w, h, w, h, fade(0xFFFFFFFF));
 		}
-	}
-
-	private static void drawArea(DrawContext ctx, int x, int y) {
-		image(ctx, svTex, x, y, IW, AREA_H, R_AREA, SV_N, SV_N);
-	}
-
-	private static void drawHue(DrawContext ctx, int x, int y) {
-		image(ctx, hueTex, x, y, IW, BAR_H, BAR_H / 2, HUE_N, 2);
-	}
-
-	private static void drawAlpha(DrawContext ctx, int x, int y) {
-		image(ctx, alphaTex, x, y, IW, BAR_H, BAR_H / 2, IW, BAR_H);
-	}
-
-	/**
-	 * Die Griffe kommen auf eine EIGENE EBENE nach den Bildern: Minecraft
-	 * sortiert Flaechen innerhalb einer Ebene nach Art, ein Griff koennte
-	 * sonst unter dem Feld landen.
-	 */
-	private static void drawKnobs(DrawContext ctx, int x) {
-		ctx.createNewRootLayer();
-		int cx = x + Math.round(sat * (IW - 1));
-		int cy = areaY() + Math.round((1.0F - val) * (AREA_H - 1));
-		knob(ctx, cx, cy, 0xFF000000 | hsvToRgb(hue, sat, val));
-		knob(ctx, x + Math.round(hue / 360.0F * (IW - 1)), hueY() + BAR_H / 2,
-			0xFF000000 | hsvToRgb(hue, 1.0F, 1.0F));
-		if (!opaque) {
-			knob(ctx, x + Math.round(alpha / 255.0F * (IW - 1)), alphaY() + BAR_H / 2, current());
-		}
-	}
-
-	/** Runder Griff: weisser Ring mit Schatten, innen die Farbe. */
-	private static void knob(DrawContext ctx, int cx, int cy, int argb) {
-		// Kreise als runde Flaechen: glatt statt Pixeltreppe.
-		flat(ctx, cx - 8, cy - 7, 16, 16, 8, 0x40000000);
-		flat(ctx, cx - 7, cy - 7, 14, 14, 7, 0xFFFFFFFF);
-		flat(ctx, cx - 5, cy - 5, 10, 10, 5, 0xFF000000 | argb);
 	}
 
 	private static int pal(int dark) {
 		return LumiHubScreen.pal(dark);
 	}
 
+	private static int fade(int argb) {
+		return shown >= 1.0F ? argb : Anim.alpha(argb, shown);
+	}
+
 	/** Runde Flaeche mit glatter Kante; ohne Shader die alte Pixelform. */
 	private static void flat(DrawContext ctx, int x, int y, int w, int h, int r, int argb) {
-		if (!com.lumitier.lumilib.client.gpu.Sdf.roundedRect(ctx,
-				com.lumitier.lumilib.client.gpu.Sdf.Style.FLAT, x, y, w, h, r, argb)) {
-			Draw.roundedRect(ctx, x, y, w, h, r, argb);
+		int c = fade(argb);
+		if (!Sdf.roundedRect(ctx, Sdf.Style.FLAT, x, y, w, h, r, c)) {
+			Draw.roundedRect(ctx, x, y, w, h, r, c);
 		}
 	}
 
@@ -615,18 +630,6 @@ final class ColourPopup {
 		flat(ctx, x + half - r, y, r, h, 0, solid);
 	}
 
-	/** Alt | Neu in einem runden Feld, mit gerader Kante in der Mitte. */
-	private static void previewChip(DrawContext ctx, int x, int y, int w, int h, int before, int after, int line) {
-		int r = R_CTRL;
-		flat(ctx, x - 1, y - 1, w + 2, h + 2, r + 1, line);
-		int half = w / 2;
-		int a = 0xFF000000 | before;
-		int b = 0xFF000000 | after;
-		flat(ctx, x, y, w, h, r, b);
-		flat(ctx, x, y, half, h, r, a);
-		flat(ctx, x + half - r, y, r, h, 0, a);
-	}
-
 	/** Feines, kontrastarmes Karo (3 px) fuer Deckkraft. */
 	private static void fineChecker(DrawContext ctx, int x, int y, int w, int h) {
 		for (int row = 0; row * 3 < h; row++) {
@@ -643,6 +646,184 @@ final class ColourPopup {
 	}
 
 	// ------------------------------------------------------------------
+	// Pipette
+	// ------------------------------------------------------------------
+
+	/** 0 aus, 1 ein Bild ohne Menue abwarten, 2 Aufnahme laeuft, 3 Bild steht. */
+	private static int pip;
+	private static long pipAt;
+	private static NativeImageBackedTexture shotImg;
+	private static Identifier shotTex;
+
+	/** So viele Bildschirmpixel zeigt die Lupe je Seite; ungerade, damit es eine Mitte gibt. */
+	private static final int LENS_PX = 13;
+	private static final int LENS_CELL = 14;
+	private static final int LENS_N = LENS_PX * LENS_CELL;
+	private static NativeImageBackedTexture lensImg;
+	private static Identifier lensTex;
+	private static int lensX = -1, lensY = -1;
+
+	static boolean pipette() {
+		return pip != 0;
+	}
+
+	private static void startPipette() {
+		typing = false;
+		dragPart = 0;
+		pip = 1;
+		pipAt = Anim.now();
+	}
+
+	static void stopPipette() {
+		pip = 0;
+		lensX = lensY = -1;
+		if (shotImg != null) {
+			MinecraftClient.getInstance().getTextureManager().destroyTexture(shotTex);
+			shotImg = null;
+		}
+	}
+
+	/**
+	 * Statt des Menues gezeichnet, solange die Pipette laeuft. w/h ist die
+	 * Flaeche des Bildschirms in den Koordinaten von ctx, k der Massstab des
+	 * Menues.
+	 */
+	static void renderPipette(LumiHubScreen hub, DrawContext ctx, TextRenderer tr, int w, int h, int mouseX, int mouseY, float k) {
+		MinecraftClient mc = MinecraftClient.getInstance();
+		if (pip == 1) {
+			// Dieses Bild bleibt leer. Die Aufgabe laeuft vor dem naechsten,
+			// dann steht genau dieses im Bildpuffer - samt Schnellleiste.
+			pip = 2;
+			mc.send(() -> {
+				if (pip != 2) {
+					return;
+				}
+				try {
+					net.minecraft.client.util.ScreenshotRecorder.takeScreenshot(mc.getFramebuffer(), img -> {
+						if (pip != 2) {
+							img.close();
+							return;
+						}
+						shotImg = new NativeImageBackedTexture(() -> "lumilib/picker/shot", img);
+						shotTex = tex("shot", shotImg);
+						pip = 3;
+					});
+				} catch (RuntimeException e) {
+					stopPipette();
+				}
+			});
+			return;
+		}
+		if (pip == 2) {
+			// Kommt gar nichts zurueck, nicht in einem leeren Bild haengen bleiben.
+			if (Anim.now() - pipAt > 2000L) {
+				stopPipette();
+			}
+			return;
+		}
+		if (pip != 3 || shotImg == null) {
+			return;
+		}
+		ctx.drawTexture(net.minecraft.client.gl.RenderPipelines.GUI_TEXTURED, shotTex, 0, 0, 0.0F, 0.0F,
+			w, h, w, h, w, h);
+		ctx.createNewRootLayer();
+
+		int sx = shotX(mouseX, w);
+		int sy = shotY(mouseY, h);
+		drawLens(sx, sy);
+		int rgb = shotImg.getImage().getColorArgb(sx, sy) & 0xFFFFFF;
+		int d = Math.round(130 * k);
+		int gap = Math.round(16 * k);
+		int lh = Math.round(28 * k);
+		int all = d + Math.round(8 * k) + lh;
+		// Rechts oben neben der Maus; am Rand auf die andere Seite.
+		int lx = mouseX + gap + d > w - 4 ? mouseX - gap - d : mouseX + gap;
+		int ly = mouseY - gap - all < 4 ? mouseY + gap : mouseY - gap - all;
+		Sdf.roundedTexture(ctx, lensTex, lx, ly, d, d, 0, 0xFFFFFFFF);
+
+		String hex = "#" + String.format(Locale.ROOT, "%06X", rgb);
+		label(hub, ctx, tr, lx + d / 2, ly + d + Math.round(8 * k), lh, hex, rgb, k);
+		// Oben, damit die Schnellleiste frei bleibt; ist die Maus dort, weicht der Hinweis aus.
+		int hh = Math.round(34 * k);
+		label(hub, ctx, tr, w / 2, mouseY < h / 4 ? h * 3 / 4 : Math.round(24 * k), hh,
+			Text.translatable("lumilib.picker.pipette.hint").getString(), -1, k);
+	}
+
+	/** Dunkles Schild um die Mitte cx, wahlweise mit Farbpunkt davor. */
+	private static void label(LumiHubScreen hub, DrawContext ctx, TextRenderer tr, int cx, int y, int h, String s, int rgb, float k) {
+		float px = 13.5F * k;
+		int pad = Math.round(12 * k);
+		int dot = rgb < 0 ? 0 : Math.round(12 * k);
+		int gap = rgb < 0 ? 0 : Math.round(7 * k);
+		int tw = Ui.width(tr, s, px, false);
+		int w = pad * 2 + dot + gap + tw;
+		int x = cx - w / 2;
+		flat(ctx, x - 1, y - 1, w + 2, h + 2, Math.min(31, h / 2 + 1), pal(0xFF2A2F38));
+		flat(ctx, x, y, w, h, Math.min(31, h / 2), pal(0xFF181B21));
+		if (dot > 0) {
+			flat(ctx, x + pad, y + (h - dot) / 2, dot, dot, dot / 2, 0xFF000000 | rgb);
+		}
+		hub.label(ctx, s, x + pad + dot + gap, y + h / 2.0F, px, pal(0xFFF1F3F7));
+	}
+
+	private static int shotX(double mx, int w) {
+		int n = shotImg.getImage().getWidth();
+		return Math.max(0, Math.min(n - 1, (int) ((mx + 0.5) * n / w)));
+	}
+
+	private static int shotY(double my, int h) {
+		int n = shotImg.getImage().getHeight();
+		return Math.max(0, Math.min(n - 1, (int) ((my + 0.5) * n / h)));
+	}
+
+	/** Lupe neu rechnen: runder Ausschnitt, der getroffene Pixel umrandet. */
+	private static void drawLens(int sx, int sy) {
+		if (lensImg == null) {
+			lensImg = new NativeImageBackedTexture(() -> "lumilib/picker/lens", LENS_N, LENS_N, false);
+			lensTex = tex("lens", lensImg);
+		} else if (lensX == sx && lensY == sy) {
+			return;
+		}
+		lensX = sx;
+		lensY = sy;
+		NativeImage src = shotImg.getImage();
+		NativeImage out = lensImg.getImage();
+		int half = LENS_PX / 2;
+		float mid = LENS_N / 2.0F;
+		for (int yy = 0; yy < LENS_N; yy++) {
+			for (int xx = 0; xx < LENS_N; xx++) {
+				int gx = xx / LENS_CELL - half;
+				int gy = yy / LENS_CELL - half;
+				int ax = sx + gx;
+				int ay = sy + gy;
+				int c = ax < 0 || ay < 0 || ax >= src.getWidth() || ay >= src.getHeight()
+					? 0x101216 : src.getColorArgb(ax, ay) & 0xFFFFFF;
+				int ix = xx % LENS_CELL;
+				int iy = yy % LENS_CELL;
+				if (gx == 0 && gy == 0) {
+					int b = Math.min(Math.min(ix, iy), LENS_CELL - 1 - Math.max(ix, iy));
+					c = b < 2 ? 0xFFFFFF : b < 3 ? 0x000000 : c;
+				}
+				float d = (float) Math.hypot(xx + 0.5F - mid, yy + 0.5F - mid);
+				// Weisser Ring, aussen eine duenne dunkle Linie: sichtbar auf hell und dunkel.
+				c = lerp(c, 0xFFFFFF, clamp01(d - (mid - 9.0F)));
+				c = lerp(c, 0x20242B, clamp01(d - (mid - 4.0F)));
+				int a = Math.round(clamp01(mid - 1.0F - d) * 255.0F);
+				out.setColorArgb(xx, yy, (a << 24) | c);
+			}
+		}
+		lensImg.upload();
+	}
+
+	/** Klick, waehrend die Pipette laeuft. Linke Taste nimmt die Farbe, jede andere bricht ab. */
+	static void pipetteClick(double mx, double my, int w, int h, int button) {
+		if (pip == 3 && shotImg != null && button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+			pick(shotImg.getImage().getColorArgb(shotX(Math.floor(mx), w), shotY(Math.floor(my), h)));
+		}
+		stopPipette();
+	}
+
+	// ------------------------------------------------------------------
 	// Maus
 	// ------------------------------------------------------------------
 
@@ -651,76 +832,77 @@ final class ColourPopup {
 			return false;
 		}
 		int x = px + PAD;
-		TextRenderer tr = net.minecraft.client.MinecraftClient.getInstance().textRenderer;
-
-		if (Draw.inside(mx, my, x - 4, areaY() - 4, IW + 8, AREA_H + 8)) {
-			focusField(-1);
-			dragPart = 1;
-			applyDrag(mx, my);
-			return true;
+		float dx = (float) (mx - wheelX()) - WHEEL / 2.0F;
+		float dy = (float) (my - wheelY()) - WHEEL / 2.0F;
+		if (dx * dx + dy * dy <= (WHEEL / 2.0F + 5) * (WHEEL / 2.0F + 5)) {
+			// Bei Schwarz aendert das Rad nichts Sichtbares - dann gleich hell machen.
+			if (val < 0.02F) {
+				val = 1.0F;
+			}
+			return startDrag(1, mx, my);
 		}
-		if (Draw.inside(mx, my, x - 6, hueY() - 5, IW + 12, BAR_H + 10)) {
-			focusField(-1);
-			dragPart = 2;
-			applyDrag(mx, my);
-			return true;
+		if (Draw.inside(mx, my, x - 6, valY() - 5, IW + 12, BAR_H + 10)) {
+			return startDrag(2, mx, my);
 		}
 		if (!opaque && Draw.inside(mx, my, x - 6, alphaY() - 5, IW + 12, BAR_H + 10)) {
-			focusField(-1);
-			dragPart = 3;
-			applyDrag(mx, my);
-			return true;
+			return startDrag(3, mx, my);
 		}
-		int fy = fieldsY();
-		for (int i = 0; i < 4; i++) {
-			int[] f = fieldX(i);
-			if (Draw.inside(mx, my, f[0], fieldY(i), f[1], FIELD_H)) {
-				focusField(i);
-				return true;
+		int cy = ctrlY();
+		if (Draw.inside(mx, my, hexX(), cy, hexW(), CTRL_H)) {
+			if (typing) {
+				marked = false;
+			} else {
+				startTyping();
 			}
-		}
-		// Vorher-Haelfte: zurueck auf den alten Wert.
-		if (Draw.inside(mx, my, x, fy, CHIP_W / 2, FIELD_H)) {
-			focusField(-1);
-			setHsv(original);
-			push();
 			return true;
 		}
-		for (int i = 0; i < PRESETS.length; i++) {
+		endTyping();
+		if (Draw.inside(mx, my, pipX(), cy, CTRL_H, CTRL_H)) {
+			startPipette();
+			return true;
+		}
+		// Alte Haelfte: zurueck auf den alten Wert.
+		if (Draw.inside(mx, my, x, cy, CHIP_W / 2, CTRL_H)) {
+			if (!opaque) {
+				alpha = (original >>> 24) & 0xFF;
+			}
+			pick(original);
+			return true;
+		}
+		List<Integer> rec = LumiLib.cfg.recentColours;
+		for (int i = 0; i < COLS; i++) {
 			if (Draw.inside(mx, my, swatchX(i), presetsY(), SW, SW)) {
 				pick(PRESETS[i]);
 				return true;
 			}
-		}
-		if (hasRecent()) {
-			List<Integer> rec = LumiLib.cfg.recentColours;
-			for (int i = 0; i < Math.min(10, rec.size()); i++) {
-				if (Draw.inside(mx, my, swatchX(i), recentY(), SW, SW)) {
-					pick(rec.get(i));
-					return true;
-				}
+			if (i < rec.size() && Draw.inside(mx, my, swatchX(i), recentY(), SW, SW)) {
+				pick(rec.get(i));
+				return true;
 			}
 		}
-		int by = buttonsY();
-		int[] a = applyButton(tr);
-		if (Draw.inside(mx, my, a[0], by, a[1], BTN_H)) {
-			commit();
-			return true;
-		}
-		int[] c = cancelButton(tr);
-		if (Draw.inside(mx, my, c[0], by, c[1], BTN_H)) {
+		if (Draw.inside(mx, my, x, buttonsY(), buttonW(), CTRL_H)) {
 			cancel();
 			return true;
 		}
+		if (Draw.inside(mx, my, x + IW - buttonW(), buttonsY(), buttonW(), CTRL_H)) {
+			commit();
+			return true;
+		}
 		// Sonst im Fenster: schlucken, nichts tun.
-		focusField(-1);
-		return Draw.inside(mx, my, px, py, W, H);
+		return Draw.inside(mx, my, px, py, W, height());
 	}
 
 	private static void pick(int rgb) {
-		focusField(-1);
+		typing = false;
 		setHsv(0xFF000000 | rgb);
 		push();
+	}
+
+	private static boolean startDrag(int part, double mx, double my) {
+		endTyping();
+		dragPart = part;
+		drag(mx, my);
+		return true;
 	}
 
 	static boolean dragging() {
@@ -728,119 +910,102 @@ final class ColourPopup {
 	}
 
 	static void drag(double mx, double my) {
-		if (open != null && dragPart != 0) {
-			applyDrag(mx, my);
+		if (open == null || dragPart == 0) {
+			return;
 		}
+		if (dragPart == 1) {
+			float dx = (float) (mx - wheelX()) - WHEEL / 2.0F;
+			float dy = (float) (my - wheelY()) - WHEEL / 2.0F;
+			sat = clamp01((float) Math.sqrt(dx * dx + dy * dy) / (WHEEL / 2.0F - 1.0F));
+			if (sat > 0.0F) {
+				hue = angle(dx, dy);
+			}
+		} else if (dragPart == 2) {
+			val = barValue(mx);
+		} else {
+			alpha = Math.round(barValue(mx) * 255.0F);
+		}
+		push();
 	}
 
 	static void endDrag() {
 		dragPart = 0;
 	}
 
-	private static void applyDrag(double mx, double my) {
-		int x = px + PAD;
-		if (dragPart == 1) {
-			sat = clamp01((float) (mx - x) / (IW - 1));
-			val = 1.0F - clamp01((float) (my - areaY()) / (AREA_H - 1));
-		} else if (dragPart == 2) {
-			hue = clamp01((float) (mx - x) / (IW - 1)) * 359.9F;
-		} else if (dragPart == 3) {
-			alpha = Math.round(clamp01((float) (mx - x) / (IW - 1)) * 255.0F);
-		}
-		push();
-	}
-
 	// ------------------------------------------------------------------
-	// Tastatur: HEX und R/G/B eintippen
+	// Tastatur: HEX eintippen, kopieren, einfuegen
 	// ------------------------------------------------------------------
 
-	private static void focusField(int i) {
-		if (focus >= 0 && i != focus) {
-			applyEdit();
-		}
-		focus = i;
+	private static void startTyping() {
+		typing = true;
+		marked = true;
 		edit.setLength(0);
-		if (i >= 0) {
-			int rgb = current() & 0xFFFFFF;
-			edit.append(switch (i) {
-				case 0 -> String.format(Locale.ROOT, "%06X", rgb);
-				case 1 -> Integer.toString((rgb >> 16) & 0xFF);
-				case 2 -> Integer.toString((rgb >> 8) & 0xFF);
-				default -> Integer.toString(rgb & 0xFF);
-			});
-		}
+		edit.append(String.format(Locale.ROOT, "%06X", current() & 0xFFFFFF));
 	}
 
-	/** Gueltige Eingabe sofort uebernehmen, ungueltige ignorieren. */
+	private static void endTyping() {
+		applyEdit();
+		typing = false;
+	}
+
+	/** Gueltige Eingabe uebernehmen (6 Stellen, oder 3 wie in CSS), ungueltige ignorieren. */
 	private static void applyEdit() {
-		if (focus < 0) {
+		if (!typing) {
 			return;
 		}
-		String s = edit.toString().trim();
-		int rgb = current() & 0xFFFFFF;
-		try {
-			if (focus == 0) {
-				if (s.startsWith("#")) {
-					s = s.substring(1);
-				}
-				if (s.length() == 3) {
-					s = "" + s.charAt(0) + s.charAt(0) + s.charAt(1) + s.charAt(1) + s.charAt(2) + s.charAt(2);
-				}
-				if (s.length() != 6) {
-					return;
-				}
-				rgb = Integer.parseInt(s, 16);
-			} else {
-				if (s.isEmpty()) {
-					return;
-				}
-				int v = Math.max(0, Math.min(255, Integer.parseInt(s)));
-				int shift = focus == 1 ? 16 : focus == 2 ? 8 : 0;
-				rgb = (rgb & ~(0xFF << shift)) | (v << shift);
+		String s = edit.toString();
+		if (s.length() == 3) {
+			s = "" + s.charAt(0) + s.charAt(0) + s.charAt(1) + s.charAt(1) + s.charAt(2) + s.charAt(2);
+		}
+		if (s.length() == 6) {
+			int rgb = Integer.parseInt(s, 16);
+			if (rgb != (current() & 0xFFFFFF)) {
+				setHsv(0xFF000000 | rgb);
+				push();
 			}
-		} catch (NumberFormatException e) {
-			return;
 		}
-		setHsv(0xFF000000 | rgb);
-		push();
 	}
 
-	static boolean charTyped(CharInput input) {
-		if (open == null || focus < 0 || !input.isValidChar()) {
-			return false;
-		}
-		String s = input.asString();
-		if (s == null) {
-			return true;
+	/** Nur Hexziffern; ein # vorne (etwa aus der Zwischenablage) faellt weg. */
+	private static void insert(String s) {
+		if (marked) {
+			edit.setLength(0);
+			marked = false;
 		}
 		for (char c : s.toCharArray()) {
-			boolean ok = focus == 0
-				? (Character.digit(c, 16) >= 0 || (c == '#' && edit.isEmpty()))
-				: Character.isDigit(c);
-			int max = focus == 0 ? 7 : 3;
-			if (ok && edit.length() < max) {
-				edit.append(focus == 0 ? Character.toUpperCase(c) : c);
+			if (c < 128 && Character.digit(c, 16) >= 0 && edit.length() < 6) {
+				edit.append(Character.toUpperCase(c));
 			}
 		}
 		// Sobald es ein vollstaendiger Wert ist, gleich anzeigen.
-		String v = edit.toString().replace("#", "");
-		if ((focus == 0 && v.length() == 6) || (focus > 0 && !v.isEmpty())) {
-			int keep = focus;
-			String keepText = edit.toString();
+		if (edit.length() == 6) {
 			applyEdit();
-			focus = keep;
-			edit.setLength(0);
-			edit.append(keepText);
+		}
+	}
+
+	static boolean charTyped(CharInput input) {
+		if (open == null || !typing || !input.isValidChar()) {
+			return false;
+		}
+		String s = input.asString();
+		if (s != null && !s.isEmpty() && s.charAt(0) < 128 && Character.digit(s.charAt(0), 16) >= 0) {
+			insert(s);
 		}
 		return true;
 	}
 
-	/** true = verbraucht. Escape bricht ab, Enter uebernimmt, Tab springt weiter. */
+	/** true = verbraucht. Escape bricht ab, Enter uebernimmt. */
 	static boolean keyPressed(KeyInput input) {
 		if (open == null) {
 			return false;
 		}
 		int key = input.getKeycode();
+		if (pip != 0) {
+			if (key == GLFW.GLFW_KEY_ESCAPE) {
+				stopPipette();
+			}
+			return true;
+		}
 		if (key == GLFW.GLFW_KEY_ESCAPE) {
 			cancel();
 			return true;
@@ -849,18 +1014,36 @@ final class ColourPopup {
 			commit();
 			return true;
 		}
-		if (focus < 0) {
-			return false;
-		}
-		if (key == GLFW.GLFW_KEY_TAB) {
-			focusField((focus + 1) % 4);
+		var keyboard = MinecraftClient.getInstance().keyboard;
+		// Kopieren und Einfuegen gehen auch, ohne vorher ins Feld zu klicken.
+		if (input.isCopy()) {
+			keyboard.setClipboard("#" + String.format(Locale.ROOT, "%06X", current() & 0xFFFFFF));
 			return true;
 		}
-		if (key == GLFW.GLFW_KEY_BACKSPACE) {
-			if (!edit.isEmpty()) {
-				edit.setLength(edit.length() - 1);
+		if (input.isPaste()) {
+			String clip = keyboard.getClipboard();
+			String hex = clip == null ? "" : clip.trim().replaceFirst("^(#|0[xX])", "");
+			if (hex.matches("[0-9a-fA-F]{3}|[0-9a-fA-F]{6}")) {
+				startTyping();
+				insert(hex);
+				applyEdit();
 			}
 			return true;
+		}
+		if (!typing) {
+			return false;
+		}
+		if (input.isSelectAll()) {
+			marked = true;
+		} else if (key == GLFW.GLFW_KEY_BACKSPACE || key == GLFW.GLFW_KEY_DELETE) {
+			if (marked) {
+				edit.setLength(0);
+				marked = false;
+			} else if (!edit.isEmpty() && key == GLFW.GLFW_KEY_BACKSPACE) {
+				edit.setLength(edit.length() - 1);
+			}
+		} else if (key == GLFW.GLFW_KEY_LEFT || key == GLFW.GLFW_KEY_RIGHT || key == GLFW.GLFW_KEY_END) {
+			marked = false;
 		}
 		return true;
 	}
@@ -871,12 +1054,14 @@ final class ColourPopup {
 
 	private static void setHsv(int argb) {
 		float[] hsv = toHsv(argb);
-		// Bei Grau gibt es keinen Farbton - den alten behalten, sonst
-		// springt die Leiste beim Klick auf Grau nach links.
+		// Schwarz hat weder Farbton noch Saettigung, Grau keinen Farbton -
+		// die alten behalten, sonst springt der Griff im Rad weg.
 		if (hsv[1] > 0.0F) {
 			hue = hsv[0];
 		}
-		sat = hsv[1];
+		if (hsv[2] > 0.0F) {
+			sat = hsv[1];
+		}
 		val = hsv[2];
 	}
 

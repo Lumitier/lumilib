@@ -66,6 +66,6 @@ final class PickerUi {
 		var text = primary ? Ui.bold(label) : Ui.text(label);
 		int tw = primary ? Ui.widthBold(tr, label) : Ui.width(tr, label);
 		Ui.drawTop(ctx, tr, text, x + (w - tw) / 2, Ui.capTopIn(y, h, Ui.TOP_BODY, primary), Ui.TOP_BODY,
-			primary ? 0xFFFFFFFF : pal(0xFFF1F3F7));
+			primary ? Theme.onAccent() : pal(0xFFF1F3F7));
 	}
 }

@@ -127,6 +127,21 @@ public final class Theme {
 		return 0xFF2B4BFF;
 	}
 
+	/**
+	 * Schrift AUF der Akzentfarbe: weiss, auf hellen Farben dunkel.
+	 * Weiss auf Gelb oder Hellgruen war nicht mehr zu lesen.
+	 */
+	public static int onAccent() {
+		int c = TOGGLE_ON;
+		double lum = 0.2126 * linear((c >> 16) & 0xFF) + 0.7152 * linear((c >> 8) & 0xFF) + 0.0722 * linear(c & 0xFF);
+		return lum > 0.35 ? 0xFF111318 : 0xFFFFFFFF;
+	}
+
+	private static double linear(int v) {
+		double s = v / 255.0;
+		return s <= 0.04045 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+	}
+
 	private static void applyAccent() {
 		int a = accentOverride != 0 ? accentOverride : defaultAccent();
 		TOGGLE_ON = a;

@@ -299,13 +299,8 @@ public final class SettingsPage {
 	/**
 	 * Farbe als ARGB-Ganzzahl.
 	 *
-	 * KEIN EIGENES FENSTER: Die Zeile klappt beim Klick auf und zeigt
-	 * darunter vier gewoehnliche Regler fuer Rot, Gruen, Blau und
-	 * Deckkraft. Ein Farbrad waere huebscher, braeuchte aber eine zweite
-	 * Ebene ueber der Seite - und damit ein zweites Schnittfenster, eine
-	 * zweite Trefferpruefung und eine zweite Art, etwas zu schliessen.
-	 * Vier Regler koennen alles, was das Rad kann, und benutzen Code,
-	 * der ohnehin schon da ist.
+	 * Ein Klick auf die Zeile oeffnet den Farbwaehler mit Farbrad,
+	 * Helligkeit, Deckkraft, Hexwert und Pipette (siehe ColourPopup).
 	 */
 	public record Colour(Text label, @Nullable Text description,
 	                     IntSupplier getter, IntConsumer setter)
@@ -319,6 +314,10 @@ public final class SettingsPage {
 		 * keinen Deckkraftbalken und der Hexwert nur #RRGGBB.
 		 */
 		public Colour opaque() {
+			// Erst weg, dann hinein: Baut sich die Seite neu, ist die neue Zeile
+			// der alten GLEICH, und die Menge behielte die alte als Schluessel.
+			// Die wird aber bald aufgeraeumt - und mit ihr der Eintrag.
+			OPAQUE.remove(this);
 			OPAQUE.add(this);
 			return this;
 		}

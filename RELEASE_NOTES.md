@@ -1,5 +1,14 @@
 **Test version.** Works in our automatic tests (Fabric 1.21.11, real client), but has not been played long enough to be called stable. Please report anything that looks wrong on Discord or as a GitHub issue.
 
+### New in beta 3
+- **New colour menu**: a big colour wheel, a brightness slider and an opacity slider where it matters, old and new colour side by side, suggestions and your recent colours in one tidy grid.
+- **Pipette**: take any colour straight from the game. The menu steps aside and a magnifier shows the exact pixel under your mouse.
+- Ctrl C copies the current colour, Ctrl V pastes a hex value.
+- The colour menu stays where it opened and closes when you scroll. It used to drift along with the page.
+- **Categories** are one calm bar now, exactly in line with the page tab above and the cards below.
+- Text on light accent colours (yellow, mint) turns dark so you can read it.
+- The accent colour sometimes got an opacity slider it doesn't need, and pure black turned blue. Fixed.
+
 ### New in beta 2
 - **Choosing an item, enchantment or player** now looks like the rest of the menu. Items show their name while you point at them, lists show how far they go, and the enchantment level has minus, plus and an Apply button.
 - **Light mode**: the colour picker and tooltips stayed dark with dark text on them. Fixed.
@@ -14,11 +23,11 @@
 - **Sidebar with all your mods**, one click opens a mod's settings. Collapse it to icons with the button top left; hovering an icon shows the name. LumiLib remembers whether it was open.
 - Every mod is a **card**: icon, name, one line of description, version, category and whether it is linked to LumiLib.
 - **Favorites**: click the heart on a card. The Favorites page lists only those.
-- **Categories** as pills above the cards (All, Library, Visuals, Utility, Server, Other; empty ones are hidden) and **sorting** on the right: Recommended, Name A to Z, Name Z to A.
+- **Categories** above the cards (All, Library, Visuals, Utility, Server, Other; empty ones are hidden) and **sorting** on the right: Recommended, Name A to Z, Name Z to A.
 - **Status line** at the bottom: account, Minecraft version, how many mods are linked, and a link to lumitier.dev.
 - Settings and update pages use the same look and are drawn a size larger, so they match the cards.
 - **Light mode** for the whole menu (Settings, Appearance, Dark Theme off).
-- **New colour picker**: large colour field, hue bar, type HEX or R/G/B, before/after, suggestions and your recently used colours, Apply and Cancel (Escape cancels, Enter applies). Used for the accent colour and every colour option in mods built on LumiLib.
+- **New colour picker**: Apply and Cancel (Escape cancels, Enter applies). Used for the accent colour and every colour option in mods built on LumiLib.
 - **Font choice**: Poppins, Inter or Nunito. All three are under the SIL Open Font License and may be shipped with the mod.
 - **Settings button** (gear) in the top bar opens the LumiLib settings directly.
 - Cleaner setting cards: more room, inset dividers, the same card look as the overview.
