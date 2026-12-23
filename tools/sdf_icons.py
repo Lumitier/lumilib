@@ -112,6 +112,8 @@ ICONS = {
     "music": "music",
     "folder": "folder-open",
     "package": "package",
+    "lock": "lock",
+    "lock_open": "lock-open",
     "languages": "languages",
     "type": "type",
     "code": "code",

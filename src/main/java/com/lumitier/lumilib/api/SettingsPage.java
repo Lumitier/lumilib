@@ -263,6 +263,20 @@ public final class SettingsPage {
 		}
 	}
 
+	/**
+	 * Kurzer Text, direkt in der Zeile eingetippt.
+	 *
+	 * Uebernommen wird mit Enter oder einem Klick daneben, Escape verwirft.
+	 *
+	 * @param id  eindeutig je Seite. Daran wird erkannt, welches Feld gerade
+	 *            bearbeitet wird - die Zeile selbst kann waehrend des
+	 *            Tippens neu gebaut werden.
+	 * @param max hoechste Laenge in Zeichen
+	 */
+	public record TextInput(String id, Text label, @Nullable Text description, Text placeholder,
+	                        int max, Supplier<String> getter, Consumer<String> setter)
+		implements Row {}
+
 	/** Zeile, die beim Klick etwas tut. Kein Schalter, kein Wert. */
 	public record Action(Text label, @Nullable Text description, Runnable onClick)
 		implements Row {}

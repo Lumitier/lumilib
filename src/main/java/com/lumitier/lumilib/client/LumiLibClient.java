@@ -219,6 +219,13 @@ public class LumiLibClient implements ClientModInitializer {
 							s.rescale();
 						}
 					}, 2)
+				.choice("notice_corner", NOTICE_CORNERS,
+					() -> Math.max(0, Math.min(3, LumiLib.cfg.noticeCorner)),
+					v -> {
+						LumiLib.cfg.noticeCorner = v;
+						// Gleich zeigen, wo die Meldung landet.
+						ServerToast.preview();
+					}, 3)
 				.toggle("animations",
 					() -> LumiLib.cfg.animations,
 					v -> LumiLib.cfg.animations = v, true)
@@ -253,6 +260,7 @@ public class LumiLibClient implements ClientModInitializer {
 	 * Fehlerbild, das man erst nach dem Neustart sieht.
 	 */
 	/** Werte der GUI-Groesse: Index = gespeicherte Zahl, 0 ist automatisch. */
+	private static final String[] NOTICE_CORNERS = {"top_left", "top_right", "bottom_left", "bottom_right"};
 	private static final String[] GUI_SCALES = {"auto", "1", "2", "3", "4"};
 
 	private static void applyTheme() {

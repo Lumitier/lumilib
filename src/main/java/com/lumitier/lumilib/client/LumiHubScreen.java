@@ -351,6 +351,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 	/** Geht der Hub anders zu als ueber Escape (Tod, Rauswurf), nichts offen lassen. */
 	@Override
 	public void removed() {
+		SettingsList.INPUT.commit();
 		ColourPopup.close();
 		super.removed();
 	}
@@ -3116,6 +3117,13 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 			Ui.drawTop(ctx, this.textRenderer, Ui.text(line),
 				x, y + 3, Ui.TOP_BODY, Theme.WARN);
 			y += 3 + Ui.advance(Ui.BODY_H, Ui.BODY_D, 6);
+			String why = ServerRules.reason(mod.id());
+			if (!why.isEmpty()) {
+				Ui.drawTop(ctx, this.textRenderer, Ui.text(Ui.fit(this.textRenderer,
+						Text.translatable("lumilib.server.reason", why).getString(), w)),
+					x, y, Ui.TOP_BODY, P(C_MUTED));
+				y += Ui.advance(Ui.BODY_H, Ui.BODY_D, 6);
+			}
 		}
 
 		SettingsPage page = settingsPage(mod);
@@ -3503,6 +3511,9 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		if (ColourPopup.isOpen() && ColourPopup.charTyped(input)) {
 			return true;
 		}
+		if (SettingsList.INPUT.charTyped(input)) {
+			return true;
+		}
 		if (this.search.charTyped(input)) {
 			this.scroll = 0;
 			return true;
@@ -3526,6 +3537,9 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 			} else if (kc == org.lwjgl.glfw.GLFW.GLFW_KEY_UP) {
 				this.wnScroll -= 24;
 			}
+			return true;
+		}
+		if (SettingsList.INPUT.keyPressed(input)) {
 			return true;
 		}
 		// Aus dem Suchfeld mit Pfeil runter in die Karten.
@@ -3620,6 +3634,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		// Alles auf einer Seite liegt in deren Massstab (siehe inPage).
 		double pmx = onOverview() ? mx : toPX(mx);
 		double pmy = onOverview() ? my : toPY(my);
+		SettingsList.INPUT.clickAt(pmx, pmy);
 		if (ColourPopup.isOpen()) {
 			if (ColourPopup.click(pmx, pmy)) {
 				return true;

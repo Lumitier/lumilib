@@ -113,6 +113,21 @@ public final class LumiLibApi {
 		return com.lumitier.lumilib.client.ServerRules.rules();
 	}
 
+	/**
+	 * Warum der Server diese Mod abgeschaltet hat. Leer, wenn er keinen Grund
+	 * nennt.
+	 *
+	 * Seit LumiLib 2.4.0-beta.4.
+	 */
+	public static String serverReason(String modId) {
+		return com.lumitier.lumilib.client.ServerRules.reason(modId);
+	}
+
+	/** Kennt das Plugin auf diesem Server Gruende? Aeltere Fassungen tun das nicht. */
+	public static boolean serverSupportsReasons() {
+		return com.lumitier.lumilib.client.ServerRules.reasonsSupported();
+	}
+
 	/** Darf der Spieler auf diesem Server die Regeln aendern? */
 	public static boolean canControlServer() {
 		return com.lumitier.lumilib.client.ServerRules.admin();

@@ -13,20 +13,20 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import java.util.BitSet;
 
 /**
- * Haengt LumiLibs Server-Hinweise an Minecrafts Toast-Zeichnung.
+ * Merkt vor, dass LumiLibs Server-Meldung in diesem Bild dran ist.
  *
  * WARUM HIER: Minecraft malt seine Toasts ueber dem Spiel UND ueber jedem
- * Menue, und blendet sie mit F1 aus. Genau das sollen die Server-Hinweise
- * auch. Ein HUD-Element von Fabric verschwaende hinter jedem Menue, also
- * auch hinter dem Hub.
+ * Menue, und blendet sie mit F1 aus. Genau das soll die Meldung auch.
  *
  * WARUM TAIL: Bei ausgeblendetem HUD kehrt draw() vorzeitig zurueck - TAIL
- * trifft nur das Ende, die Hinweise sind dann ebenfalls aus. Und am Ende
- * sind Minecrafts Toasts schon gemalt; die Hinweise liegen darunter.
+ * trifft nur das Ende, die Meldung ist dann ebenfalls aus.
  *
- * occupiedSpaces: welche der fuenf 32-Pixel-Plaetze Minecrafts Toasts
- * gerade belegen. length() ist der unterste belegte plus eins - darunter
- * beginnt der Stapel, damit sich nichts ueberlappt.
+ * GEZEICHNET wird erst in InGameHudMixin: HUD-Elemente anderer Mods, die sich
+ * ueber Fabric hinten anstellen, kommen naemlich NACH den Toasts. Eine
+ * Tastenanzeige oben links lag deshalb quer ueber der Meldung.
+ *
+ * occupiedSpaces: welche der fuenf 32-Pixel-Plaetze Minecrafts Toasts gerade
+ * belegen. length() ist der unterste belegte plus eins.
  */
 @Mixin(ToastManager.class)
 public abstract class ToastManagerMixin {
@@ -37,6 +37,6 @@ public abstract class ToastManagerMixin {
 
 	@Inject(method = "draw(Lnet/minecraft/client/gui/DrawContext;)V", at = @At("TAIL"))
 	private void lumilib$drawServerNotices(DrawContext ctx, CallbackInfo ci) {
-		ServerToast.draw(ctx, this.occupiedSpaces.length());
+		ServerToast.queue(ctx, this.occupiedSpaces.length());
 	}
 }

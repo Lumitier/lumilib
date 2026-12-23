@@ -124,6 +124,70 @@ public final class ServerRules {
 		}
 	}
 
+	/**
+	 * Gruende, warum etwas abgeschaltet ist - auf einem EIGENEN Kanal.
+	 *
+	 * Ins Paket oben passt nichts mehr hinein: Ein aelteres LumiLib liest
+	 * genau so viel, wie es kennt, und Bytes, die uebrig bleiben, trennen die
+	 * Verbindung. Einen Kanal, den es nicht angemeldet hat, bekommt es
+	 * dagegen gar nicht erst geschickt.
+	 */
+	public static final Identifier REASONS_CHANNEL = Identifier.of(LumiLib.MOD_ID, "reasons");
+	/** Laenger zeigt die Meldung ohnehin nichts an. */
+	public static final int MAX_REASON = 100;
+
+	public record Reasons(boolean valid, Map<String, String> byMod) implements CustomPayload {
+
+		public static final CustomPayload.Id<Reasons> ID = new CustomPayload.Id<>(REASONS_CHANNEL);
+
+		public static final PacketCodec<PacketByteBuf, Reasons> CODEC =
+			CustomPayload.codecOf(Reasons::write, Reasons::read);
+
+		@Override
+		public CustomPayload.Id<? extends CustomPayload> getId() {
+			return ID;
+		}
+
+		private void write(PacketByteBuf buf) {
+			buf.writeVarInt(PROTOCOL);
+			buf.writeVarInt(this.byMod.size());
+			for (Map.Entry<String, String> e : this.byMod.entrySet()) {
+				buf.writeString(e.getKey(), MAX_ID);
+				buf.writeString(e.getValue(), MAX_REASON);
+			}
+		}
+
+		/** Wirft nie - siehe Payload.read. */
+		private static Reasons read(PacketByteBuf buf) {
+			try {
+				if (buf.readVarInt() != PROTOCOL) {
+					buf.skipBytes(buf.readableBytes());
+					return new Reasons(false, Map.of());
+				}
+				int n = buf.readVarInt();
+				if (n < 0 || n > MAX_MODS) {
+					buf.skipBytes(buf.readableBytes());
+					return new Reasons(false, Map.of());
+				}
+				Map<String, String> out = new LinkedHashMap<>();
+				for (int i = 0; i < n; i++) {
+					String id = buf.readString(MAX_ID);
+					out.put(id, clean(buf.readString(MAX_REASON)));
+				}
+				return new Reasons(true, Collections.unmodifiableMap(out));
+			} catch (RuntimeException e) {
+				buf.skipBytes(buf.readableBytes());
+				LumiLib.LOGGER.warn("[LumiLib] Ignored a malformed server reasons packet.", e);
+				return new Reasons(false, Map.of());
+			}
+		}
+
+		/** Der Text kommt vom Server: keine Farbcodes, keine Umbrueche. */
+		private static String clean(String s) {
+			return s.replaceAll("\u00a7.?", "").replaceAll("\\p{Cntrl}+", " ").trim();
+		}
+	}
+
 	// ------------------------------------------------------------------
 	// Zustand der aktuellen Verbindung
 	//
@@ -137,6 +201,8 @@ public final class ServerRules {
 	private static volatile boolean admin;
 	private static volatile Set<String> disabled = Set.of();
 	private static volatile Map<String, Boolean> rules = Map.of();
+	private static volatile Map<String, String> reasons = Map.of();
+	private static volatile boolean reasonsSupported;
 
 	private static final List<Runnable> LISTENERS = new CopyOnWriteArrayList<>();
 
@@ -169,6 +235,16 @@ public final class ServerRules {
 	 */
 	public static boolean disabled(String modId) {
 		return modId != null && disabled.contains(modId);
+	}
+
+	/** Grund, warum diese Mod aus ist, oder "" - nie null. */
+	public static String reason(String modId) {
+		return modId == null ? "" : reasons.getOrDefault(modId, "");
+	}
+
+	/** Schickt das Plugin auf diesem Server Gruende? */
+	public static boolean reasonsSupported() {
+		return reasonsSupported;
 	}
 
 	/** Alle Regeln, wie der Server sie geschickt hat - fuer die Verwaltung. */
@@ -208,6 +284,18 @@ public final class ServerRules {
 			announce(first, before, off);
 		});
 
+		// Kommt VOR den Regeln, damit die Meldung den Grund schon kennt.
+		PayloadTypeRegistry.playS2C().register(Reasons.ID, Reasons.CODEC);
+		ClientPlayNetworking.registerGlobalReceiver(Reasons.ID, (payload, context) -> {
+			if (!payload.valid()) {
+				return;
+			}
+			reasons = payload.byMod();
+			reasonsSupported = true;
+			version++;
+			ServerToast.relayout();
+		});
+
 		// INIT statt JOIN: INIT kommt, bevor das erste Spielpaket verarbeitet
 		// wird. Bei JOIN koennte die Antwort des Servers schon da sein und
 		// wuerde dann sofort wieder geloescht.
@@ -228,6 +316,8 @@ public final class ServerRules {
 
 	private static void reset() {
 		fresh = true;
+		reasons = Map.of();
+		reasonsSupported = false;
 		if (controlled || !disabled.isEmpty()) {
 			apply(false, false, Set.of(), Map.of());
 		}
@@ -251,7 +341,7 @@ public final class ServerRules {
 	}
 
 	// ------------------------------------------------------------------
-	// Hinweise oben rechts
+	// Meldung in der Ecke
 	// ------------------------------------------------------------------
 
 	/**
@@ -262,53 +352,42 @@ public final class ServerRules {
 	private static boolean fresh = true;
 
 	/**
-	 * Ein Hinweis pro Mod, deren Zustand sich geaendert hat.
+	 * Meldet, was sich geaendert hat - alles zusammen in einer Karte.
 	 *
 	 * NUR FUER ANGEMELDETE MODS: Schaltet der Server eine Mod ab, die der
 	 * Spieler gar nicht hat, gibt es nichts zu melden. Angemeldet heisst
 	 * zugleich: installiert, und sie hoert auf LumiLib.
 	 */
 	private static void announce(boolean first, Set<String> before, Set<String> now) {
+		List<ServerToast.Item> off = new java.util.ArrayList<>();
+		List<ServerToast.Item> on = new java.util.ArrayList<>();
 		for (com.lumitier.lumilib.api.LumiMod mod : com.lumitier.lumilib.api.LumiLibApi.mods()) {
-			String id = mod.id();
-			boolean wasOff = before.contains(id);
-			boolean isOff = now.contains(id);
-			String key;
-			if (first) {
-				if (!isOff) {
-					continue;
-				}
-				key = "lumilib.server.toast.disabled";
-			} else if (isOff && !wasOff) {
-				key = "lumilib.server.toast.now_disabled";
-			} else if (!isOff && wasOff) {
-				key = "lumilib.server.toast.enabled";
-			} else {
-				continue;
+			boolean wasOff = !first && before.contains(mod.id());
+			boolean isOff = now.contains(mod.id());
+			if (isOff != wasOff) {
+				(isOff ? off : on).add(new ServerToast.Item(mod.id(), mod.name().getString()));
 			}
-			toast(id, mod.name().getString(), net.minecraft.text.Text.translatable(key), isOff);
 		}
+		toast(off, on);
 	}
 
-	/** Nach dem Verlassen: "Enabled again" fuer jede Mod, die aus war. */
+	/** Nach dem Verlassen: alles, was aus war, ist wieder an. */
 	private static void announceLeft(Set<String> wasOff) {
-		if (wasOff.isEmpty()) {
-			return;
-		}
+		List<ServerToast.Item> on = new java.util.ArrayList<>();
 		for (com.lumitier.lumilib.api.LumiMod mod : com.lumitier.lumilib.api.LumiLibApi.mods()) {
 			if (wasOff.contains(mod.id())) {
-				toast(mod.id(), mod.name().getString(),
-					net.minecraft.text.Text.translatable("lumilib.server.toast.left"), false);
+				on.add(new ServerToast.Item(mod.id(), mod.name().getString()));
 			}
 		}
+		toast(List.of(), on);
 	}
 
-	private static void toast(String id, String name, net.minecraft.text.Text line, boolean warn) {
+	private static void toast(List<ServerToast.Item> off, List<ServerToast.Item> on) {
 		try {
-			ServerToast.show(id, name, line, warn);
+			ServerToast.show(off, on);
 		} catch (Throwable t) {
 			// Ein fehlender Hinweis ist kein Grund, das Spiel zu stoeren.
-			LumiLib.LOGGER.warn("[LumiLib] Could not show the server notice for " + id + ".", t);
+			LumiLib.LOGGER.warn("[LumiLib] Could not show the server notice.", t);
 		}
 	}
 }

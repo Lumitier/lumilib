@@ -39,6 +39,7 @@ final class SettingsList {
 
 	/** Beim Wechsel der Mod-Seite aufrufen. */
 	static void reset() {
+		INPUT.commit();
 		ColourPopup.close();
 		openIndex = -1;
 		openList = null;
@@ -569,6 +570,9 @@ final class SettingsList {
 		flashUntil = System.currentTimeMillis() + 1800L;
 	}
 
+	/** Das Textfeld, in dem gerade geschrieben wird - es gibt immer hoechstens eins. */
+	static final RowInput INPUT = new RowInput();
+
 	/** Eckradius einer Gruppe. */
 	private static final int GROUP_R = 9;
 
@@ -730,6 +734,8 @@ final class SettingsList {
 			drawSwatch(ctx, tr, c, y, h, right);
 		} else if (row instanceof SettingsPage.Choice ch) {
 			drawChoice(ctx, tr, ch, y, h, right, hover);
+		} else if (row instanceof SettingsPage.TextInput in) {
+			INPUT.draw(ctx, in, right - RowInput.W, y, h, hover);
 		}
 
 		if (effective(page).canReset(row)) {
@@ -949,6 +955,9 @@ final class SettingsList {
 		if (row instanceof SettingsPage.Choice) {
 			return CHOICE_W + 12 + extra;
 		}
+		if (row instanceof SettingsPage.TextInput) {
+			return RowInput.W + 12 + extra;
+		}
 		// Hinweis- und Aktionszeilen haben kein Bedienelement, aber der
 		// Knopf steht trotzdem da, wenn sie einen Standardwert haben.
 		return extra;
@@ -1139,6 +1148,9 @@ final class SettingsList {
 			ch.step(back ? -1 : 1);
 		} else if (h.row() instanceof SettingsPage.Slider s) {
 			setFromMouse(s, h, mx);
+		} else if (h.row() instanceof SettingsPage.TextInput in) {
+			INPUT.start(in, page::saveNow);
+			return true;
 		} else if (h.row() instanceof SettingsPage.ListRow l) {
 			return activateList(l, h, mx);
 		} else if (h.row() instanceof SettingsPage.Colour c) {

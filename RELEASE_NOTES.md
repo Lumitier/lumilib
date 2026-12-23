@@ -1,5 +1,11 @@
 **Test version.** Works in our automatic tests (Fabric 1.21.11, real client), but has not been played long enough to be called stable. Please report anything that looks wrong on Discord or as a GitHub issue.
 
+### New in beta 4
+- **New server notice**: when a server disables mods, one slim card lists them all instead of one card per mod. It follows your accent colour and light mode, and a thin bar shows how long it stays.
+- Servers can say **why** a mod is off. The reason shows in the notice and on the mod's page (needs LumiLibControlPlugin 2.4.0-beta.2).
+- Choose the **corner** for the notice in the LumiLib settings.
+- The notice waits until the world has loaded and stays on top of other overlays.
+
 ### New in beta 3
 - **New colour menu**: a big colour wheel, a brightness slider and an opacity slider where it matters, old and new colour side by side, suggestions and your recent colours in one tidy grid.
 - **Pipette**: take any colour straight from the game. The menu steps aside and a magnifier shows the exact pixel under your mouse.

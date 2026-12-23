@@ -130,6 +130,11 @@ public final class LumiLib {
 		public java.util.List<Integer> recentColours = new java.util.ArrayList<>();
 		/** Serverprofile: Adresse -> Code (siehe SettingsSnapshot). */
 		public java.util.Map<String, String> serverProfiles = new java.util.HashMap<>();
+		/**
+		 * Ecke fuer die Meldung "Auf diesem Server abgeschaltet":
+		 * 0 oben links, 1 oben rechts, 2 unten links, 3 unten rechts.
+		 */
+		public int noticeCorner = 3;
 		/** Versionen, Neuigkeiten und Changelogs von lumitier.dev laden. */
 		public boolean siteFeed = true;
 		/** Zuletzt gesehene LumiLib-Version - fuer "Was ist neu". */
