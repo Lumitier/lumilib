@@ -87,7 +87,7 @@
   "lumilib.desc.perpetualsnow": "Endless snowfall in every biome, on any server.",
   "lumilib.desc.shadowtweaks": "Size, strength and range of entity shadows.",
   "lumilib.desc.itemdroptweaks": "Size, colour and motion of dropped items.",
-  "lumilib.desc.xporbtweaks": "Size, colour and glow of experience orbs.",
+  "lumilib.desc.xporbtweaks": "Size, colour and pulse of experience orbs.",
   "lumilib.enchant.title": "Choose an enchantment",
   "lumilib.option.animations": "Animations",
   "lumilib.option.animations.desc": "Let the LumiLib menu fade in and out, slide between pages and ease hover and switches. Turn it off for hard cuts.",
