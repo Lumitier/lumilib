@@ -1,5 +1,8 @@
 **Test version.** Works in our automatic tests (Fabric 1.21.11, real client), but has not been played long enough to be called stable. Please report anything that looks wrong on Discord or as a GitHub issue.
 
+### New in beta 5
+- The mod list only shows mods that are still being worked on.
+
 ### New in beta 4
 - **New server notice**: when a server disables mods, one slim card lists them all instead of one card per mod. It follows your accent colour and light mode, and a thin bar shows how long it stays.
 - Servers can say **why** a mod is off. The reason shows in the notice and on the mod's page (needs LumiLibControlPlugin 2.4.0-beta.2).
