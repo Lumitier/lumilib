@@ -1,6 +1,6 @@
 **Test version.** Works in our automatic tests (Fabric 1.21.11, real client), but has not been played long enough to be called stable. Please report anything that looks wrong on Discord or as a GitHub issue.
 
-### New in beta 5
+### New in beta 5 and 6
 - The mod list only shows mods that are still being worked on.
 
 ### New in beta 4
