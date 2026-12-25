@@ -353,6 +353,10 @@ final class SettingsList {
 		}
 	}
 
+	private static boolean isWarning(SettingsPage.Row row) {
+		return row instanceof SettingsPage.Note n && n.warning();
+	}
+
 	private static java.util.List<String> noteLines(SettingsPage.Note n, int w) {
 		TextRenderer tr = MinecraftClient.getInstance().textRenderer;
 		java.util.List<String> out = new java.util.ArrayList<>(
@@ -365,11 +369,10 @@ final class SettingsList {
 	}
 
 	/**
-	 * Eine Meldung: getoente Zeile, Text in der Flucht aller anderen.
+	 * Eine Meldung: eine leise Zeile wie jede andere, nur mit Zeichen davor.
 	 *
-	 * ZUR TOENUNG: Die Flaeche ist die Textfarbe mit niedriger Deckkraft,
-	 * kein eigener Farbwert. So passt sie automatisch, wenn das Thema
-	 * wechselt - und kann gar nicht erst gegen die Palette laufen.
+	 * ZUR TOENUNG: Nur Warnungen bekommen eine Flaeche. Ein gewoehnlicher
+	 * Hinweis mit grauem Balken war das Auffaelligste auf der Seite.
 	 *
 	 * ZUR EINZEILIGEN FASSUNG: Sie geht ueber denselben Aufruf wie eine
 	 * gewoehnliche einzeilige Zeile. Nicht aus Bequemlichkeit - nur so
@@ -381,7 +384,7 @@ final class SettingsList {
 		int colour = n.warning() ? Theme.WARN : Theme.TEXT_MUTED;
 		// Mit Luft rundherum, mittig in der Gruppe: Bis an den Rand
 		// gezogen stiess die Toenung gegen die Kante der Gruppe.
-		flat(ctx, x + 5, y + 4, w - 10, h - 8, 7, (0x24 << 24) | (colour & 0xFFFFFF));
+		if (n.warning()) flat(ctx, x + 5, y + 4, w - 10, h - 8, 7, (0x24 << 24) | (colour & 0xFFFFFF));
 
 		java.util.List<String> lines = noteLines(n, w);
 
@@ -391,8 +394,8 @@ final class SettingsList {
 		// anders als eine ohne, und gegen die Zeile darunter faellt das
 		// auf. Mit fester Versalhoehe und Unterlaenge sitzt jede Meldung
 		// auf derselben Schreiblinie wie jede gewoehnliche Zeile.
-		int blockH = Ui.BODY_H + Ui.BODY_D + (lines.size() - 1) * NOTE_LEAD;
-		int top = y + (h - blockH) / 2;
+		float blockH = Ui.capHeightOf(Ui.TOP_BODY, false) + (lines.size() - 1) * NOTE_LEAD;
+		int top = Math.round(y + (h - blockH) / 2.0F - Ui.inkTopOffsetOf(Ui.TOP_BODY, false));
 
 		// Zeichen auf die Mitte des Versalblocks der ERSTEN Zeile. Nicht
 		// auf die Mitte der Zeile: Bei drei Zeilen Text stuende es sonst
@@ -413,7 +416,7 @@ final class SettingsList {
 		}
 	}
 
-	private static int rowHeight(SettingsPage.Row row, int w) {
+	private static int rowHeight(SettingsPage page, SettingsPage.Row row, int w) {
 		if (row instanceof SettingsPage.ListRow l) {
 			// Kopfzeile plus je Eintrag eine. Eine leere Liste ist nur
 			// die Kopfzeile - und das ist richtig so: Wer noch nichts
@@ -435,7 +438,66 @@ final class SettingsList {
 		if (row.description() == null) {
 			return Metrics.SET_ROW_H;
 		}
-		return Metrics.SET_PAD * 2 + descBlockH();
+		// Gerade Hoehe: Dann sitzen Schalter und Regler ohne halben Pixel Rest.
+		int h = Metrics.SET_PAD * 2 + descBlockH(descLines(page, row, w).size());
+		return h + (h & 1);
+	}
+
+	/** Zeilenabstand umgebrochener Untertexte. */
+	private static final int DESC_LEAD = 13;
+	/** Mehr als zwei Zeilen erklaert niemand gern - der Rest steht im Tooltip. */
+	private static final int DESC_MAX = 2;
+
+	private record Wrapped(String text, int room, String font, java.util.List<String> lines, boolean cut) {}
+	private static final java.util.Map<SettingsPage.Row, Wrapped> DESC = new java.util.WeakHashMap<>();
+
+	private static int textRoom(SettingsPage page, SettingsPage.Row row, int w) {
+		return w - Metrics.SET_INSET * 2 - controlWidth(row, effective(page).canResetAny())
+			- (row instanceof SettingsPage.Action ? 22 : 0);
+	}
+
+	private static java.util.List<String> descLines(SettingsPage page, SettingsPage.Row row, int w) {
+		return wrapped(page, row, w).lines();
+	}
+
+	/**
+	 * Untertext auf hoechstens zwei Zeilen umgebrochen, gemerkt je Zeile.
+	 *
+	 * Bis 2.4.0-beta.6 wurde er nach einer Zeile abgeschnitten - in kleinen
+	 * Fenstern fehlte damit bei fast jeder Option das Ende.
+	 */
+	private static Wrapped wrapped(SettingsPage page, SettingsPage.Row row, int w) {
+		String full = row.description().getString();
+		int room = Math.max(40, textRoom(page, row, w));
+		Wrapped c = DESC.get(row);
+		if (c != null && c.room() == room && c.text().equals(full) && c.font().equals(LumiLib.cfg.font)) {
+			return c;
+		}
+		TextRenderer tr = MinecraftClient.getInstance().textRenderer;
+		java.util.List<String> all = Ui.wrap(tr, full, room, 10.0F, false);
+		boolean cut = all.size() > DESC_MAX;
+		java.util.List<String> out = new java.util.ArrayList<>(all.subList(0, Math.min(DESC_MAX, all.size())));
+		if (cut) {
+			// Letzte Zeile: alles Uebrige, auf die Breite gekuerzt.
+			out.set(DESC_MAX - 1, Ui.fitSmall(tr, String.join(" ", all.subList(DESC_MAX - 1, all.size())), room));
+		} else if (out.size() == 2) {
+			out = balance(tr, full, room, out);
+		}
+		if (out.isEmpty()) {
+			out.add("");
+		}
+		c = new Wrapped(full, room, LumiLib.cfg.font, java.util.List.copyOf(out), cut);
+		DESC.put(row, c);
+		return c;
+	}
+
+	/** Kein einzelnes Wort allein in der zweiten Zeile: dann etwas schmaler umbrechen. */
+	private static java.util.List<String> balance(TextRenderer tr, String full, int room, java.util.List<String> two) {
+		if (Ui.widthSmall(tr, two.get(1)) >= room / 4) {
+			return two;
+		}
+		java.util.List<String> better = Ui.wrap(tr, full, room * 3 / 4, 10.0F, false);
+		return better.size() == 2 ? better : two;
 	}
 
 	/**
@@ -448,8 +510,8 @@ final class SettingsList {
 	 * Beschriftung also schon. Die neun Pixel landeten damit UNTEN:
 	 * 10 Pixel Luft ueber dem Text, 19 darunter.
 	 */
-	private static int descBlockH() {
-		return Metrics.SET_DESC_GAP + Ui.SMALL_H + Ui.SMALL_D;
+	private static int descBlockH(int lines) {
+		return Metrics.SET_DESC_GAP + Ui.SMALL_H + Ui.SMALL_D + (lines - 1) * DESC_LEAD;
 	}
 
 	/** Gesamthoehe - der Hub braucht sie, um das Rollen zu begrenzen. */
@@ -541,7 +603,7 @@ final class SettingsList {
 
 			int groupH = 0;
 			for (SettingsPage.Row row : rows) {
-				groupH += rowHeight(row, w);
+				groupH += rowHeight(page, row, w);
 			}
 			if (onGroup != null) {
 				onGroup.group(section, rows, headTop, x, y, w, groupH);
@@ -549,7 +611,7 @@ final class SettingsList {
 
 			int ry = y;
 			for (SettingsPage.Row row : rows) {
-				int rh = rowHeight(row, w);
+				int rh = rowHeight(page, row, w);
 				onRow.row(row, x, ry, w, rh);
 				ry += rh;
 			}
@@ -603,19 +665,20 @@ final class SettingsList {
 					Ui.drawTop(ctx, tr, Ui.text(section.title().getString()), gx + 2, headTop + 3,
 						Ui.TOP_BODY, LumiHubScreen.pal(0xFF8C94A1));
 				}
-				flat(ctx, gx - 1, gy - 1, gw + 2, gh + 2, GROUP_R + 1, LumiHubScreen.pal(0xFF242931));
-				flat(ctx, gx, gy, gw, gh, GROUP_R, LumiHubScreen.pal(0xFF1A1E24));
+				// Linie INNERHALB der Breite, wie bei der Kopfkarte darueber -
+				// aussen herum stand die Gruppe links und rechts einen Pixel vor.
+				flat(ctx, gx, gy, gw, gh, GROUP_R + 1, LumiHubScreen.pal(0xFF242931));
+				flat(ctx, gx + 1, gy + 1, gw - 2, gh - 2, GROUP_R, LumiHubScreen.pal(0xFF1A1E24));
 				// Trennstriche gleich hier, solange die Lage der Gruppe
 				// vorliegt - und VOR den Zeilen, damit Text und Schalter
 				// darueber liegen statt darunter.
 				int dy = gy;
 				for (int i = 0; i < rows.size() - 1; i++) {
-					dy += rowHeight(rows.get(i), gw);
-					// Kein Strich neben einem Hinweis: Der traegt schon
+					dy += rowHeight(page, rows.get(i), gw);
+					// Kein Strich neben einer Warnung: Die traegt schon
 					// eine eigene getoente Flaeche, ein Strich direkt an
 					// deren Kante sieht aus wie ein Fehler im Abstand.
-					if (rows.get(i) instanceof SettingsPage.Note
-						|| rows.get(i + 1) instanceof SettingsPage.Note) {
+					if (isWarning(rows.get(i)) || isWarning(rows.get(i + 1))) {
 						continue;
 					}
 					Draw.hLine(ctx, gx + Metrics.SET_INSET, dy, gw - Metrics.SET_INSET * 2, LumiHubScreen.pal(0xFF22262D));
@@ -655,7 +718,6 @@ final class SettingsList {
 		}
 
 		boolean hover = Draw.inside(mouseX, mouseY, x, y, w, h);
-		boolean slot = effective(page).canResetAny();
 
 		// Ziel der globalen Suche: kurz in Akzentfarbe hinterlegt.
 		if (flashLabel != null && System.currentTimeMillis() < flashUntil
@@ -679,12 +741,12 @@ final class SettingsList {
 		}
 		if (action) {
 			int sz = 14;
-			com.lumitier.lumilib.client.gpu.SdfIcons.draw(ctx, "expand", right - sz, y + (h - sz) / 2.0F, sz,
+			com.lumitier.lumilib.client.gpu.SdfIcons.draw(ctx, "expand", right - sz + 4, y + (h - sz) / 2.0F, sz,
 				Anim.mix(LumiHubScreen.pal(0xFF5F6673), LumiHubScreen.pal(0xFFF1F3F7), hv));
 		}
 
 		int tx = x + Metrics.SET_INSET;
-		int room = w - Metrics.SET_INSET * 2 - controlWidth(row, slot) - (action ? 22 : 0);
+		int room = textRoom(page, row, w);
 
 		int labelColour = LumiHubScreen.pal(0xFFF1F3F7);
 
@@ -699,15 +761,15 @@ final class SettingsList {
 			// wenn sich eine der Schriftgroessen aendert - und das
 			// Bedienelement rechts, das in der Zeilenmitte sitzt, fluchtet
 			// mit der Mitte des Blocks statt tiefer zu haengen.
-			int top = y + (h - descBlockH()) / 2;
+			Wrapped desc = wrapped(page, row, w);
+			int top = y + (h - descBlockH(desc.lines().size())) / 2;
 			Ui.drawTop(ctx, tr,
 				Ui.text(Ui.fit(tr, row.label().getString(), room)),
 				tx, top, Ui.TOP_BODY, labelColour);
 			String full = row.description().getString();
 			// Passt die Erklaerung nicht in die Zeile, steht sie nach kurzem
 			// Verweilen ganz im Tooltip - vorher war der Rest nirgends zu lesen.
-			boolean cut = Ui.widthSmall(tr, full) > room;
-			if (cut && hover && mouseX < tx + room) {
+			if (desc.cut() && hover && mouseX < tx + room) {
 				if (restRow != row) {
 					restRow = row;
 					restAt = now();
@@ -720,9 +782,10 @@ final class SettingsList {
 			} else if (restRow == row) {
 				restRow = null;
 			}
-			Ui.drawTop(ctx, tr,
-				Ui.small(Ui.fitSmall(tr, full, room)),
-				tx, top + Metrics.SET_DESC_GAP, Ui.TOP_SMALL, LumiHubScreen.pal(0xFF8C94A1));
+			for (int i = 0; i < desc.lines().size(); i++) {
+				Ui.drawTop(ctx, tr, Ui.small(desc.lines().get(i)), tx,
+					top + Metrics.SET_DESC_GAP + i * DESC_LEAD, Ui.TOP_SMALL, LumiHubScreen.pal(0xFF8C94A1));
+			}
 		}
 
 		if (row instanceof SettingsPage.Toggle t) {
@@ -1017,7 +1080,8 @@ final class SettingsList {
 		if (t.endsWith("0")) {
 			t = t.substring(0, t.length() - 2);
 		}
-		return t;
+		// Im deutschen Menue mit Komma, wie in den Erklaerungen daneben.
+		return LangOverride.german() ? t.replace('.', ',') : t;
 	}
 
 	/**

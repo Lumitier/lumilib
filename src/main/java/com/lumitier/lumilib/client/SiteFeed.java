@@ -53,6 +53,7 @@ public final class SiteFeed {
 	private static volatile boolean loading;
 	private static volatile long fetchedAt;
 	private static volatile boolean failed;
+	private static volatile boolean online;
 
 	/** Fuer Tests gegen eine Vorschau: -Dlumilib.site=https://... */
 	private static String base() {
@@ -65,6 +66,22 @@ public final class SiteFeed {
 
 	public static List<Mod> mods() {
 		return mods;
+	}
+
+	/**
+	 * Hat lumitier.dev in dieser Sitzung geantwortet?
+	 *
+	 * Solange nicht, zeigt das Menue keine Links dorthin: Ein Knopf, der auf
+	 * eine Fehlerseite fuehrt, ist schlechter als keiner.
+	 */
+	public static boolean online() {
+		return online;
+	}
+
+	/** Link, oder null, wenn er auf die gerade nicht erreichbare Seite zeigt. */
+	@Nullable
+	public static String usable(@Nullable String link) {
+		return link != null && !online && link.startsWith("https://lumitier.dev") ? null : link;
 	}
 
 	public static boolean loading() {
@@ -113,6 +130,7 @@ public final class SiteFeed {
 					if (f != null && f.mods() != null) {
 						mods = List.copyOf(f.mods());
 						failed = false;
+						online = true;
 						try {
 							Files.writeString(cache(), res.body(), StandardCharsets.UTF_8);
 						} catch (Exception ignored) {
@@ -121,9 +139,11 @@ public final class SiteFeed {
 					}
 				} else {
 					failed = true;
+					online = false;
 				}
 			} catch (Exception e) {
 				failed = true;
+				online = false;
 				LumiLib.LOGGER.info("[LumiLib] lumitier.dev feed not reachable: {}", e.toString());
 			} finally {
 				loading = false;

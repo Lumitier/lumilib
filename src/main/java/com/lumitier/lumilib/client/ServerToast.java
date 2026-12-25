@@ -133,10 +133,6 @@ public final class ServerToast {
 
 	/** Kurzes Beispiel, wenn jemand in den Einstellungen die Ecke wechselt. */
 	static void preview() {
-		if (!previewing && Anim.now() < hideAt) {
-			// Es steht gerade eine echte Meldung da - die zeigt es genauso.
-			return;
-		}
 		boolean running = previewing && Anim.now() < hideAt;
 		start(true);
 		move(List.of(new Item("shadowtweaks", "Shadow Tweaks"),
@@ -318,6 +314,11 @@ public final class ServerToast {
 		if (MinecraftClient.getInstance().currentScreen instanceof LevelLoadingScreen) {
 			hideAt += now - startAt;
 			OFF.shownAt = ON.shownAt = startAt = now;
+			return;
+		}
+		// Im LumiLib-Menue steht dasselbe an den Karten, und die Meldung laege
+		// genau auf dem Schliessen-Knopf. Nur die Vorschau zeigt sich dort.
+		if (!previewing && MinecraftClient.getInstance().currentScreen instanceof LumiHubScreen) {
 			return;
 		}
 		if (now >= hideAt + (Anim.enabled() ? SLIDE_MS : 0)) {

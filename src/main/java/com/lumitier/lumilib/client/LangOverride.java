@@ -50,6 +50,15 @@ public final class LangOverride {
 		return t.isEmpty() ? null : t.get(key);
 	}
 
+	/** Zeigt LumiLib gerade Deutsch? Die eigene Einstellung geht vor der Spielsprache. */
+	public static boolean german() {
+		String v = LumiLib.cfg.language;
+		if (index() == 0) {
+			v = MinecraftClient.getInstance().getLanguageManager().getLanguage();
+		}
+		return v != null && v.startsWith("de");
+	}
+
 	/** Index der aktuellen Einstellung in VALUES. */
 	public static int index() {
 		String v = LumiLib.cfg.language;

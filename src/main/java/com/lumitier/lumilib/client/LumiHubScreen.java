@@ -850,7 +850,47 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		Sdf.clip(new ScreenRect(cx - 2, listTop - 1, w + 4, listBottom - listTop + 1));
 	}
 
+	/**
+	 * Weiche Kante oben und unten, solange dort noch etwas kommt.
+	 *
+	 * Ohne sie war die angeschnittene Zeile mitten im Buchstaben zu Ende -
+	 * das las sich wie ein Zeichenfehler und nicht wie "hier geht es weiter".
+	 */
+	private void fadeEdges(DrawContext ctx, int x, int w, int top, int bottom, int max) {
+		int n = inPage ? 12 : s(16);
+		int solid = P(C_WIN);
+		int clear = solid & 0x00FFFFFF;
+		if (scroll > 0) {
+			ctx.fillGradient(x, top, x + w, top + n, solid, clear);
+		}
+		if (scroll < max) {
+			ctx.fillGradient(x, bottom - n, x + w, bottom, clear, solid);
+		}
+	}
+
 	/** Eine Zeile Zustand in einer Karte ("Alles aktuell"); gibt die Unterkante zurueck. */
+	/** Karte unter dem Kopf: Der Server hat diese Mod abgeschaltet, und warum. */
+	private int serverOffCard(DrawContext ctx, HubEntry mod, int x, int y, int w) {
+		String why = ServerRules.reason(mod.id());
+		int tx = x + Metrics.SET_INSET + 24;
+		int tw = w - Metrics.SET_INSET * 2 - 24;
+		List<String> lines = new ArrayList<>();
+		lines.add(Text.translatable("lumilib.server.notice.off").getString());
+		if (!why.isEmpty()) {
+			lines.addAll(Ui.wrap(this.textRenderer, Text.translatable("lumilib.server.reason", why).getString(), tw));
+		}
+		lines.addAll(Ui.wrap(this.textRenderer, Text.translatable("lumilib.server.disabled").getString(), tw));
+		int lead = Ui.advance(Ui.BODY_H, Ui.BODY_D, 3);
+		int h = lines.size() * lead + 20;
+		Surface.glassCard(ctx, x, y, w, h, Theme.CARD);
+		float first = y + 10 + lead / 2.0F;
+		icon(ctx, "lock", x + Metrics.SET_INSET, first - 7, 14, Theme.WARN);
+		for (int i = 0; i < lines.size(); i++) {
+			txtMid(ctx, lines.get(i), tx, first + i * lead, 12.5F, i == 0 ? Theme.WARN : P(C_MUTED), false);
+		}
+		return y + h + Metrics.CARD_GAP;
+	}
+
 	private int statusRow(DrawContext ctx, String iconName, int iconColour, String key, int y) {
 		int h = 38;
 		Surface.glassCard(ctx, cx, y, cw, h, Theme.CARD);
@@ -861,7 +901,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 	}
 
 	private void pageTitle(DrawContext ctx, String key) {
-		Ui.drawTop(ctx, this.textRenderer, Ui.titleOf(Text.translatable(key)), titleX(), cy + 6,
+		Ui.drawTopF(ctx, this.textRenderer, Ui.titleOf(Text.translatable(key)), titleX(), titleTop(),
 			Ui.TOP_TITLE, Theme.TEXT);
 	}
 
@@ -1086,6 +1126,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		}
 		Sdf.clip(null);
 		ctx.disableScissor();
+		fadeEdges(ctx, cx - 2, cw + 4, listTop - 1, listBottom, maxScroll);
 	}
 
 	private static String ago(long ms) {
@@ -1260,7 +1301,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 			drawModIcon(ctx, he, cx + pad, y + (rowH - 22) / 2, 22);
 			String link = (String) u[5];
 			int right = cx + cw - pad;
-			if (link != null && !link.isEmpty()) {
+			if (SiteFeed.usable(link) != null && !link.isEmpty()) {
 				int bw = pageButton(ctx, Text.translatable("lumilib.updates.download").getString(), right,
 					y + (rowH - 20) / 2, 20, true, mouseX, mouseY, () -> openLink(link));
 				right -= bw + 12;
@@ -1304,9 +1345,10 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 				m.page(), null);
 			drawModIcon(ctx, he, cx + pad, y + (newH - 28) / 2, 28);
 			int right = cx + cw - pad;
-			int bw = pageButton(ctx, Text.translatable("lumilib.updates.view").getString(), right,
-				y + (newH - 20) / 2, 20, false, mouseX, mouseY, () -> openLink(m.page()));
-			right -= bw + 12;
+			if (SiteFeed.usable(m.page()) != null) {
+				right -= pageButton(ctx, Text.translatable("lumilib.updates.view").getString(), right,
+					y + (newH - 20) / 2, 20, false, mouseX, mouseY, () -> openLink(m.page())) + 12;
+			}
 			int tx = cx + pad + 38;
 			int top = y + (newH - (Ui.advance(Ui.BODY_H, Ui.BODY_D, 2) + Ui.SMALL_H)) / 2;
 			String name = m.name() + ("plugin".equals(m.kind())
@@ -1388,6 +1430,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		if (scroll > maxScroll) {
 			scroll = maxScroll;
 		}
+		fadeEdges(ctx, cx - 2, cw + 4, listTop - 1, listBottom, maxScroll);
 	}
 
 	// ------------------------------------------------------------------
@@ -1417,7 +1460,8 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 	private void openWhatsNew() {
 		String md = "";
 		try (var in = net.minecraft.client.MinecraftClient.getInstance().getResourceManager()
-				.open(Identifier.of(LumiLib.MOD_ID, "whats_new.md"))) {
+				.open(Identifier.of(LumiLib.MOD_ID,
+					LangOverride.german() ? "whats_new_de.md" : "whats_new.md"))) {
 			md = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
 		} catch (Exception e) {
 			md = Text.translatable("lumilib.whatsnew.missing").getString();
@@ -2204,7 +2248,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		String q = this.search.text();
 		float fpx = 14 * k;
 		float qx = filterX + 41 * k;
-		String kbd = "Ctrl K";
+		String kbd = Text.translatable("lumilib.nav.search_key").getString();
 		float kpx = 11 * k;
 		int kw = Math.round(txtW(kbd, kpx, false) + 14 * k);
 		int kh = s(20);
@@ -2296,7 +2340,9 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 
 		// Unten fest: Website, Anleitung
 		int rowH = s(38);
-		int linksTop = py + ph - s(14) - rowH * 3;
+		// Website und Anleitung nur, wenn lumitier.dev antwortet.
+		boolean site = SiteFeed.online();
+		int linksTop = py + ph - s(14) - rowH * (site ? 3 : 1);
 		Draw.hLine(ctx, x + s(6), linksTop - s(10), w - s(12), P(C_LINE));
 
 		this.sideListTop = y;
@@ -2355,8 +2401,10 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		}
 
 		sideLink(ctx, x, linksTop, w, rowH, wide, labelAlpha, "bell", "lumilib.nav.whats_new", "whatsnew", mouseX, mouseY);
-		sideLink(ctx, x, linksTop + rowH, w, rowH, wide, labelAlpha, "globe", "lumilib.nav.website", "website", mouseX, mouseY);
-		sideLink(ctx, x, linksTop + rowH * 2, w, rowH, wide, labelAlpha, "book", "lumilib.nav.docs", "info", mouseX, mouseY);
+		if (site) {
+			sideLink(ctx, x, linksTop + rowH, w, rowH, wide, labelAlpha, "globe", "lumilib.nav.website", "website", mouseX, mouseY);
+			sideLink(ctx, x, linksTop + rowH * 2, w, rowH, wide, labelAlpha, "book", "lumilib.nav.docs", "info", mouseX, mouseY);
+		}
 	}
 
 	private void sideLink(DrawContext ctx, int x, int y, int w, int h, boolean wide, float alpha,
@@ -2416,6 +2464,9 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		}
 		txtMid(ctx, Text.translatable("lumilib.status.linked", linked, total).getString(), x, mid, spx, P(0xFF7B8390), false);
 
+		if (!SiteFeed.online()) {
+			return;
+		}
 		String site = "lumitier.dev";
 		float sw0 = txtW(site, spx, false);
 		int lx = Math.round(cx + cw - sw0);
@@ -2512,9 +2563,14 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		return selectedId != null || showUpdates || showHistory;
 	}
 
-	/** Mitte der Titelzeile einer Mod- oder Update-Seite. */
+	/** Mitte der Titelzeile einer Mod- oder Update-Seite: Zurueck, Titel, Suche, Knoepfe. */
 	private float headMid() {
-		return cy + (8 + Ui.TITLE_H / 2.0F) * pageS;
+		return cy + Metrics.TITLE_H / 2.0F * pageS;
+	}
+
+	/** Oberkante fuer den Titel, damit seine Grossbuchstaben auf dieser Mitte sitzen. */
+	private float titleTop() {
+		return cy + (Metrics.TITLE_H - Ui.capHeightOf(Ui.TOP_TITLE, true)) / 2.0F - Ui.inkTopOffsetOf(Ui.TOP_TITLE, true);
 	}
 
 	private void renderHeaderNav(DrawContext ctx, int mouseX, int mouseY) {
@@ -2619,11 +2675,19 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 			int ey = top + s(40);
 			icon(ctx, favView ? "heart" : "search", ex + (ew - 28 * k) / 2.0F, ey, 28 * k, P(C_FAINT));
 			String msg = Text.translatable(key).getString();
-			// Zweizeilig umbrechen, mittig.
+			// Erster Satz als Aussage, der Rest darunter als Hinweis - wie auf
+			// der leeren Verlaufsseite. Vorher blieb ein Wort allein in Zeile zwei.
+			int cut = msg.indexOf(". ");
+			String head = cut < 0 ? msg : msg.substring(0, cut + 1);
+			String hint = cut < 0 ? "" : msg.substring(cut + 2);
+			float hpx = 16 * k;
 			float mpx = 14 * k;
-			List<String> lines = new ArrayList<>();
+			float ly = ey + 44 * k;
+			txt(ctx, fit(head, hpx, false, ew), ex + (ew - txtW(head, hpx, false)) / 2.0F, ly, hpx, P(C_BODY), false);
+			ly += 26 * k;
 			StringBuilder line = new StringBuilder();
-			for (String word : msg.split(" ")) {
+			List<String> lines = new ArrayList<>();
+			for (String word : hint.split(" ")) {
 				String tryLine = line.isEmpty() ? word : line + " " + word;
 				if (txtW(tryLine, mpx, false) > ew && !line.isEmpty()) {
 					lines.add(line.toString());
@@ -2633,7 +2697,6 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 				}
 			}
 			lines.add(line.toString());
-			float ly = ey + 44 * k;
 			for (String l : lines) {
 				txt(ctx, l, ex + (ew - txtW(l, mpx, false)) / 2.0F, ly, mpx, P(C_MUTED), false);
 				ly += 22 * k;
@@ -2666,6 +2729,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		}
 		Sdf.clip(null);
 		ctx.disableScissor();
+		fadeEdges(ctx, cx - 8, cw + 16, top - 6, listBottom, maxScroll);
 	}
 
 	/** Kategorien als Pillen, rechts die Sortierung. */
@@ -2868,7 +2932,10 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		String cat = Text.translatable("lumilib.tabs." + com.lumitier.lumilib.api.LumiCatalog.category(mod.id())).getString();
 		txtMid(ctx, cat, mx0, my0, mpx, P(0xFF8D95A2), false);
 		mx0 += txtW(cat, mpx, false) + 10 * k;
-		switch (mod.state()) {
+		if (mod.state() == HubEntry.State.REGISTERED && ServerRules.disabled(mod.id())) {
+			icon(ctx, "lock", mx0, my0 - 6 * k, 12 * k, Theme.WARN);
+			txtMid(ctx, Text.translatable("lumilib.card.server_off").getString(), mx0 + 16 * k, my0, mpx, Theme.WARN, false);
+		} else switch (mod.state()) {
 			case REGISTERED -> {
 				icon(ctx, "check_circle", mx0, my0 - 6 * k, 12 * k, P(C_OK));
 				txtMid(ctx, Text.translatable("lumilib.card.linked").getString(), mx0 + 16 * k, my0, mpx, P(C_OK), false);
@@ -2930,8 +2997,8 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 	 * vollstaendig.
 	 */
 	private void renderModPage(DrawContext ctx, HubEntry mod, int mouseX, int mouseY) {
-		int headY = cy + 6;
-		Ui.drawTop(ctx, this.textRenderer, Ui.titleOf(mod.name()), titleX(), headY,
+		float headY = titleTop();
+		Ui.drawTopF(ctx, this.textRenderer, Ui.titleOf(mod.name()), titleX(), headY,
 			Ui.TOP_TITLE, Theme.TEXT);
 
 		// Kopfzeile rechts: Zuruecksetzen ganz aussen, Suchfeld davor.
@@ -2975,9 +3042,12 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		// Nur wenn es wirklich eine Version gibt. Eine fehlende Mod hat
 		// keine - dann stand dort ein nacktes "v".
 		if (!mod.version().isEmpty()) {
-			Ui.drawTop(ctx, this.textRenderer, Ui.small("v" + mod.version()),
+			// Auf derselben Schreiblinie wie der Titel.
+			Ui.drawTopF(ctx, this.textRenderer, Ui.small("v" + mod.version()),
 				titleX() + Ui.widthTitle(this.textRenderer, mod.name().getString()) + 8,
-				headY + Ui.TITLE_H - Ui.SMALL_H, Ui.TOP_SMALL, Theme.TEXT_FAINT);
+				headY + Ui.inkTopOffsetOf(Ui.TOP_TITLE, true) + Ui.capHeightOf(Ui.TOP_TITLE, true)
+					- Ui.capHeightOf(Ui.TOP_SMALL, false) - Ui.inkTopOffsetOf(Ui.TOP_SMALL, false),
+				Ui.TOP_SMALL, Theme.TEXT_FAINT);
 		}
 
 		// ROLLEN WIE BEI DER UEBERSICHT, mit demselben Schnittfenster.
@@ -3022,6 +3092,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		ctx.disableScissor();
 		// Etwas Luft unten, sonst schneidet das Fenster die Randlinie der letzten Gruppe ab.
 		contentHeight = bottom - (listTop - scroll) + 6;
+		fadeEdges(ctx, cx - 2, bodyW + 4, listTop - 1, listBottom, contentHeight - (listBottom - listTop));
 
 		if (this.previewShown) {
 			Preview.render(ctx, this.textRenderer, previewX, previewY, previewW, previewH,
@@ -3070,18 +3141,21 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		// Kurzer Text mittig zum Symbol statt oben buendig - sonst klebt
 		// eine einzelne Zeile an der Oberkante eines 32 Pixel hohen
 		// Symbols.
-		int ty = y + pad + Math.max(0, (isz - textH) / 2);
+		// Gemittet nach den Grossbuchstaben, sonst sitzt der Text zu hoch.
+		int lead = Ui.advance(Ui.BODY_H, Ui.BODY_D, 3);
+		float ty = y + (boxH - (lines.size() - 1) * lead - Ui.capHeightOf(Ui.TOP_BODY, false)) / 2.0F
+			- Ui.inkTopOffsetOf(Ui.TOP_BODY, false);
 		for (String line : lines) {
-			Ui.drawTop(ctx, this.textRenderer, Ui.text(line),
+			Ui.drawTopF(ctx, this.textRenderer, Ui.text(line),
 				tx, ty, Ui.TOP_BODY, Theme.TEXT_MUTED);
-			ty += Ui.advance(Ui.BODY_H, Ui.BODY_D, 3);
+			ty += lead;
 		}
 
 		y += boxH + Metrics.CARD_GAP;
 
 		// Je nach Zustand ein anderer Knopf - oder keiner.
 		if (mod.state() == HubEntry.State.MISSING) {
-			if (mod.modrinth() != null) {
+			if (SiteFeed.usable(mod.modrinth()) != null) {
 				drawActionButton(ctx, x, y, w, mouseX, mouseY,
 					Text.translatable("lumilib.mod.get").getString(),
 					ButtonAction.MODRINTH);
@@ -3112,18 +3186,7 @@ public class LumiHubScreen extends ScaledScreen implements LumiScreen {
 		// Text. Bei jedem Bild gelesen: Schickt der Server neue Regeln,
 		// waehrend der Hub offen ist, stimmt die Zeile sofort.
 		if (ServerRules.disabled(mod.id())) {
-			String line = Ui.fit(this.textRenderer,
-				Text.translatable("lumilib.server.disabled").getString(), w);
-			Ui.drawTop(ctx, this.textRenderer, Ui.text(line),
-				x, y + 3, Ui.TOP_BODY, Theme.WARN);
-			y += 3 + Ui.advance(Ui.BODY_H, Ui.BODY_D, 6);
-			String why = ServerRules.reason(mod.id());
-			if (!why.isEmpty()) {
-				Ui.drawTop(ctx, this.textRenderer, Ui.text(Ui.fit(this.textRenderer,
-						Text.translatable("lumilib.server.reason", why).getString(), w)),
-					x, y, Ui.TOP_BODY, P(C_MUTED));
-				y += Ui.advance(Ui.BODY_H, Ui.BODY_D, 6);
-			}
+			y = serverOffCard(ctx, mod, x, y, w);
 		}
 
 		SettingsPage page = settingsPage(mod);

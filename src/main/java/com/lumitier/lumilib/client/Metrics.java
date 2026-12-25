@@ -175,10 +175,10 @@ public final class Metrics {
 	public static final int SET_INSET = 15;
 
 	/** Einfache Zeile: 2 * SET_PAD + BODY_H. */
-	public static final int SET_ROW_H = 33;
+	public static final int SET_ROW_H = 34;
 
 	/** Abstand von der Oberkante der Beschriftung zur des Untertextes. */
-	public static final int SET_DESC_GAP = 15;
+	public static final int SET_DESC_GAP = 17;
 
 	/** Luft ueber einer Abschnittsueberschrift. */
 	public static final int SET_SECTION_GAP = 22;

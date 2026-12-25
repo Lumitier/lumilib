@@ -433,43 +433,38 @@ public final class Ui {
 	/**
 	 * Zeichnet EINE Zeile genau mittig in ein Rechteck.
 	 *
-	 * UNTERSCHIED ZU drawCenteredLine, und warum es beide gibt:
-	 * drawCenteredLine mittet den Kasten aus Versalhoehe PLUS Unterlaenge
-	 * und ist damit fuer LISTEN richtig: Alle Zeilen bekommen dieselbe
-	 * Schreiblinie, egal welche Buchstaben darin vorkommen. Wuerde man
-	 * dort nach der sichtbaren Tinte mitten, saesse "Perpetual Snow" um
-	 * knapp zwei Pixel anders als "LumiLib" - in einer Liste faellt das
-	 * sofort auf.
+	 * Gemittet wird nach der gemessenen Versalhoehe des Schnitts, NICHT nach
+	 * der Tinte dieser Zeichenkette. Bis 2.4.0-beta.6 zaehlte die Unterlaenge
+	 * mit, wenn eine vorkam: "Schriftgroesse" mit g sass damit drei Pixel
+	 * hoeher als "Randstaerke" direkt darunter, und in einer Liste sieht man
+	 * genau das.
 	 *
-	 * Bei einer EINZELNEN Zeile gibt es nichts, womit sie fluchten muss.
-	 * Dort zaehlt nur, dass oben und unten gleich viel Luft bleibt, und
-	 * das heisst: nach der sichtbaren Tinte mitten.
-	 *
-	 * ZWEI DINGE, DIE drawCenteredLine UNTERSCHLAEGT:
-	 * 1. Der Rand des Abstandsfeldes. Die Oberkante, die drawTop bekommt,
-	 *    ist die Oberkante des Kastens, nicht die des Buchstabens - bei
-	 *    12,5 Pixeln liegen 2,1 Pixel dazwischen.
-	 * 2. Die halbe Zeile bei ungerader Hoehe. Eine 21 Pixel hohe Zeile hat
-	 *    ihre Mitte bei 10,5, nicht bei 10.
-	 * Zusammen waren das gemessene 0,98 Pixel zu hoch.
+	 * Die Lage bleibt ein Bruchteil: Auf ganze Pixel gerundet wuerden Zeilen
+	 * mit gerader und ungerader Hoehe wieder verschieden sitzen.
 	 *
 	 * @param top       Oberkante des Rechtecks
 	 * @param height    dessen Hoehe
-	 * @param capHeight SMALL_H, BODY_H oder TITLE_H
-	 * @param descender passend dazu SMALL_D, BODY_D oder TITLE_D
+	 * @param capHeight SMALL_H, BODY_H oder TITLE_H - nur ohne eigene Schrift
+	 * @param descender passend dazu, ebenso nur ohne eigene Schrift
 	 */
 	public static void drawCenteredIn(DrawContext ctx, TextRenderer tr, Text text,
 	                                  int x, int top, int height, int capHeight,
 	                                  int descender, int topOffset, int argb) {
 		boolean boldWeight = isBold(text);
-		float px = pxFor(topOffset);
-		SdfFont f = SdfText.font(boldWeight);
-		// Ohne eigene Schrift bleibt nur die grobe Rechnung: kein Rand des
-		// Abstandsfeldes, und die Unterlaenge als Pauschale statt gemessen.
-		float pad = f == null ? 0.0F : f.inkTopOffset(px);
-		float below = f == null ? descender : f.descentOf(text.getString(), px);
-		float t = top + height / 2.0F - pad - (capHeight + below) / 2.0F;
-		drawTop(ctx, tr, text, x, Math.round(t), topOffset, argb);
+		if (SdfText.font(boldWeight) == null) {
+			drawTop(ctx, tr, text, x, Math.round(top + (height - capHeight - descender) / 2.0F), topOffset, argb);
+			return;
+		}
+		drawTopF(ctx, tr, text, x, top + (height - capHeightOf(topOffset, boldWeight)) / 2.0F
+			- inkTopOffsetOf(topOffset, boldWeight), topOffset, argb);
+	}
+
+	/** Wie drawTop, aber ohne auf ganze Pixel zu runden. */
+	public static void drawTopF(DrawContext ctx, TextRenderer tr, Text text,
+	                            float x, float top, int topOffset, int argb) {
+		if (!SdfText.drawTop(ctx, text.getString(), x, top, pxFor(topOffset), argb, isBold(text))) {
+			ctx.drawText(tr, text, Math.round(x), Math.round(top) - topOffset, argb, false);
+		}
 	}
 
 	/** Breite in der Oberflaechenschrift - NICHT getWidth(String) benutzen. */

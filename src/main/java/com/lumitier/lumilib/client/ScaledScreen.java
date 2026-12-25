@@ -80,6 +80,19 @@ public abstract class ScaledScreen extends Screen {
 	}
 
 	/**
+	 * Kleinste Breite und Hoehe in eigenen Pixeln, mit der dieser Bildschirm
+	 * noch zurechtkommt. Ist das Fenster kleiner, wird er im Ganzen kleiner
+	 * gezeichnet, statt dass sich Knoepfe ueberlappen. 0 heisst: egal.
+	 */
+	protected int minLogicalWidth() {
+		return 0;
+	}
+
+	protected int minLogicalHeight() {
+		return 0;
+	}
+
+	/**
 	 * Richtet sich die Pixeldichte nach der GUI-Stufe aus LumiLibs
 	 * Einstellungen? Das LumiLib-Menue sagt nein: Es zeichnet immer in
 	 * bester Dichte und setzt die Stufe als Fenstergroesse um (siehe
@@ -149,6 +162,13 @@ public abstract class ScaledScreen extends Screen {
 			target = integerScale()
 				? Math.max(1.0F, Math.round(target * densityFactor()))
 				: Math.max(1.0F, target * densityFactor());
+		}
+
+		if (minLogicalWidth() > 0) {
+			target = Math.min(target, fbW / (float) minLogicalWidth());
+		}
+		if (minLogicalHeight() > 0) {
+			target = Math.min(target, fbH / (float) minLogicalHeight());
 		}
 
 		int gui = Math.max(1, win.getScaleFactor());

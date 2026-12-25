@@ -87,7 +87,9 @@ final class ModMenuUpdates {
 			UpdateChannel ch = info == null ? null : info.getUpdateChannel();
 			// Installieren fuehrt auf die Mod-Seite der Website: Dort stehen
 			// die Anforderungen und der richtige Download.
-			String link = "https://lumitier.dev/mods/" + mod.getId();
+			// Ist sie nicht erreichbar, bleibt der direkte Weg zu Modrinth.
+			String link = SiteFeed.online() || info == null ? "https://lumitier.dev/mods/" + mod.getId()
+				: info.getDownloadLink();
 			out.add(new Item(mod.getId(), mod.getTranslatedName(), mod.getVersion(), latest,
 				ch == null ? "RELEASE" : ch.name(), link));
 		}

@@ -1,5 +1,14 @@
 **Test version.** Works in our automatic tests (Fabric 1.21.11, real client), but has not been played long enough to be called stable. Please report anything that looks wrong on Discord or as a GitHub issue.
 
+### New in beta 7
+- **Tidied up every menu**: text sits on the same line everywhere, titles, back button and search share one height, and pages fade out softly at the edges while you scroll.
+- **Descriptions** may use two lines now instead of being cut off with dots. All texts are shorter and clearer.
+- A mod that the server turned off says so on its card and page, and the server notice no longer covers the close button.
+- Dark mode uses clean greys, the purple tint is gone.
+- Notes are quiet lines, only real warnings keep a coloured bar.
+- Buttons that lead to lumitier.dev only show when the site can be reached.
+- This window is available in German too.
+
 ### New in beta 5 and 6
 - The mod list only shows mods that are still being worked on.
 

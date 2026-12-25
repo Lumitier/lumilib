@@ -447,7 +447,7 @@ final class ColourPopup {
 	private static void drawChip(DrawContext ctx, int x, int y, int line) {
 		int half = CHIP_W / 2;
 		int a = 0xFF000000 | original;
-		flat(ctx, x, y, CHIP_W, CTRL_H, R_CTRL, line);
+		flat(ctx, x, y, CHIP_W, CTRL_H, R_CTRL, Theme.isDark() ? line : 0xFFB9C0CB);
 		flat(ctx, x + 1, y + 1, CHIP_W - 2, CTRL_H - 2, R_CTRL - 1, 0xFF000000 | current());
 		flat(ctx, x + 1, y + 1, half - 1, CTRL_H - 2, R_CTRL - 1, a);
 		flat(ctx, x + half - R_CTRL, y + 1, R_CTRL, CTRL_H - 2, 0, a);

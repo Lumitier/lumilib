@@ -19,8 +19,7 @@ package com.lumitier.lumilib.client;
  *   modCardBackground   0x59232D32 -> CARD, ROW_HOVER
  *   componentBackground 0xFF1A2229 -> FIELD
  *   borderColor         0x1AFFFFFF -> RIM, DIVIDER, FIELD_EDGE
- *   textColor           0xFFD5DBFF -> TEXT, TEXT_MUTED
- *   textColorSecondary  0xFF757883 -> TEXT_FAINT, NEUTRAL
+ *   textColorSecondary  0xFF757883 -> NEUTRAL
  *   controlTrackColor   0xFF74777F -> TOGGLE_OFF
  *   controlThumbColor   0xFFFFFFFF -> TOGGLE_KNOB
  *   accentColor         0xFF2B4BFF -> TOGGLE_ON
@@ -40,7 +39,6 @@ package com.lumitier.lumilib.client;
  * WAS AN DIESER PALETTE ANDERS IST ALS AN JEDER SELBSTGEBAUTEN:
  * Sie ist nicht neutral grau, sondern KUEHL blaugruen - 17,23,28 statt
  * 28,28,28. Das faellt einzeln nicht auf, aber gegen die weisse Schrift
- * (die bei denen 213,219,255 ist, also leicht blaeulich, kein Weiss)
  * ergibt es einen ruhigen Gesamteindruck statt eines Kontrastes aus
  * Schwarz und Weiss. Genau das war an unserem warmen Grau falsch.
  *
@@ -268,9 +266,12 @@ public final class Theme {
 		TOGGLE_ON = 0xFF2B4BFF;
 		TOGGLE_OFF = 0xFF74777F;
 		TOGGLE_KNOB = 0xFFFFFFFF;
-		TEXT = 0xFFD5DBFF;
-		TEXT_MUTED = 0xFFD5DBFF;
-		TEXT_FAINT = 0xFF757883;
+		// Dieselben drei Stufen wie im Menue (LumiHubScreen C_TEXT/C_BODY).
+		// Das blaeuliche D5DBFF stand daneben auf derselben Seite und sah
+		// aus wie ein Fehler: Titel lila, Zeilen darunter weiss.
+		TEXT = 0xFFF1F3F7;
+		TEXT_MUTED = 0xFFC9CED8;
+		TEXT_FAINT = 0xFF7B8390;
 		ACCENT = 0xFFE8A33D;
 		OK = 0xFF4ED98A;
 		NEUTRAL = 0xFF757883;

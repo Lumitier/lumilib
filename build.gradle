@@ -68,6 +68,10 @@ processResources {
 		into("assets/lumilib")
 		rename { "whats_new.md" }
 	}
+	from("RELEASE_NOTES_DE.md") {
+		into("assets/lumilib")
+		rename { "whats_new_de.md" }
+	}
 
 	// ALTLASTEN, die nicht mit ausgeliefert werden.
 	//
